@@ -1,0 +1,276 @@
+// <mammoth-header>: the one header every app uses, served once from umbrella (/kit/v1/header.js).
+// Works the same in a React app and a plain-JS one: load kit.css and this file, then
+//   <mammoth-header app="core" page="your stores" tabs='[{"label":"Dashboard","href":"/"},...]' data-loaded="2026-12-03T13:12:00Z"></mammoth-header>
+// It asks umbrella who's signed in (the shared cookie), sends anyone signed out to the one sign-in page, and draws:
+// the Mammoth logo, the app's mark and name (opening the switcher), the tabs, the data chip, search (Ctrl K), the link
+// icon, the bell with its count, and the account menu. On a phone the tabs move to a bar along the bottom.
+// Arriving from another app through the switcher, the header plays the switch: dark, the app's animation builds,
+// holds, plays out, and the header builds back in. Off with reduced motion.
+// Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:data, mammoth:tour, mammoth:save, mammoth:me {me}.
+import { mark, favicon, APPS } from './src/marks.js';
+import { icon } from './src/icons.js';
+import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
+import { tabTitle, time, ago } from './src/format.js';
+
+const KIT = new URL('.', import.meta.url).href;            // .../kit/v1/
+const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
+const THEME_KEY = 'mammoth-theme';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const initials = (name, email) => (String(name || email || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || '?').toUpperCase();
+
+// the theme: follows the system unless the account menu set one
+export function applyTheme(choice = localStorage.getItem(THEME_KEY) || 'system') {
+  if (choice === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', choice);
+}
+const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+
+// pop-up messages, bottom left, coloured by outcome: ok (with Undo, ten seconds), bad (stays until closed), navy
+export function note(text, { tone = 'ok', undo, action, onAction } = {}) {
+  let box = document.querySelector('.m-notes');
+  if (!box) { box = document.createElement('div'); box.className = 'm-notes'; box.setAttribute('role', 'status'); document.body.append(box); }
+  const n = document.createElement('div');
+  n.className = `m-note m-note--${tone}`;
+  n.innerHTML = `<span>${esc(text)}</span>`;
+  const act = undo ? 'Undo' : action;
+  if (act) { const b = document.createElement('button'); b.type = 'button'; b.textContent = act; b.onclick = () => { (undo || onAction)?.(); n.remove(); }; n.append(b); }
+  if (tone === 'bad') { const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = icon('close', { size: 12 }); x.onclick = () => n.remove(); n.append(x); }
+  box.append(n);
+  if (tone !== 'bad') setTimeout(() => n.remove(), 10000);
+  return n;
+}
+
+const CSS = `
+:host { display: block; font-family: var(--m-sans); color: var(--m-ink); --h: 56px; }
+* { box-sizing: border-box; }
+button { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; position: relative; }
+button:focus-visible, a:focus-visible { box-shadow: var(--m-focus); }
+a { color: inherit; text-decoration: none; }
+.bar { position: relative; height: var(--h); display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--m-card); border-bottom: 1px solid var(--m-line); }
+.logo { height: 20px; display: block; }
+.div { width: 1px; height: 26px; background: var(--m-line); }
+.app { gap: 10px; height: 40px; padding: 0 4px; }
+.word { font: 600 22px/1 var(--m-display); letter-spacing: -.03em; color: var(--m-ink); }
+.word i { font-style: normal; color: var(--m-navy); }
+.tabs { display: flex; gap: 22px; margin: 0 auto; height: 100%; }
+.tab { display: flex; align-items: center; height: 100%; border-bottom: 2px solid transparent; font: 600 11.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+.tab[aria-current="page"] { color: var(--m-ink); border-bottom-color: var(--m-navy); }
+.right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tabs + .right { margin-left: 0; }
+.chip { gap: 8px; padding: 0 8px; height: 32px; font: 600 11.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; }
+.sq { width: 8px; height: 8px; background: var(--m-ok); }
+.sq.late { background: var(--m-late); } .sq.failed { background: var(--m-bad); }
+.ic { width: 40px; height: 40px; }
+.count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; background: var(--m-navy); color: #fff; font: 600 10px/16px var(--m-sans); text-align: center; }
+.me { width: 34px; height: 34px; background: var(--m-ink); color: var(--m-page); font: 600 12px/1 var(--m-sans); margin-left: 4px; }
+.tip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #000; color: #fff; font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s .4s; z-index: 30; }
+.tip::before { content: ""; position: absolute; bottom: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-bottom-color: #000; }
+.tip kbd { margin-left: 8px; padding: 0 4px; border: 1px solid #5b6170; color: #c3c6cc; font: inherit; font-size: 10.5px; }
+button:hover .tip, button:focus-visible .tip { opacity: 1; }
+.menu { position: absolute; top: calc(var(--h) - 4px); z-index: 40; background: var(--m-card); border: 1px solid var(--m-line); box-shadow: 0 10px 28px rgba(0,0,0,.14); min-width: 260px; }
+.menu[hidden] { display: none; }
+.menu .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border-top: 1px solid var(--m-line); font-size: 13px; }
+.menu .row:first-child { border-top: 0; }
+.menu .row:hover { background: var(--m-sunken); }
+.menu .row.off { opacity: .5; }
+.menu .role { color: var(--m-muted); font-size: 12px; }
+.menu .ask { margin-left: auto; color: var(--m-navy); font-size: 12px; }
+.menu .push { margin-left: auto; }
+.menu .lab { padding: 8px 14px 4px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); background: var(--m-sunken); border-top: 1px solid var(--m-line); }
+.menu .seg { display: inline-flex; border: 1px solid var(--m-line); margin-left: auto; }
+.menu .seg button { padding: 4px 8px; font-size: 11.5px; }
+.menu .seg button[aria-pressed="true"] { background: var(--m-ink); color: var(--m-page); }
+.switcher { left: 120px; } .acct { right: 20px; } .bellm { right: 70px; width: 360px; }
+.panel { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.25); display: flex; justify-content: center; padding-top: 12vh; }
+.panel[hidden] { display: none; }
+.box { width: min(560px, 92vw); background: var(--m-card); border: 1px solid var(--m-line); box-shadow: 0 14px 34px rgba(0,0,0,.18); align-self: flex-start; }
+.box input { all: unset; flex: 1; font: 400 15px/1 var(--m-sans); color: var(--m-ink); }
+.box .top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--m-line); }
+.box .res { max-height: 50vh; overflow: auto; }
+.box .hint { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--m-line); font-size: 11px; color: var(--m-muted); }
+.box .empty { padding: 18px 14px; color: var(--m-muted); font-size: 13px; }
+.unread { width: 6px; height: 6px; background: var(--m-navy); flex: none; }
+/* phones: the tabs move to a bar along the bottom */
+.bottom { display: none; }
+@media (max-width: 640px) {
+  .bar { padding: 0 12px; gap: 8px; } .logo, .div, .tabs, .chip, .lk, .me-wide { display: none; }
+  .bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--m-card); border-top: 1px solid var(--m-line); }
+  .bottom a { flex: 1; text-align: center; padding: 12px 0 16px; border-top: 2px solid transparent; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+  .bottom a[aria-current="page"] { color: var(--m-ink); border-top-color: var(--m-navy); }
+  .switcher { left: 8px; } .acct, .bellm { right: 8px; }
+}
+/* the switch: the header goes dark with the app's mark, name and animation, then builds back in */
+.dark { position: absolute; inset: 0; background: #000; display: none; align-items: center; gap: 16px; padding: 0 20px; z-index: 20; }
+.dark .word { color: #fff; } .dark .word i { color: var(--m-blue); }
+.dark .anim { margin-left: auto; width: 230px; }
+:host(.switching) .dark { display: flex; animation: hdrDark 7.5s ease-in-out 1 both; }
+:host(.switching) .bar > :not(.dark) { animation: hdrNew 7.5s ease-in-out 1 both; }
+@keyframes hdrNew { 0%, 83% { opacity: 0 } 90%, 100% { opacity: 1 } }
+@keyframes hdrDark { 0%, 2% { opacity: 1 } 77% { opacity: 1 } 84%, 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { :host(.switching) .dark { display: none; } :host(.switching) .bar > * { animation: none; } }
+`;
+
+class MammothHeader extends HTMLElement {
+  static get observedAttributes() { return ['tabs', 'page', 'data-loaded', 'data-state']; }
+  constructor() { super(); this.attachShadow({ mode: 'open' }); this.me = null; this.open = null; }
+  get app() { return this.getAttribute('app'); }
+  get umbrella() { return (this.getAttribute('umbrella') || UMBRELLA).replace(/\/$/, ''); }
+  get tabs() { try { return JSON.parse(this.getAttribute('tabs') || '[]'); } catch { return []; } }
+
+  async connectedCallback() {
+    applyTheme();
+    this.render();
+    this.keys = (e) => this.onKey(e);
+    this.clicks = (e) => { if (!e.composedPath().includes(this)) this.close(); };
+    addEventListener('keydown', this.keys);
+    addEventListener('click', this.clicks);
+    this.playSwitch();
+    await this.loadMe();
+    this.refresh = setInterval(() => this.loadMe(), 5 * 60 * 1000);   // keeps counts current and the session fresh
+  }
+  disconnectedCallback() { removeEventListener('keydown', this.keys); removeEventListener('click', this.clicks); clearInterval(this.refresh); }
+  attributeChangedCallback() { if (this.shadowRoot.firstChild) this.render(); }
+
+  async loadMe() {
+    try {
+      const res = await fetch(`${this.umbrella}/api/me?app=${encodeURIComponent(this.app)}`, { credentials: 'include', headers: { Accept: 'application/json' } });
+      if (res.status === 401) { location.href = `${this.umbrella}/?next=${encodeURIComponent(location.href)}`; return; }
+      if (!res.ok) throw new Error(String(res.status));
+      this.me = await res.json();
+      if (this.app !== 'umbrella' && !this.me.apps?.find((a) => a.app === this.app && a.role)) { location.href = `${this.umbrella}/?denied=${encodeURIComponent(this.app)}`; return; }
+      this.render();
+      this.dispatchEvent(new CustomEvent('mammoth:me', { detail: { me: this.me }, bubbles: true }));
+    } catch { /* offline or umbrella down: keep the header as it is */ }
+  }
+
+  playSwitch() {
+    // the switcher's links carry ?from=<app> (each app is its own site, so nothing else is shared between them)
+    const u = new URL(location.href), from = u.searchParams.get('from');
+    if (from) { u.searchParams.delete('from'); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); }
+    if (!from || from === this.app || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.classList.add('switching');
+    setTimeout(() => this.classList.remove('switching'), 7600);
+  }
+
+  render() {
+    const app = this.app, me = this.me, tabs = this.tabs, here = location.pathname;
+    const waiting = me?.apps?.find((a) => a.app === app)?.waiting || 0;
+    document.title = tabTitle(app, this.getAttribute('page') || '', waiting);
+    this.setFavicon(app);
+    const loaded = this.dataset.loaded, state = this.dataset.state || 'fresh';
+    const chip = loaded ? `<button class="chip" data-act="data" aria-label="Data: ${esc(state)}, ${esc(time(loaded, { tz: me?.tz }))}"><span class="sq ${esc(state)}"></span>${state === 'failed' ? 'Failed' : esc(time(loaded, { tz: me?.tz }))}<span class="tip">When the data last loaded</span></button>` : '';
+    const tabHtml = (cls) => tabs.map((t) => `<a class="${cls}" href="${esc(t.href)}"${(t.active ?? here === new URL(t.href, location.href).pathname) ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`).join('');
+    const bell = me?.bell || 0;
+    const anim = animation(app, 'header');
+    const logo = `${KIT}img/${isDark() ? 'logo-primary-white-blue' : 'logo-primary-black'}.png`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${BASE_CSS}${SWITCH_CSS}${anim.css}</style>
+<div class="bar">
+  <div class="dark" aria-hidden="true"><img class="logo" src="${KIT}img/logo-primary-white-blue.png" alt=""><span class="div" style="background:#34373e"></span>${mark(app, { size: 26, dark: true, label: false })}<span class="word">${esc(app)}<i>.</i></span><span class="anim">${anim.svg}</span></div>
+  <img class="logo" src="${logo}" alt="Mammoth">
+  <span class="div"></span>
+  <button class="app" data-act="switcher" aria-haspopup="menu" aria-expanded="${this.open === 'switcher'}">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span>${icon('caret', { size: 14 })}</button>
+  ${tabs.length ? `<nav class="tabs" aria-label="${esc(app)}">${tabHtml('tab')}</nav>` : ''}
+  <div class="right">
+    ${chip}
+    <slot name="presence"></slot>
+    <button class="ic" data-act="search" aria-label="Search">${icon('search')}<span class="tip">Search<kbd>Ctrl K</kbd></span></button>
+    <button class="ic lk" data-act="link" aria-label="Copy a link to this view">${icon('link')}<span class="tip">Copy a link to this view</span></button>
+    <button class="ic" data-act="bell" aria-label="Notifications${bell ? `, ${bell} new` : ''}" aria-haspopup="menu">${icon('bell')}${bell ? `<span class="count">${bell}</span>` : ''}<span class="tip">Notifications</span></button>
+    <button class="me" data-act="account" aria-label="Account" aria-haspopup="menu">${esc(initials(me?.person?.name, me?.person?.email))}</button>
+  </div>
+  ${this.switcherHtml()}${this.bellHtml()}${this.accountHtml()}
+</div>
+${tabs.length ? `<nav class="bottom" aria-label="${esc(app)}">${tabHtml('')}</nav>` : ''}
+${this.searchHtml()}`;
+    this.shadowRoot.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => this.act(b.dataset.act, b, e)));
+    const q = this.shadowRoot.querySelector('.panel input');
+    if (q) q.addEventListener('input', () => this.search(q.value));
+  }
+
+  setFavicon(app) {
+    let l = document.querySelector('link[rel="icon"][data-mammoth]');
+    if (!l) { l = document.createElement('link'); l.rel = 'icon'; l.dataset.mammoth = ''; document.head.append(l); }
+    l.href = favicon(app);
+  }
+
+  switcherHtml() {
+    const me = this.me, apps = me?.apps || APPS.map((a) => ({ app: a }));
+    const rows = apps.map((a) => a.role
+      ? `<a class="row" role="menuitem" href="${esc(a.url ? a.url + (a.url.includes('?') ? '&' : '?') + 'from=' + encodeURIComponent(this.app) : '#')}">${mark(a.app, { size: 18, dark: isDark(), label: false })}<span>${esc(a.app)}</span><span class="role">${esc(a.role)}</span>${a.waiting ? `<span class="push m-count">${a.waiting}</span>` : ''}</a>`
+      : `<div class="row off">${mark(a.app, { size: 18, dark: isDark(), label: false })}<span>${esc(a.app)}</span><button class="ask" data-act="ask" data-app="${esc(a.app)}">${a.asked ? 'Asked' : 'Ask for access'}</button></div>`).join('');
+    return `<div class="menu switcher" role="menu" ${this.open === 'switcher' ? '' : 'hidden'}>${rows}${me?.canSettings ? `<a class="row" role="menuitem" href="${this.umbrella}/settings">${icon('sliders', { size: 16 })}<span>Settings</span></a>` : ''}</div>`;
+  }
+  bellHtml() {
+    const items = this.notes || [];
+    const today = new Date().toDateString();
+    const group = (lab, xs) => (xs.length ? `<div class="lab">${lab}</div>` + xs.map((n) => `<a class="row" href="${esc(n.href || '#')}">${n.read ? '<span style="width:6px"></span>' : '<span class="unread"></span>'}${mark(n.app, { size: 16, dark: isDark(), label: false })}<span style="flex:1"><b>${esc(n.who)}</b> ${esc(n.what)}</span><span class="role">${esc(ago(n.at, { tz: this.me?.tz }))}</span></a>`).join('') : '');
+    const t = items.filter((n) => new Date(n.at).toDateString() === today), e = items.filter((n) => new Date(n.at).toDateString() !== today);
+    return `<div class="menu bellm" role="menu" ${this.open === 'bell' ? '' : 'hidden'}><div class="row" style="justify-content:space-between"><b style="font:600 10.5px/1 var(--m-sans);letter-spacing:.05em;text-transform:uppercase">Notifications</b><button class="ask" data-act="readall" style="margin:0">Mark all read</button></div>
+${items.length ? group('Today', t) + group('Earlier', e) : '<div class="row" style="color:var(--m-muted)">Nothing new for you.</div>'}${this.me?.canSettings ? `<a class="row" href="${this.umbrella}/settings/activity" style="color:var(--m-navy)">See everything in Activity</a>` : ''}</div>`;
+  }
+  accountHtml() {
+    const me = this.me, theme = localStorage.getItem(THEME_KEY) || 'system';
+    const seg = ['system', 'light', 'dark'].map((t) => `<button data-act="theme" data-theme="${t}" aria-pressed="${t === theme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
+    return `<div class="menu acct" role="menu" ${this.open === 'account' ? '' : 'hidden'}>
+<div class="row" style="flex-direction:column;align-items:flex-start;gap:2px"><b>${esc(me?.person?.name || '')}</b><span class="role">${esc(me?.person?.email || '')}</span></div>
+${me?.canSettings ? `<a class="row" href="${this.umbrella}/settings">${icon('sliders', { size: 16 })}Settings</a>` : ''}
+<a class="row" href="${this.umbrella}/email-settings">${icon('bell', { size: 16 })}Email settings</a>
+${me?.canViewAs ? `<a class="row" href="${this.umbrella}/view-as?app=${esc(this.app)}">${icon('eye', { size: 16 })}View as</a>` : ''}
+<div class="row">Theme<span class="seg">${seg}</span></div>
+<button class="row" data-act="tour">${icon('info', { size: 16 })}Take the tour</button>
+<button class="row" data-act="signout">${icon('back', { size: 16 })}Sign out</button></div>`;
+  }
+  searchHtml() {
+    return `<div class="panel" ${this.open === 'search' ? '' : 'hidden'} data-act="panel"><div class="box" role="dialog" aria-label="Search"><div class="top">${icon('search', { size: 16 })}<input type="search" placeholder="Search stores, products, people, leads, settings" aria-label="Search"></div><div class="res"><div class="empty">${this.recentHtml()}</div></div><div class="hint"><span>↑↓ to move</span><span>Enter to open</span><span>Esc to close</span></div></div></div>`;
+  }
+  recentHtml() {
+    const r = JSON.parse(localStorage.getItem('mammoth-recent-search') || '[]');
+    return r.length ? 'Recent: ' + r.map(esc).join(' · ') : 'Type to search every app you’re in.';
+  }
+
+  async search(q) {
+    this.dispatchEvent(new CustomEvent('mammoth:search', { detail: { q }, bubbles: true }));
+    const res = this.shadowRoot.querySelector('.res');
+    if (!q.trim()) { res.innerHTML = `<div class="empty">${this.recentHtml()}</div>`; return; }
+    try {
+      const r = await fetch(`${this.umbrella}/api/search?q=${encodeURIComponent(q)}`, { credentials: 'include' });
+      const { groups = [] } = r.ok ? await r.json() : {};
+      res.innerHTML = groups.length ? groups.map((g) => `<div class="lab" style="padding:8px 14px 4px;font:600 10px/1 var(--m-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--m-muted)">${esc(g.kind)}</div>` + g.rows.map((x) => `<a class="row" href="${esc(x.href)}" style="display:flex;gap:8px;align-items:center;padding:7px 14px;font-size:13px">${mark(x.app, { size: 15, dark: isDark(), label: false })}<span style="flex:1"><b>${esc(x.name)}</b><span style="display:block;font-size:11px;color:var(--m-muted)">${esc(x.sub || '')}</span></span><span style="font-size:11px;color:var(--m-muted)">${esc(x.app)}</span></a>`).join('')).join('') : '<div class="empty">Nothing found.</div>';
+    } catch { res.innerHTML = '<div class="empty">Search isn’t answering. Try again.</div>'; }
+  }
+
+  async act(what, el, e) {
+    if (what === 'panel') { if (e.target === el) this.close(); return; }
+    e.stopPropagation();
+    if (['switcher', 'bell', 'account'].includes(what)) { this.open = this.open === what ? null : what; if (what === 'bell' && this.open) await this.loadNotes(); this.render(); return; }
+    if (what === 'search') { this.openSearch(); return; }
+    if (what === 'link') { await navigator.clipboard?.writeText(location.href); note('Link copied', { tone: 'navy' }); return; }
+    if (what === 'data') { this.dispatchEvent(new CustomEvent('mammoth:data', { bubbles: true })); return; }
+    if (what === 'theme') { localStorage.setItem(THEME_KEY, el.dataset.theme); applyTheme(el.dataset.theme); this.render(); return; }
+    if (what === 'tour') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:tour', { bubbles: true })); return; }
+    if (what === 'readall') { await fetch(`${this.umbrella}/api/notifications/read`, { method: 'POST', credentials: 'include' }); this.notes = (this.notes || []).map((n) => ({ ...n, read: true })); if (this.me) this.me.bell = 0; this.render(); return; }
+    if (what === 'ask') {
+      const r = await fetch(`${this.umbrella}/api/access-request`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: el.dataset.app }) });
+      if (r.ok) { const a = this.me?.apps?.find((x) => x.app === el.dataset.app); if (a) a.asked = true; note(`Asked for ${el.dataset.app}. You’ll get an email when it’s on.`, { tone: 'navy' }); this.render(); }
+      return;
+    }
+    if (what === 'signout') { await fetch(`${this.umbrella}/api/signout`, { method: 'POST', credentials: 'include' }); location.href = `${this.umbrella}/`; }
+  }
+  async loadNotes() {
+    try { const r = await fetch(`${this.umbrella}/api/notifications`, { credentials: 'include' }); this.notes = r.ok ? (await r.json()).items : []; } catch { this.notes = []; }
+  }
+  openSearch() { this.open = 'search'; this.render(); this.shadowRoot.querySelector('.panel input')?.focus(); }
+  close() { if (this.open) { this.open = null; this.render(); } }
+
+  onKey(e) {
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); this.openSearch(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); this.dispatchEvent(new CustomEvent('mammoth:save', { bubbles: true, cancelable: true })); return; }
+    if (k === 'escape') { this.close(); return; }
+    const typing = /^(input|textarea|select)$/i.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
+    if (!typing && e.key === '?') { note('Ctrl K search · Ctrl S save · / filter the table · Esc close', { tone: 'navy' }); }
+  }
+}
+
+if (!customElements.get('mammoth-header')) customElements.define('mammoth-header', MammothHeader);
+window.mammoth = Object.assign(window.mammoth || {}, { note, applyTheme });

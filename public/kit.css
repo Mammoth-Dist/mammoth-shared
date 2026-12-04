@@ -1,0 +1,97 @@
+/* The shared kit's styles, served once from umbrella (/kit/v1/kit.css) and used by every app.
+   Colours follow the system's light or dark setting unless the account menu sets one (html[data-theme]).
+   Labels are the body font in semi-bold capitals; the mono is kept for figures only. */
+:root {
+  --m-page: #ffffff; --m-card: #ffffff; --m-sunken: #f6f7f8; --m-ink: #000000; --m-body: #2a2c30; --m-muted: #55585f; --m-line: #d9dbdf; --m-track: #eef0f4;
+  --m-navy: #24337a; --m-blue: #6b7cd4; --m-ok: #1f7a3d; --m-late: #a86a00; --m-bad: #a12626; --m-grey: #9a9da4;
+  --m-ok-tint: #e6f2ea; --m-late-tint: #f7efdd; --m-bad-tint: #f7e4e4; --m-navy-tint: #e9ecf6;
+  --m-ok-ink: #14532d; --m-late-ink: #5d3b00; --m-bad-ink: #6d1a1a; --m-navy-ink: #24337a;
+  --m-display: Poppins, 'Public Sans', Arial, sans-serif; --m-sans: 'Public Sans', Arial, Helvetica, sans-serif; --m-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --m-focus: 0 0 0 2px var(--m-page), 0 0 0 4px var(--m-navy);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark;
+  --m-page: #000000; --m-card: #0b0c0d; --m-sunken: #131416; --m-ink: #ffffff; --m-body: #e2e3e6; --m-muted: #9a9da4; --m-line: #26282c; --m-track: #1b1d21;
+  --m-navy: #6b7cd4; --m-ok: #54b878; --m-late: #d9a03c; --m-bad: #e06a6a; --m-grey: #7a7f89;
+  --m-ok-tint: #12261a; --m-late-tint: #2b2110; --m-bad-tint: #2e1414; --m-navy-tint: #171b33;
+  --m-ok-ink: #9fe0b4; --m-late-ink: #f2d08a; --m-bad-ink: #f0a0a0; --m-navy-ink: #c3cbf2; } }
+:root[data-theme="dark"] { color-scheme: dark;
+  --m-page: #000000; --m-card: #0b0c0d; --m-sunken: #131416; --m-ink: #ffffff; --m-body: #e2e3e6; --m-muted: #9a9da4; --m-line: #26282c; --m-track: #1b1d21;
+  --m-navy: #6b7cd4; --m-ok: #54b878; --m-late: #d9a03c; --m-bad: #e06a6a; --m-grey: #7a7f89;
+  --m-ok-tint: #12261a; --m-late-tint: #2b2110; --m-bad-tint: #2e1414; --m-navy-tint: #171b33;
+  --m-ok-ink: #9fe0b4; --m-late-ink: #f2d08a; --m-bad-ink: #f0a0a0; --m-navy-ink: #c3cbf2; }
+
+/* type */
+.m-label { font-family: var(--m-sans); font-weight: 600; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+.m-figure { font-family: var(--m-mono); font-variant-numeric: tabular-nums; }
+.m-title { font-family: var(--m-display); font-weight: 600; letter-spacing: -.02em; color: var(--m-ink); }
+.m-title::after { content: "."; color: var(--m-navy); }
+
+/* focus: one ring everywhere */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: none; box-shadow: var(--m-focus); }
+
+/* buttons: four kinds, two sizes */
+.m-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font: 600 13px/1 var(--m-sans); cursor: pointer; border: 1px solid transparent; }
+.m-btn--sm { height: 28px; padding: 0 10px; font-size: 12px; }
+.m-btn--primary { background: var(--m-ink); color: var(--m-page); border-color: var(--m-ink); }
+.m-btn--secondary { background: var(--m-card); color: var(--m-ink); border-color: var(--m-ink); }
+.m-btn--quiet { background: transparent; color: var(--m-navy); padding-left: 4px; padding-right: 4px; }
+.m-btn--danger { background: var(--m-bad); color: #fff; border-color: var(--m-bad); }
+.m-btn[disabled] { opacity: .45; cursor: default; }
+/* an action in text: navy words, underlined only when pointed at */
+.m-link { all: unset; color: var(--m-navy); cursor: pointer; }
+.m-link:hover { text-decoration: underline; }
+
+/* tags: five meanings */
+.m-tag { display: inline-block; padding: 2px 8px; font: 500 12px/1.4 var(--m-sans); border: 1px solid transparent; white-space: nowrap; }
+.m-tag--ok { background: var(--m-ok-tint); color: var(--m-ok-ink); }
+.m-tag--late { background: var(--m-late-tint); color: var(--m-late-ink); }
+.m-tag--bad { background: var(--m-bad-tint); color: var(--m-bad-ink); }
+.m-tag--navy { background: var(--m-navy-tint); color: var(--m-navy-ink); }
+.m-tag--state { background: var(--m-card); color: var(--m-ink); border-color: var(--m-line); }
+/* kind labels: what sort of thing a row is (NEW LEAD, WEEKLY, ALL APPS) */
+.m-kind { display: inline-block; padding: 1px 6px; border: 1px solid var(--m-navy); color: var(--m-navy); font: 600 10px/1.4 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; }
+/* chips you act on, kept slight */
+.m-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 5px 2px 8px; border: 1px solid #c9d0ea; background: #f5f6fb; color: var(--m-navy); font: 400 11.5px/1.4 var(--m-sans); }
+:root[data-theme="dark"] .m-chip { border-color: #2c3360; background: #11142a; }
+.m-pick { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--m-line); color: var(--m-muted); background: var(--m-card); font: 400 11.5px/1.4 var(--m-sans); cursor: pointer; }
+.m-pick[aria-pressed="true"] { border-color: var(--m-navy); color: var(--m-navy); }
+/* waiting counts: a small navy square, nothing at zero */
+.m-count { display: inline-flex; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; align-items: center; justify-content: center; background: var(--m-navy); color: #fff; font: 600 10px/1 var(--m-sans); }
+.m-count:empty, .m-count[data-n="0"] { display: none; }
+
+/* pop-up messages: bottom left, coloured by outcome */
+.m-notes { position: fixed; left: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 1000; }
+.m-note { display: inline-flex; align-items: center; gap: 12px; padding: 10px 14px; font: 400 13px/1.4 var(--m-sans); border: 1px solid; }
+.m-note--ok { background: var(--m-ok-tint); color: var(--m-ok-ink); border-color: var(--m-ok); }
+.m-note--bad { background: var(--m-bad-tint); color: var(--m-bad-ink); border-color: var(--m-bad); }
+.m-note--navy { background: var(--m-navy-tint); color: var(--m-navy-ink); border-color: var(--m-navy); }
+.m-note button { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline; }
+
+/* a red band over just the part that failed */
+.m-band { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-left: 3px solid var(--m-bad); background: var(--m-bad-tint); color: var(--m-body); font: 400 13px/1.45 var(--m-sans); }
+/* empty: the app's mark large and faint, a short heading, one line, a button */
+.m-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; text-align: center; color: var(--m-muted); font: 400 13px/1.45 var(--m-sans); }
+.m-empty__mark { opacity: .35; }
+.m-empty__title { font: 600 17px/1.2 var(--m-display); color: var(--m-ink); }
+/* loading, only when there's nothing saved to show: grey rows in the page's shape */
+.m-skeleton { display: block; height: 10px; background: var(--m-sunken); }
+
+/* the tooltip every icon gets */
+.m-tip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; background: #000; color: #fff; font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.m-tip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: #000; }
+.m-tip kbd { padding: 0 4px; border: 1px solid #5b6170; color: #c3c6cc; font: inherit; font-size: 10.5px; }
+
+/* a short-list dropdown and a number box */
+.m-field { display: flex; flex-direction: column; gap: 4px; }
+.m-input { box-sizing: border-box; border: 1px solid var(--m-ink); background: var(--m-card); color: var(--m-ink); padding: 8px; font: 400 13px/1.3 var(--m-sans); border-radius: 0; }
+.m-input[aria-invalid="true"] { border-color: var(--m-bad); }
+.m-input--number { text-align: right; font-family: var(--m-mono); }
+.m-error { color: var(--m-bad); font: 400 12px/1.4 var(--m-sans); }
+/* a switch acts at once; a checkbox waits for Save */
+.m-switch { all: unset; position: relative; width: 30px; height: 16px; background: var(--m-line); cursor: pointer; flex: none; }
+.m-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: #fff; }
+.m-switch[aria-checked="true"] { background: var(--m-navy); }
+.m-switch[aria-checked="true"]::after { left: auto; right: 2px; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

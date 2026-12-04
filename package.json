@@ -1,0 +1,28 @@
+{
+  "name": "@mammoth/shared",
+  "version": "1.0.0",
+  "description": "What every Mammoth app shares: the one sign-in, marks and icons, colours and scales, number and date rules, the email kit, and the header (served from umbrella).",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    "./session": "./src/session.js",
+    "./google": "./src/google.js",
+    "./format": "./src/format.js",
+    "./colors": "./src/colors.js",
+    "./marks": "./src/marks.js",
+    "./icons": "./src/icons.js",
+    "./anim": "./src/anim.js",
+    "./email": "./src/email.js",
+    "./umbrella": "./src/umbrella.js"
+  },
+  "files": [
+    "src",
+    "public"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
