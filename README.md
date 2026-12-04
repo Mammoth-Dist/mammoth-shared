@@ -16,7 +16,7 @@ What every Mammoth app shares. It has two halves:
 ## Installing it in an app
 
 ```json
-"dependencies": { "@mammoth/shared": "github:Mammoth-Dist/mammoth-shared#v1.0.0" }
+"dependencies": { "@mammoth/shared": "git+https://github.com/Mammoth-Dist/mammoth-shared.git#v1.0.0" }
 ```
 
 To release a change, push it, tag a new version (`git tag v1.0.1 && git push --tags`), and bump the tag in each app and in umbrella. umbrella redeploys and serves the new browser half to every app at once.
