@@ -95,3 +95,12 @@
 .m-switch[aria-checked="true"]::after { left: auto; right: 2px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* an app's own items in the header's account menu (slot="menu"), styled here so the app's own button styles don't win:
+   a row like the menu's own, the label lined up with theirs, a count at the right, or a picker in the row */
+mammoth-header > [slot="menu"] { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 12px 14px 12px 40px; border: 0; border-top: 1px solid var(--m-line); border-radius: 0; background: none; font: 400 13px/1.2 var(--m-sans); letter-spacing: normal; text-transform: none; color: var(--m-ink); text-align: left; text-decoration: none; cursor: pointer; height: auto; min-height: 0; box-shadow: none; }
+mammoth-header > [slot="menu"]:hover { background: var(--m-sunken); }
+mammoth-header > [slot="menu"]:focus-visible { outline: none; box-shadow: var(--m-focus); }
+mammoth-header > [slot="menu"][hidden] { display: none; }
+.m-menu-count { margin-left: auto; color: var(--m-muted); font: 600 11px/1 var(--m-sans); }
+.m-menu-count:empty { display: none; }
+.m-menu-select select { margin-left: auto; max-width: 160px; height: 28px; border: 1px solid var(--m-line); background: var(--m-card); color: var(--m-ink); font: 13px var(--m-sans); padding: 0 6px; }

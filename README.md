@@ -38,6 +38,13 @@ const role = roleIn(me, 'core'); // 'rep', 'director', … or null
 <mammoth-header app="core" page="your stores" tabs='[{"label":"Dashboard","href":"/"}]'></mammoth-header>
 ```
 
+One header row and one account menu: an app puts its own pieces in as children of `<mammoth-header>`.
+
+- `slot="tabs"`: the app's own screens, in the middle of the bar (instead of the `tabs` attribute). On a phone they become the bar along the bottom.
+- `slot="presence"`: what sits beside the icons, such as who else has the page open.
+- `slot="menu"`: the app's own items in the account menu, one element each (a `button`, or a `label class="m-menu-select"` holding a select). Put a count in a `span class="m-menu-count"`.
+- `data-loaded` (an ISO time) and `data-state` (`fresh`, `late` or `failed`) draw the data chip; a click sends `mammoth:data`. The menu's Take the tour sends `mammoth:tour`.
+
 ## Tests
 
 ```

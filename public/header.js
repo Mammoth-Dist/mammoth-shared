@@ -7,11 +7,15 @@
 // Arriving from another app through the switcher, the header plays the switch: dark, the app's animation builds,
 // holds, plays out, and the header builds back in. Off with reduced motion.
 // Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:data, mammoth:tour, mammoth:save, mammoth:me {me}.
+// An app's own pieces go in as light children: slot="tabs" (its screens, in the middle of the bar), slot="presence"
+// (who's here, beside the icons) and slot="menu" (its own items in the one account menu, each item its own element).
 import { mark, favicon, APPS } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
 import { tabTitle, time, ago } from './src/format.js';
 
+// one line about each app, under its name in the switcher
+const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
 const KIT = new URL('.', import.meta.url).href;            // .../kit/v1/
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
 const THEME_KEY = 'mammoth-theme';
@@ -69,7 +73,7 @@ a { color: inherit; text-decoration: none; }
 button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .menu { position: absolute; top: calc(var(--h) - 4px); z-index: 40; background: var(--m-card); border: 1px solid var(--m-line); box-shadow: 0 10px 28px rgba(0,0,0,.14); min-width: 260px; }
 .menu[hidden] { display: none; }
-.menu .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border-top: 1px solid var(--m-line); font-size: 13px; }
+.menu .row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; padding: 10px 14px; border-top: 1px solid var(--m-line); font-size: 13px; }
 .menu .row:first-child { border-top: 0; }
 .menu .row:hover { background: var(--m-sunken); }
 .menu .row.off { opacity: .5; }
@@ -90,10 +94,33 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .box .hint { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--m-line); font-size: 11px; color: var(--m-muted); }
 .box .empty { padding: 18px 14px; color: var(--m-muted); font-size: 13px; }
 .unread { width: 6px; height: 6px; background: var(--m-navy); flex: none; }
+/* an app's own tabs (light children with slot="tabs") sit in the middle; its own menu items (slot="menu") sit in the
+   account menu, each item its own element */
+.tabslot { display: flex; align-items: stretch; height: 100%; margin: 0 auto; }
+.tabslot + .right { margin-left: 0; }
+::slotted([slot="tabs"]) { display: flex; align-items: stretch; height: 100%; }
+::slotted([slot="menu"]) { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 14px; border: 0; border-top: 1px solid var(--m-line); background: none; font: 400 13px/1.2 var(--m-sans); color: var(--m-ink); text-align: left; cursor: pointer; text-decoration: none; }
+::slotted([slot="menu"]:hover) { background: var(--m-sunken); }
+.menu .who { flex-direction: column; align-items: flex-start; gap: 4px; }
+.menu .who .role { font: 600 10.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; }
+.switcher { min-width: 340px; }
+.switcher .app-row { align-items: flex-start; }
+.switcher .app-row svg { margin-top: 2px; flex: none; }
+.switcher .nm { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.switcher .nm b { font: 600 15px/1 var(--m-display); letter-spacing: -.02em; } .switcher .nm b i { font-style: normal; color: var(--m-navy); }
+.switcher .nm span { font-size: 12px; color: var(--m-muted); }
+.switcher .side { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.switcher .here { font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-navy); }
+.switcher .rtag { font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+.switcher .heads { display: flex; justify-content: space-between; padding: 8px 14px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); background: var(--m-sunken); }
+.switcher .set span { color: var(--m-muted); font-size: 12px; }
+.app.only { cursor: default; }
+.m-count { display: inline-flex; min-width: 16px; height: 16px; padding: 0 4px; align-items: center; justify-content: center; background: var(--m-navy); color: #fff; font: 600 10px/1 var(--m-sans); }
 /* phones: the tabs move to a bar along the bottom */
 .bottom { display: none; }
 @media (max-width: 640px) {
   .bar { padding: 0 12px; gap: 8px; } .logo, .div, .tabs, .chip, .lk, .me-wide { display: none; }
+  .tabslot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: 52px; margin: 0; justify-content: center; background: var(--m-card); border-top: 1px solid var(--m-line); }
   .bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--m-card); border-top: 1px solid var(--m-line); }
   .bottom a { flex: 1; text-align: center; padding: 12px 0 16px; border-top: 2px solid transparent; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
   .bottom a[aria-current="page"] { color: var(--m-ink); border-top-color: var(--m-navy); }
@@ -121,7 +148,11 @@ class MammothHeader extends HTMLElement {
     applyTheme();
     this.render();
     this.keys = (e) => this.onKey(e);
-    this.clicks = (e) => { if (!e.composedPath().includes(this)) this.close(); };
+    this.clicks = (e) => {
+      if (!e.composedPath().includes(this)) { this.close(); return; }
+      const item = e.target?.closest?.('[slot="menu"]');
+      if (item && !e.target.closest('select, input, label')) setTimeout(() => this.close(), 0);
+    };
     addEventListener('keydown', this.keys);
     addEventListener('click', this.clicks);
     this.playSwitch();
@@ -168,8 +199,9 @@ class MammothHeader extends HTMLElement {
   <div class="dark" aria-hidden="true"><img class="logo" src="${KIT}img/logo-primary-white-blue.png" alt=""><span class="div" style="background:#34373e"></span>${mark(app, { size: 26, dark: true, label: false })}<span class="word">${esc(app)}<i>.</i></span><span class="anim">${anim.svg}</span></div>
   <img class="logo" src="${logo}" alt="Mammoth">
   <span class="div"></span>
-  <button class="app" data-act="switcher" aria-haspopup="menu" aria-expanded="${this.open === 'switcher'}">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span>${icon('caret', { size: 14 })}</button>
-  ${tabs.length ? `<nav class="tabs" aria-label="${esc(app)}">${tabHtml('tab')}</nav>` : ''}
+  ${this.canSwitch() ? `<button class="app" data-act="switcher" aria-haspopup="menu" aria-expanded="${this.open === 'switcher'}">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span>${icon('caret', { size: 14 })}</button>`
+    : `<span class="app only" style="display:inline-flex;align-items:center">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span></span>`}
+  ${tabs.length ? `<nav class="tabs" aria-label="${esc(app)}">${tabHtml('tab')}</nav>` : '<div class="tabslot"><slot name="tabs"></slot></div>'}
   <div class="right">
     ${chip}
     <slot name="presence"></slot>
@@ -193,12 +225,18 @@ ${this.searchHtml()}`;
     l.href = favicon(app);
   }
 
+  // someone with one app and no Settings has nowhere to switch to: no caret, no menu
+  canSwitch() {
+    const mine = (this.me?.apps || []).filter((a) => a.role);
+    return !this.me || mine.length > 1 || !!this.me.canSettings || this.app === 'umbrella';
+  }
   switcherHtml() {
-    const me = this.me, apps = me?.apps || APPS.map((a) => ({ app: a }));
-    const rows = apps.map((a) => a.role
-      ? `<a class="row" role="menuitem" href="${esc(a.url ? a.url + (a.url.includes('?') ? '&' : '?') + 'from=' + encodeURIComponent(this.app) : '#')}">${mark(a.app, { size: 18, dark: isDark(), label: false })}<span>${esc(a.app)}</span><span class="role">${esc(a.role)}</span>${a.waiting ? `<span class="push m-count">${a.waiting}</span>` : ''}</a>`
-      : `<div class="row off">${mark(a.app, { size: 18, dark: isDark(), label: false })}<span>${esc(a.app)}</span><button class="ask" data-act="ask" data-app="${esc(a.app)}">${a.asked ? 'Asked' : 'Ask for access'}</button></div>`).join('');
-    return `<div class="menu switcher" role="menu" ${this.open === 'switcher' ? '' : 'hidden'}>${rows}${me?.canSettings ? `<a class="row" role="menuitem" href="${this.umbrella}/settings">${icon('sliders', { size: 16 })}<span>Settings</span></a>` : ''}</div>`;
+    const me = this.me, apps = (me?.apps || APPS.map((a) => ({ app: a }))).filter((a) => !me || a.role);
+    const link = (a) => (a.url ? a.url + (a.url.includes('?') ? '&' : '?') + 'from=' + encodeURIComponent(this.app) : '#');
+    const rows = apps.map((a) => `<a class="row app-row" role="menuitem" href="${esc(link(a))}">${mark(a.app, { size: 22, dark: isDark(), label: false })}<span class="nm"><b>${esc(a.app)}<i>.</i></b><span>${esc(ABOUT[a.app] || '')}</span></span>
+      <span class="side">${a.app === this.app ? '<span class="here">You’re here</span>' : `${a.role ? `<span class="rtag">${esc(String(a.role).replace('_', ' '))}</span>` : ''}${a.waiting ? `<span class="m-count">${a.waiting}</span>` : ''}`}</span></a>`).join('');
+    const settings = me?.canSettings ? `<a class="row set" role="menuitem" href="${this.umbrella}/settings">${icon('sliders', { size: 16 })}<b style="font-weight:600">Settings</b><span>people, products, rules, email, data</span></a>` : '';
+    return `<div class="menu switcher" role="menu" ${this.open === 'switcher' ? '' : 'hidden'}><div class="heads"><span>Your apps</span><span>Waiting on you</span></div>${rows}${settings}</div>`;
   }
   bellHtml() {
     const items = this.notes || [];
@@ -212,13 +250,21 @@ ${items.length ? group('Today', t) + group('Earlier', e) : '<div class="row" sty
     const me = this.me, theme = localStorage.getItem(THEME_KEY) || 'system';
     const seg = ['system', 'light', 'dark'].map((t) => `<button data-act="theme" data-theme="${t}" aria-pressed="${t === theme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
     return `<div class="menu acct" role="menu" ${this.open === 'account' ? '' : 'hidden'}>
-<div class="row" style="flex-direction:column;align-items:flex-start;gap:2px"><b>${esc(me?.person?.name || '')}</b><span class="role">${esc(me?.person?.email || '')}</span></div>
+<div class="row who"><b>${esc(me?.person?.name || '')}</b><span class="role">${esc(this.roleLine())}</span></div>
 ${me?.canSettings ? `<a class="row" href="${this.umbrella}/settings">${icon('sliders', { size: 16 })}Settings</a>` : ''}
 <a class="row" href="${this.umbrella}/email-settings">${icon('bell', { size: 16 })}Email settings</a>
 ${me?.canViewAs ? `<a class="row" href="${this.umbrella}/view-as?app=${esc(this.app)}">${icon('eye', { size: 16 })}View as</a>` : ''}
+<slot name="menu"></slot>
 <div class="row">Theme<span class="seg">${seg}</span></div>
 <button class="row" data-act="tour">${icon('info', { size: 16 })}Take the tour</button>
 <button class="row" data-act="signout">${icon('back', { size: 16 })}Sign out</button></div>`;
+  }
+  // your role in this app, as the account menu shows it under your name: OWNER · CORE, ADMIN · BUILD
+  roleLine() {
+    const me = this.me;
+    if (!me) return '';
+    const role = me.owner ? 'owner' : me.apps?.find((a) => a.app === this.app)?.role;
+    return [role && String(role).replace('_', ' '), this.app].filter(Boolean).join(' · ');
   }
   searchHtml() {
     return `<div class="panel" ${this.open === 'search' ? '' : 'hidden'} data-act="panel"><div class="box" role="dialog" aria-label="Search"><div class="top">${icon('search', { size: 16 })}<input type="search" placeholder="Search stores, products, people, leads, settings" aria-label="Search"></div><div class="res"><div class="empty">${this.recentHtml()}</div></div><div class="hint"><span>↑↓ to move</span><span>Enter to open</span><span>Esc to close</span></div></div></div>`;
