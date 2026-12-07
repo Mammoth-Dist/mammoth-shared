@@ -6,9 +6,13 @@
 // icon, the bell with its count, and the account menu. On a phone the tabs move to a bar along the bottom.
 // Arriving from another app through the switcher, the header plays the switch: dark, the app's animation builds,
 // holds, plays out, and the header builds back in. Off with reduced motion.
-// Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:data, mammoth:tour, mammoth:save, mammoth:me {me}.
-// An app's own pieces go in as light children: slot="tabs" (its screens, in the middle of the bar), slot="presence"
-// (who's here, beside the icons) and slot="menu" (its own items in the one account menu, each item its own element).
+// Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:data, mammoth:tour, mammoth:save, mammoth:me {me},
+// mammoth:viewas, mammoth:lang {lang}.
+// An app's own pieces go in as light children: slot="tabs" (its screens, in the middle of the bar) and slot="presence"
+// (who's here, beside the icons). The account menu is the same in every app (Settings, Email settings, View as,
+// Language, theme, tour, sign out) and takes nothing of an app's own: settings="<address>" is the app's Settings page,
+// which the menu's Settings and the switcher's Settings row open (settings-count puts a count beside it), and view-as
+// says the app does View as itself (the menu row sends mammoth:viewas).
 import { mark, favicon, APPS } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
@@ -19,6 +23,9 @@ const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail 
 const KIT = new URL('.', import.meta.url).href;            // .../kit/v1/
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
 const THEME_KEY = 'mammoth-theme';
+// the languages the apps can be read in, each named in its own language; only these apps are translated so far
+const LANGS = [['en', 'English'], ['fil', 'Filipino'], ['ceb', 'Bisaya'], ['es', 'Español']];
+const LANG_APPS = ['ecomm'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = (name, email) => (String(name || email || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || '?').toUpperCase();
 
@@ -94,13 +101,12 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .box .hint { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--m-line); font-size: 11px; color: var(--m-muted); }
 .box .empty { padding: 18px 14px; color: var(--m-muted); font-size: 13px; }
 .unread { width: 6px; height: 6px; background: var(--m-navy); flex: none; }
-/* an app's own tabs (light children with slot="tabs") sit in the middle; its own menu items (slot="menu") sit in the
-   account menu, each item its own element */
+/* an app's own tabs (light children with slot="tabs") sit in the middle */
 .tabslot { display: flex; align-items: stretch; height: 100%; margin: 0 auto; }
 .tabslot + .right { margin-left: 0; }
 ::slotted([slot="tabs"]) { display: flex; align-items: stretch; height: 100%; }
-::slotted([slot="menu"]) { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 14px; border: 0; border-top: 1px solid var(--m-line); background: none; font: 400 13px/1.2 var(--m-sans); color: var(--m-ink); text-align: left; cursor: pointer; text-decoration: none; }
-::slotted([slot="menu"]:hover) { background: var(--m-sunken); }
+.menu .row .m-count { margin-left: auto; }
+.menu .langrow select { margin-left: auto; height: 28px; padding: 0 6px; border: 1px solid var(--m-line); background: var(--m-card); color: var(--m-ink); font: 400 12.5px/1 var(--m-sans); }
 .menu .who { flex-direction: column; align-items: flex-start; gap: 4px; }
 .menu .who .role { font: 600 10.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; }
 .switcher { min-width: 340px; }
@@ -138,7 +144,7 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 `;
 
 class MammothHeader extends HTMLElement {
-  static get observedAttributes() { return ['tabs', 'page', 'data-loaded', 'data-state']; }
+  static get observedAttributes() { return ['tabs', 'page', 'data-loaded', 'data-state', 'settings', 'settings-count', 'view-as']; }
   constructor() { super(); this.attachShadow({ mode: 'open' }); this.me = null; this.open = null; }
   get app() { return this.getAttribute('app'); }
   get umbrella() { return (this.getAttribute('umbrella') || UMBRELLA).replace(/\/$/, ''); }
@@ -148,11 +154,8 @@ class MammothHeader extends HTMLElement {
     applyTheme();
     this.render();
     this.keys = (e) => this.onKey(e);
-    this.clicks = (e) => {
-      if (!e.composedPath().includes(this)) { this.close(); return; }
-      const item = e.target?.closest?.('[slot="menu"]');
-      if (item && !e.target.closest('select, input, label')) setTimeout(() => this.close(), 0);
-    };
+    this.clicks = (e) => { if (!e.composedPath().includes(this)) this.close(); };
+    this.shadowRoot.addEventListener('change', (e) => { if (e.target.dataset.act === 'lang') this.setLang(e.target.value); });
     addEventListener('keydown', this.keys);
     addEventListener('click', this.clicks);
     this.playSwitch();
@@ -228,14 +231,15 @@ ${this.searchHtml()}`;
   // someone with one app and no Settings has nowhere to switch to: no caret, no menu
   canSwitch() {
     const mine = (this.me?.apps || []).filter((a) => a.role);
-    return !this.me || mine.length > 1 || !!this.me.canSettings || this.app === 'umbrella';
+    return !this.me || mine.length > 1 || !!this.settingsHref() || this.app === 'umbrella';
   }
   switcherHtml() {
     const me = this.me, apps = (me?.apps || APPS.map((a) => ({ app: a }))).filter((a) => !me || a.role);
     const link = (a) => (a.url ? a.url + (a.url.includes('?') ? '&' : '?') + 'from=' + encodeURIComponent(this.app) : '#');
     const rows = apps.map((a) => `<a class="row app-row" role="menuitem" href="${esc(link(a))}">${mark(a.app, { size: 22, dark: isDark(), label: false })}<span class="nm"><b>${esc(a.app)}<i>.</i></b><span>${esc(ABOUT[a.app] || '')}</span></span>
       <span class="side">${a.app === this.app ? '<span class="here">You’re here</span>' : `${a.role ? `<span class="rtag">${esc(String(a.role).replace('_', ' '))}</span>` : ''}${a.waiting ? `<span class="m-count">${a.waiting}</span>` : ''}`}</span></a>`).join('');
-    const settings = me?.canSettings ? `<a class="row set" role="menuitem" href="${this.umbrella}/settings">${icon('sliders', { size: 16 })}<b style="font-weight:600">Settings</b><span>people, products, rules, email, data</span></a>` : '';
+    const to = this.settingsHref();
+    const settings = to ? `<a class="row set" role="menuitem" href="${esc(to)}">${icon('sliders', { size: 16 })}<b style="font-weight:600">Settings</b><span>people, products, rules, email, data</span>${this.settingsCount()}</a>` : '';
     return `<div class="menu switcher" role="menu" ${this.open === 'switcher' ? '' : 'hidden'}><div class="heads"><span>Your apps</span><span>Waiting on you</span></div>${rows}${settings}</div>`;
   }
   bellHtml() {
@@ -251,14 +255,39 @@ ${items.length ? group('Today', t) + group('Earlier', e) : '<div class="row" sty
     const seg = ['system', 'light', 'dark'].map((t) => `<button data-act="theme" data-theme="${t}" aria-pressed="${t === theme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
     return `<div class="menu acct" role="menu" ${this.open === 'account' ? '' : 'hidden'}>
 <div class="row who"><b>${esc(me?.person?.name || '')}</b><span class="role">${esc(this.roleLine())}</span></div>
-${me?.canSettings ? `<a class="row" href="${this.umbrella}/settings">${icon('sliders', { size: 16 })}Settings</a>` : ''}
+${this.settingsHref() ? `<a class="row" href="${esc(this.settingsHref())}">${icon('sliders', { size: 16 })}Settings${this.settingsCount()}</a>` : ''}
 <a class="row" href="${this.umbrella}/email-settings">${icon('bell', { size: 16 })}Email settings</a>
-${me?.canViewAs ? `<a class="row" href="${this.umbrella}/view-as?app=${esc(this.app)}">${icon('eye', { size: 16 })}View as</a>` : ''}
-<slot name="menu"></slot>
+${this.hasAttribute('view-as') ? `<button class="row" data-act="viewas">${icon('eye', { size: 16 })}View as</button>` : me?.canViewAs ? `<a class="row" href="${this.umbrella}/view-as?app=${esc(this.app)}">${icon('eye', { size: 16 })}View as</a>` : ''}
+${this.langHtml()}
 <div class="row">Theme<span class="seg">${seg}</span></div>
 <button class="row" data-act="tour">${icon('info', { size: 16 })}Take the tour</button>
 <button class="row" data-act="signout">${icon('back', { size: 16 })}Sign out</button></div>`;
   }
+  // Settings: the app's own page (every app has one, with the seven groups), or umbrella's for an owner on umbrella's pages
+  settingsHref() {
+    const own = this.getAttribute('settings');
+    if (own) return own;
+    return this.me?.canSettings && (this.app === 'umbrella' || !this.app) ? `${this.umbrella}/settings` : '';
+  }
+  settingsCount() { const n = Number(this.getAttribute('settings-count')) || 0; return n > 0 ? `<span class="m-count">${n}</span>` : ''; }
+  // one language for every app, for people in an app that's translated (ecomm today)
+  langHtml() {
+    const me = this.me;
+    if (!me?.apps?.some((a) => LANG_APPS.includes(a.app) && a.role)) return '';
+    const cur = me.lang || 'en';
+    return `<label class="row langrow">${icon('globe', { size: 16 })}Language<select data-act="lang" aria-label="Language">${LANGS.map(([c, n]) => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  }
+  async setLang(lang) {
+    if (!this.me) return;
+    const was = this.me.lang;
+    this.me.lang = lang;
+    this.dispatchEvent(new CustomEvent('mammoth:lang', { detail: { lang }, bubbles: true }));
+    try {
+      const r = await fetch(`${this.umbrella}/api/me`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) });
+      if (!r.ok) throw new Error();
+    } catch { this.me.lang = was; this.dispatchEvent(new CustomEvent('mammoth:lang', { detail: { lang: was }, bubbles: true })); note('Your language wasn’t saved. Try again.', { tone: 'bad' }); this.render(); }
+  }
+
   // your role in this app, as the account menu shows it under your name: OWNER · CORE, ADMIN · BUILD
   roleLine() {
     const me = this.me;
@@ -294,6 +323,8 @@ ${me?.canViewAs ? `<a class="row" href="${this.umbrella}/view-as?app=${esc(this.
     if (what === 'data') { this.dispatchEvent(new CustomEvent('mammoth:data', { bubbles: true })); return; }
     if (what === 'theme') { localStorage.setItem(THEME_KEY, el.dataset.theme); applyTheme(el.dataset.theme); this.render(); return; }
     if (what === 'tour') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:tour', { bubbles: true })); return; }
+    if (what === 'viewas') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:viewas', { bubbles: true })); return; }
+    if (what === 'lang') return;
     if (what === 'readall') { await fetch(`${this.umbrella}/api/notifications/read`, { method: 'POST', credentials: 'include' }); this.notes = (this.notes || []).map((n) => ({ ...n, read: true })); if (this.me) this.me.bell = 0; this.render(); return; }
     if (what === 'ask') {
       const r = await fetch(`${this.umbrella}/api/access-request`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: el.dataset.app }) });

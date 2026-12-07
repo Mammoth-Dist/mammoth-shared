@@ -38,11 +38,13 @@ const role = roleIn(me, 'core'); // 'rep', 'director', … or null
 <mammoth-header app="core" page="your stores" tabs='[{"label":"Dashboard","href":"/"}]'></mammoth-header>
 ```
 
-One header row and one account menu: an app puts its own pieces in as children of `<mammoth-header>`.
+One header row and one account menu, the same in every app. An app puts its own pieces in as children of `<mammoth-header>`; the account menu takes nothing of an app's own (Settings, Email settings, View as, Language, theme, tour, sign out).
 
 - `slot="tabs"`: the app's own screens, in the middle of the bar (instead of the `tabs` attribute). On a phone they become the bar along the bottom.
 - `slot="presence"`: what sits beside the icons, such as who else has the page open.
-- `slot="menu"`: the app's own items in the account menu, one element each (a `button`, or a `label class="m-menu-select"` holding a select). Put a count in a `span class="m-menu-count"`.
+- `settings="<address>"`: the app's Settings page. The menu's Settings and the switcher's Settings row open it; `settings-count` puts a count beside both.
+- `view-as`: the app does View as itself; the menu's View as sends `mammoth:viewas`.
+- Language shows for people in a translated app (ecomm). A pick is kept by umbrella for every app and sends `mammoth:lang` `{ lang }`; the person's language is `me.lang` in `mammoth:me`.
 - `data-loaded` (an ISO time) and `data-state` (`fresh`, `late` or `failed`) draw the data chip; a click sends `mammoth:data`. The menu's Take the tour sends `mammoth:tour`.
 
 ## Tests
@@ -50,3 +52,11 @@ One header row and one account menu: an app puts its own pieces in as children o
 ```
 npm test
 ```
+
+## Settings
+
+Every app's Settings page is built the same way (`/kit/v1/settings.js`, styled by kit.css): the seven groups (People, Products, Customers, Rules, Email, Data, Activity) as tabs across the top, each group's pages as a second row, and a shared page marked with the small umbrella mark.
+
+- `<mammoth-settings-nav current="people">` with `nav.pages = [{ group, key, label, shared, count }]` draws the tabs and the row and sends `mammoth:settings-page` `{ key, group }`. A group with no pages shows greyed.
+- `<mammoth-people app="build">` is People: one list, a role per app. Sales Ops changes it from any app; anyone else sees it greyed with one line saying so.
+- `<mammoth-changes app="build">` is Activity > Changes: the one log. Sales Ops sees every app's changes; anyone else, this app's. Apps send changes to umbrella's `POST /api/activity` with their app key.

@@ -13,8 +13,8 @@ test('every app has a mark, a favicon and both animations', () => {
   }
   assert.ok(allCss().includes('hdrDark'));
 });
-test('icons: the set of 25, square ends', () => {
-  assert.equal(Object.keys(ICONS).length, 25);
+test('icons: the set of 26, square ends', () => {
+  assert.equal(Object.keys(ICONS).length, 26);
   assert.match(icon('search'), /stroke-linecap="square"/);
   assert.throws(() => icon('nope'));
 });
