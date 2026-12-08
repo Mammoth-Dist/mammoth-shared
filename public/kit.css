@@ -261,3 +261,14 @@ a.m-side__item { text-decoration: none; }
 .m-grid th.m-app__actcol { width: 1%; }
 .m-grid th.m-app__actcol .th { min-height: 10.5px; }
 @media (max-width: 860px) { .m-grid td.m-app__actcol { width: auto; text-align: left; white-space: normal; } }
+.m-app__matrix th.m-app__mcol .th { justify-content: center; white-space: normal; text-align: center; line-height: 1.2; }
+.m-app__matrix td.m-app__mcell { text-align: center; width: 1%; min-width: 64px; }
+.m-app__matrix td.m-app__mcell input { width: 16px; height: 16px; accent-color: var(--m-navy); cursor: pointer; }
+.m-app__matrix td.m-app__mcell input:disabled { cursor: default; }
+.m-app__matrix td.is-dim { opacity: .45; }
+.m-app__long { width: 100%; min-height: 84px; box-sizing: border-box; }
+.m-side__sub { padding: 10px 12px 4px 39px; font: 600 10px/1 var(--m-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--m-muted); }
+a.m-side__item svg { flex: none; }
+.m-app__part { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--m-line); }
+.m-app__part:first-child { margin-top: 8px; border-top: 0; padding-top: 0; }
+.m-app__parthead { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 18px/1.1 var(--m-display); color: var(--m-ink); }

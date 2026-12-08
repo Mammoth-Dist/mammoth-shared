@@ -23,7 +23,9 @@ import { MODES, MODE_SAID, DAYS, DAY_SAID, daysSaid, timeSaid, addressList } fro
 import { note } from './header.js';
 import { appPages, appPageHref } from './app-settings.js';
 
-export const SHARED = Object.freeze({ people: 'People', email: 'Email', activity: 'Activity', health: 'Data health' });
+export const SHARED = Object.freeze({ people: 'People', email: 'Email', outbox: 'Outbox', viewers: 'Viewer stats', activity: 'Activity', health: 'Data health' });
+// the shared pages umbrella draws from each app's part (an app's page marked share: <key>), opened in umbrella from any app
+export const GATHERED = Object.freeze(['outbox', 'viewers']);
 export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
 // where each app keeps its Settings, from its own address
 export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/#config' });
@@ -45,12 +47,21 @@ async function call(method, path, body) {
 function headerMe() { return document.querySelector('mammoth-header')?.me || null; }
 
 /* ---------- the menu down the side ---------- */
+// an app's pages, under their groups where they have them (a page's group), each group's name once before its first
+function grouped(pages, item) {
+  let last = null;
+  return pages.map((p) => {
+    const head = p.group && p.group !== last ? `<div class="m-side__sub">${esc(p.group)}</div>` : '';
+    last = p.group || last;
+    return head + item(p);
+  }).join('');
+}
 class SettingsNav extends HTMLElement {
   static get observedAttributes() { return ['current', 'app']; }
   constructor() { super(); this._pages = null; this._shared = null; this.described = {}; this.open = new Set(); }
   get pages() { if (this._pages) return this._pages; try { return JSON.parse(this.getAttribute('pages') || '[]'); } catch { return []; } }
   set pages(v) { this._pages = Array.isArray(v) ? v : []; this.render(); }
-  get shared() { return this._shared || Object.keys(SHARED); }
+  get shared() { return this._shared || Object.keys(SHARED).filter((k) => !GATHERED.includes(k)); }
   set shared(v) { this._shared = Array.isArray(v) ? v.filter((k) => SHARED[k]) : null; this.render(); }
   connectedCallback() {
     this.render();
@@ -88,10 +99,17 @@ class SettingsNav extends HTMLElement {
     const app = this.getAttribute('app') || '', cur = this.getAttribute('current') || '';
     const count = (n) => (Number(n) > 0 ? `<span class="m-count">${Number(n)}</span>` : '');
     const btn = (key, label, n, cls = '') => `<button type="button" class="m-side__item${cls}" data-page="${esc(key)}"${key === cur ? ' aria-current="page"' : ''}>${esc(label)}${count(n)}</button>`;
-    const shared = this.shared.map((k) => btn(k, SHARED[k], 0)).join('');
+    // what every app shares: the ones this app shows itself, then the ones umbrella gathers from every app (a link to
+    // umbrella's page, or in umbrella the page itself)
+    const inUmb = app === 'umbrella';
+    const gathered = GATHERED.filter((k) => !this.shared.includes(k)).map((k) => (inUmb ? btn(k, SHARED[k], 0)
+      : `<a class="m-side__item" href="${esc(`${UMBRELLA}/settings/${k}`)}">${esc(SHARED[k])}${icon('next', { size: 11 })}</a>`));
+    const order = Object.keys(SHARED);
+    const shared = [...this.shared.map((k) => [k, btn(k, SHARED[k], 0)]), ...GATHERED.filter((k) => !this.shared.includes(k)).map((k, i) => [k, gathered[i]])]
+      .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, h]) => h).join('');
     const mine = app && app !== 'umbrella'
       ? `<div class="m-side__app m-side__app--on">${mark(app, { size: 16, label: false })}<span>${esc(app)}</span>${icon('caret', { size: 12 })}</div>
-        ${this.pages.map((p) => btn(p.key, p.label, p.count, ' m-side__item--sub')).join('')}` : '';
+        ${grouped(this.pages, (p) => btn(p.key, p.label, p.count, ' m-side__item--sub'))}` : '';
     // each other app: its pages, folded under its name, when it describes them to umbrella (they open there); until it
     // does, a link to its own Settings
     const others = this.otherApps().map((a) => {
@@ -103,7 +121,7 @@ class SettingsNav extends HTMLElement {
       if (!d) return `<a class="m-side__app" href="${esc(new URL(SETTINGS_PATH[a.app] || '/', a.url).href)}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('next', { size: 12 })}</a>`;
       const open = this.open.has(a.app) || cur.startsWith(`${a.app}/`);
       return `<button type="button" class="m-side__app m-side__fold" data-fold="${esc(a.app)}" aria-expanded="${open}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('caret', { size: 12 })}</button>
-        ${open ? d.map((p) => `<a class="m-side__item m-side__item--sub" href="${esc(p.kind === 'link' ? p.href : appPageHref(a.app, p.key))}" ${p.kind === 'link' ? '' : `data-app-page="${esc(a.app)}/${esc(p.key)}"`}${cur === `${a.app}/${p.key}` ? ' aria-current="page"' : ''}>${esc(p.label)}${p.kind === 'link' ? icon('next', { size: 11 }) : ''}</a>`).join('') : ''}`;
+        ${open ? grouped(d.filter((p) => !p.share), (p) => `<a class="m-side__item m-side__item--sub" href="${esc(p.kind === 'link' ? p.href : appPageHref(a.app, p.key))}" ${p.kind === 'link' ? '' : `data-app-page="${esc(a.app)}/${esc(p.key)}"`}${cur === `${a.app}/${p.key}` ? ' aria-current="page"' : ''}>${esc(p.label)}${p.kind === 'link' ? icon('next', { size: 11 }) : ''}</a>`) : ''}`;
     });
     const apps = [mine, ...others].filter(Boolean);
     this.innerHTML = `<nav class="m-side" aria-label="Settings">

@@ -1,6 +1,6 @@
 {
   "name": "@mammoth/shared",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "What every Mammoth app shares: the one sign-in, marks and icons, colours and scales, number and date rules, the email kit, and the header (served from umbrella).",
   "type": "module",
   "private": true,

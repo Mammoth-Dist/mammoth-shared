@@ -18,6 +18,11 @@
 // first. The app answers { say?, tone?, lines?, link?, more?, state?, progress? }: more asks again at once (with state),
 // for work done a part at a time, showing progress, until it's done.
 //
+// A board's block is a table (the default), type 'settings' (thresholds, as a settings page has them, saved through the
+// page's save), or type 'matrix': rows down the side and columns across, each cell a checkbox ({ on, dim?, off?, title? }
+// in the row's cells by column key), a change pressing the block's cellAction with { column, on } for that row.
+// A threshold's value_type is int, number, int_or_null, bool, enum, text, text_list or long_text (a box of lines).
+//
 // A column is { key, label, width?, format? }: format text (the default), strong, mono, yesno, date, when (with the
 // time), num, wrap (long text kept to its lines) or tag (tone from the row's <key>_tone: ok, bad, late, navy). A row's
 // <key>_sub is a second line under the cell.
@@ -123,13 +128,16 @@ class AppPage extends HTMLElement {
   }
   // what a read answered: a list's or the thresholds' rows, or each of a board's tables
   take(r) {
-    if (this.spec.kind === 'board') { this.blocks = r.blocks || {}; this.notes = r.notes || []; }
-    else this.rows = r.rows || [];
+    if (this.spec.kind === 'board') {
+      this.blocks = r.blocks || {}; this.notes = r.notes || [];
+      // a board's thresholds, looked up by key wherever they are on it
+      this.rows = (this.spec.blocks || []).filter((b) => b.type === 'settings').flatMap((b) => this.blocks[b.key] || []);
+    } else this.rows = r.rows || [];
   }
   // the tables on the page, each as { key, columns, rows, rowActions? }: a list is one, a board has its blocks
   tables() {
     if (this.spec.kind === 'list') return [{ key: '', columns: this.spec.columns, rows: this.rows, rowActions: this.spec.rowActions || [] }];
-    if (this.spec.kind === 'board') return (this.spec.blocks || []).map((b) => ({ ...b, rows: this.blocks[b.key] || [], rowActions: b.rowActions || [] }));
+    if (this.spec.kind === 'board') return (this.spec.blocks || []).filter((b) => !b.type || b.type === 'table').map((b) => ({ ...b, rows: this.blocks[b.key] || [], rowActions: b.rowActions || [] }));
     return [];
   }
   tableOf(key) { return this.tables().find((t) => t.key === key); }
@@ -138,8 +146,10 @@ class AppPage extends HTMLElement {
     const add = s.kind === 'list' && s.canEdit ? `<button class="m-btn m-btn--primary m-btn--sm" data-add>${icon('plus', { size: 14 })}${esc(s.addLabel || 'Add')}</button>` : '';
     const acts = s.kind === 'board' ? (s.actions || []).filter((a) => a.enabled !== false)
       .map((a) => `<button class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-act="${esc(a.key)}"${a.hint ? ` title="${esc(a.hint)}"` : ''}${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('') : '';
-    return `<div class="m-set__head"><span class="m-set__app">${mark(this.app, { size: 16, label: false })}${esc(this.app)}</span><h2 class="m-set__title">${esc(s.label.toLowerCase())}</h2>${n}<span class="grow"></span>${add}</div>
-${s.lede ? `<p class="m-set__lede">${esc(s.lede)}</p>` : ''}
+    const part = this.hasAttribute('part');
+    return `<div class="m-set__head">${part ? `<h3 class="m-app__parthead">${mark(this.app, { size: 18, label: false })}${esc(this.app)}</h3>`
+      : `<span class="m-set__app">${mark(this.app, { size: 16, label: false })}${esc(this.app)}</span><h2 class="m-set__title">${esc(s.label.toLowerCase())}</h2>`}${n}<span class="grow"></span>${add}</div>
+${s.lede && !part ? `<p class="m-set__lede">${esc(s.lede)}</p>` : ''}
 ${s.kind !== 'link' && !s.canEdit ? `<p class="m-set__ro">Your role in ${esc(this.app)} can see this page, not change it.</p>` : ''}
 ${acts ? `<div class="m-app__acts">${acts}</div>` : ''}<div class="m-app__out" aria-live="polite">${this.resultHtml()}</div>`;
   }
@@ -161,7 +171,40 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
     }
     if (s.kind === 'settings') { this.innerHTML = this.head() + this.settingsHtml(); return; }
     const notes = s.kind === 'board' && this.notes?.length ? `<div class="m-app__notes">${this.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : '';
-    this.innerHTML = this.head() + notes + this.tables().map((t) => this.tableHtml(t)).join('');
+    this.innerHTML = this.head() + notes + this.blocksHtml();
+  }
+  // a board's blocks in their order: tables, thresholds and grids
+  blocksHtml() {
+    if (this.spec.kind === 'list') return this.tables().map((t) => this.tableHtml(t)).join('');
+    return (this.spec.blocks || []).map((b) => {
+      const rows = this.blocks[b.key] || [];
+      if (b.type === 'settings') return `<section class="m-app__group" data-block="${esc(b.key)}">${b.title ? `<h3 class="m-app__section">${esc(b.title.toLowerCase())}</h3>` : ''}${b.lede ? `<p class="m-app__hint m-app__lede">${esc(b.lede)}</p>` : ''}${this.settingsTable(rows)}</section>`;
+      if (b.type === 'matrix') return this.matrixHtml(b, rows);
+      return this.tableHtml({ ...b, rows, rowActions: b.rowActions || [] });
+    }).join('');
+  }
+  matrixHtml(b, rows) {
+    const can = this.spec.canEdit && b.cellAction;
+    const head = `<tr><th><div class="th">${esc(b.rowLabel || '')}</div></th>${b.columns.map((c) => `<th class="m-app__mcol" title="${esc(c.title || c.label)}"><div class="th">${esc(c.label)}</div></th>`).join('')}</tr>`;
+    const body = rows.map((r) => `<tr><td><b>${esc(r.label)}</b>${r.sub ? `<div class="m-app__sub">${esc(r.sub)}</div>` : ''}</td>${b.columns.map((c) => {
+      const x = (r.cells || {})[c.key];
+      if (!x) return '<td class="m-app__mcell"><span class="m-app__blank" title="Not sold here">·</span></td>';
+      return `<td class="m-app__mcell${x.dim ? ' is-dim' : ''}"><input type="checkbox" data-cell="${esc(b.key)}|${esc(r.id)}|${esc(c.key)}"${x.on ? ' checked' : ''}${!can || x.off || this.busy ? ' disabled' : ''} aria-label="${esc(`${r.label}, ${c.label}`)}" title="${esc(x.title || '')}"></td>`;
+    }).join('')}</tr>`).join('');
+    return `<section class="m-app__group" data-block="${esc(b.key)}">${b.title ? `<h3 class="m-app__section">${esc(b.title.toLowerCase())}</h3>` : ''}${b.lede ? `<p class="m-app__hint m-app__lede">${esc(b.lede)}</p>` : ''}
+<div class="m-set__scroll"><table class="m-grid m-app__matrix"><thead>${head}</thead><tbody>${body || `<tr><td colspan="${b.columns.length + 1}"><div class="m-empty">${esc(b.emptyText || 'Nothing here yet.')}</div></td></tr>`}</tbody></table></div></section>`;
+  }
+  async toggleCell(el) {
+    const [bk, id, col] = el.dataset.cell.split('|');
+    const b = (this.spec.blocks || []).find((x) => x.key === bk), on = el.checked;
+    el.disabled = true;
+    try {
+      const r = await this.api({ op: 'act', action: b.cellAction, id, values: { column: col, on } });
+      const row = (this.blocks[bk] || []).find((x) => String(x.id) === id);
+      if (row?.cells?.[col]) row.cells[col].on = on;
+      if (r.say) note(r.say, { tone: r.tone === 'bad' ? 'bad' : 'ok' });
+    } catch (e) { el.checked = !on; note(e.message, { tone: 'bad' }); }
+    finally { el.disabled = false; }
   }
 
   /* ---------- tables: a list's, or a board's blocks ---------- */
@@ -296,8 +339,14 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
   async reload() {
     this.take(await this.api({ op: 'read' }));
     if (this.spec.kind === 'settings') { this.draw(); return; }
-    if (this.spec.kind === 'list') this.querySelector('.m-set__head .m-count').textContent = this.rows.length;
-    for (const t of this.tables()) this.redrawTable(t.key);
+    if (this.spec.kind === 'list') { this.querySelector('.m-set__head .m-count').textContent = this.rows.length; this.redrawTable(''); return; }
+    // a board: its grids and thresholds drawn again, its tables keeping their filters and sorts
+    for (const b of this.spec.blocks || []) {
+      const sec = this.querySelector(`section[data-block="${CSS.escape(b.key)}"]`);
+      if (b.type === 'matrix' && sec) sec.outerHTML = this.matrixHtml(b, this.blocks[b.key] || []);
+      else if (b.type === 'settings' && sec) sec.querySelector('.m-set__scroll').outerHTML = this.settingsTable(this.blocks[b.key] || []);
+      else this.redrawTable(b.key);
+    }
   }
 
   /* ---------- actions: the page's buttons and each row's ---------- */
@@ -360,13 +409,17 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
     const groups = new Map();
     for (const r of this.rows) groups.set(r.section || 'General', [...(groups.get(r.section || 'General') || []), r]);
     return [...groups].map(([name, rows]) => `<section class="m-app__group"><h3 class="m-app__section">${esc(String(name).toLowerCase())} <span class="m-count">${rows.length}</span></h3>
-<div class="m-set__scroll"><table class="m-grid m-app__settings"><thead><tr><th><div class="th">Setting</div></th><th style="width:240px"><div class="th">Value</div></th><th style="width:80px"><div class="th"></div></th></tr></thead>
-<tbody>${rows.map((r) => this.settingRow(r)).join('')}</tbody></table></div></section>`).join('');
+${this.settingsTable(rows)}</section>`).join('');
+  }
+  settingsTable(rows) {
+    return `<div class="m-set__scroll"><table class="m-grid m-app__settings"><thead><tr><th><div class="th">Setting</div></th><th style="width:${rows.some((r) => r.value_type === 'long_text') ? '46%' : '240px'}"><div class="th">Value</div></th><th style="width:80px"><div class="th"></div></th></tr></thead>
+<tbody>${rows.map((r) => this.settingRow(r)).join('')}</tbody></table></div>`;
   }
   settingRow(r) {
     const k = esc(r.key), dis = this.spec.canEdit ? '' : ' disabled', t = r.value_type;
     let input;
     if (t === 'bool') input = `<button class="m-switch" role="switch" aria-checked="${r.value === true}" data-set="${k}" aria-label="${esc(r.label)}"${dis}></button>`;
+    else if (t === 'long_text') input = `<textarea class="m-input m-app__area m-app__long" data-set="${k}" rows="4" aria-label="${esc(r.label)}"${dis}>${esc(r.value ?? '')}</textarea>`;
     else if (t === 'enum') input = `<select class="m-input" data-set="${k}" aria-label="${esc(r.label)}"${dis}>${(r.options || []).map((o) => `<option value="${esc(o)}"${o === r.value ? ' selected' : ''}>${esc(String(o).replace(/_/g, ' '))}</option>`).join('')}</select>`;
     else {
       const v = t === 'text_list' ? (r.value || []).join(', ') : r.value ?? '';
@@ -418,12 +471,13 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
     if (t.matches('[data-save-setting]')) {
       const key = t.dataset.saveSetting, r = this.rows.find((x) => x.key === key);
       const el = this.querySelector(`[data-set="${CSS.escape(key)}"]`);
-      if (r.value_type !== 'text' && r.value_type !== 'enum' && r.value_type !== 'text_list' && el.value.trim() !== '' && Number.isNaN(Number(el.value))) { note(`${r.label} needs a number.`, { tone: 'bad' }); return; }
+      if (!['text', 'enum', 'text_list', 'long_text'].includes(r.value_type) && el.value.trim() !== '' && Number.isNaN(Number(el.value))) { note(`${r.label} needs a number.`, { tone: 'bad' }); return; }
       this.saveSetting(key, this.settingValue(r, el));
     }
   }
   onInput(e) {
     const t = e.target;
+    if (e.type === 'change' && t.dataset.cell) { this.toggleCell(t); return; }
     if (t.dataset.f !== undefined && t.closest('thead')) {
       const key = t.closest('section[data-table]')?.dataset.table ?? '';
       (this.f[key] ||= {})[t.dataset.f] = t.value;
@@ -446,5 +500,37 @@ document.addEventListener('keydown', (e) => {
   if (tr) tr.click();
 });
 
+// A page every app shares, gathered (Outbox, Viewer stats): each app's part, an app at a time, as each app describes it
+// (its page marked share: <kind>). An app that has no part, or doesn't describe its pages yet, is left out, and said.
+//   <mammoth-shared-page kind="outbox"></mammoth-shared-page>
+const GATHERED_SAID = {
+  outbox: ['outbox', 'Every email the apps sent or held, an app at a time, newest first.'],
+  viewers: ['viewer stats', 'Who uses each app, and how, over the last thirty days, an app at a time. Owners are left out.'],
+};
+class SharedPage extends HTMLElement {
+  static get observedAttributes() { return ['kind']; }
+  connectedCallback() {
+    if (!this.onMe) { this.onMe = () => this.load(); document.addEventListener('mammoth:me', this.onMe); }
+    this.load();
+  }
+  disconnectedCallback() { document.removeEventListener('mammoth:me', this.onMe); }
+  attributeChangedCallback(_n, a, b) { if (this.isConnected && a !== b) this.load(); }
+  async load() {
+    const kind = this.getAttribute('kind') || '', [title, lede] = GATHERED_SAID[kind] || [kind, ''];
+    const me = document.querySelector('mammoth-header')?.me;
+    this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">${esc(title)}</h2></div><p class="m-set__lede">${esc(lede)}</p><div data-parts><div class="m-skeleton" style="height:18px;width:40%"></div></div>`;
+    if (!me?.apps) return;   // drawn again once the header knows who is signed in
+    const apps = me.apps.filter((a) => a.role).map((a) => a.app);
+    const parts = await Promise.all(apps.map(async (app) => {
+      try { const r = await appPages(app); return { app, page: (r.pages || []).find((p) => p.share === kind) }; } catch { return { app, page: null }; }
+    }));
+    const have = parts.filter((p) => p.page), none = parts.filter((p) => !p.page).map((p) => p.app);
+    const box = this.querySelector('[data-parts]');
+    if (!box) return;
+    box.innerHTML = `${have.map((p) => `<div class="m-app__part"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part></mammoth-app-page></div>`).join('')}
+${none.length ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</p>` : ''}`;
+  }
+}
+if (!customElements.get('mammoth-shared-page')) customElements.define('mammoth-shared-page', SharedPage);
 if (!customElements.get('mammoth-app-page')) customElements.define('mammoth-app-page', AppPage);
 window.mammoth = Object.assign(window.mammoth || {}, { appPages, appPageHref });

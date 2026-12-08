@@ -149,7 +149,8 @@ export async function answerEmail({ method, header, body, secret, app, admin, re
  *     marks it), each opened in a dialog of fields ({ key, label, type: 'text'|'email'|'number'|'bool'|'select'|
  *     'multiselect'|'textarea', options?, required?, hint?, nullable? })
  *   settings: thresholds ({ key, label, description, section, value_type, value, options? } rows), each saved alone
- *   board: the page's own buttons (actions) and tables (blocks: { key, title?, lede?, columns, rowActions? }); read answers
+ *   board: the page's own buttons (actions) and blocks (a table: { key, title?, lede?, columns, rowActions? }; type 'settings',
+ *     thresholds; type 'matrix', a grid of checkboxes, each change its cellAction with { column, on }); read answers
  *     { blocks: { [key]: rows }, notes? }
  *   link: a page the app still draws itself, opened there (href)
  * An action is { key, label, primary?, confirm?, fields?, when?, enabled? }; act runs it ({ action, id?, values, state? })
@@ -176,7 +177,8 @@ export async function answerSettings({ method, header, body, secret, app, person
     if (!page || page.kind === 'link') return { status: 404, body: { error: `${app} doesn’t show that page here.` } };
     if (b.op === 'read') return { status: 200, body: await read(page, who) };
     if (b.op === 'act') {
-      const all = [...(page.actions || []), ...(page.rowActions || []), ...(page.blocks || []).flatMap((x) => x.rowActions || [])];
+      const all = [...(page.actions || []), ...(page.rowActions || []), ...(page.blocks || []).flatMap((x) => x.rowActions || []),
+        ...(page.blocks || []).filter((x) => x.cellAction).map((x) => ({ key: x.cellAction, enabled: page.canEdit }))];
       const a = all.find((x) => x.key === b.action);
       if (!a || !act) return { status: 404, body: { error: `${app} has no such button on this page.` } };
       if (a.enabled === false) return { status: 403, body: { error: `Your role in ${app} can’t do this.` } };
