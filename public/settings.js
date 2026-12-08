@@ -23,7 +23,7 @@ import { note } from './header.js';
 export const SHARED = Object.freeze({ people: 'People', email: 'Email', activity: 'Activity', health: 'Data health' });
 export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
 // where each app keeps its Settings, from its own address
-export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/' });
+export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/#config' });
 // whose role in an app gives them its Settings (Sales Ops, umbrella's owners, have every app they're in)
 export const SETTINGS_ROLES = Object.freeze({ build: ['admin'], core: ['admin', 'leadership'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'] });
 
