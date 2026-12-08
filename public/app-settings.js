@@ -22,6 +22,8 @@
 // page's save), or type 'matrix': rows down the side and columns across, each cell a checkbox ({ on, dim?, off?, title? }
 // in the row's cells by column key), a change pressing the block's cellAction with { column, on } for that row.
 // A threshold's value_type is int, number, int_or_null, bool, enum, text, text_list or long_text (a box of lines).
+// A list page with addable: false has no Add button (rows come from elsewhere: core's stores). A field marked readonly
+// is shown and never changed; one marked fixed is set when a row is added, then shown only.
 //
 // A column is { key, label, width?, format? }: format text (the default), strong, mono, yesno, date, when (with the
 // time), num, wrap (long text kept to its lines) or tag (tone from the row's <key>_tone: ok, bad, late, navy). A row's
@@ -143,7 +145,7 @@ class AppPage extends HTMLElement {
   tableOf(key) { return this.tables().find((t) => t.key === key); }
   head() {
     const s = this.spec, n = s.kind === 'list' ? `<span class="m-count">${this.rows.length}</span>` : '';
-    const add = s.kind === 'list' && s.canEdit ? `<button class="m-btn m-btn--primary m-btn--sm" data-add>${icon('plus', { size: 14 })}${esc(s.addLabel || 'Add')}</button>` : '';
+    const add = s.kind === 'list' && s.canEdit && s.addable !== false ? `<button class="m-btn m-btn--primary m-btn--sm" data-add>${icon('plus', { size: 14 })}${esc(s.addLabel || 'Add')}</button>` : '';
     const acts = s.kind !== 'link' ? (s.actions || []).filter((a) => a.enabled !== false)
       .map((a) => `<button class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-act="${esc(a.key)}"${a.hint ? ` title="${esc(a.hint)}"` : ''}${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('') : '';
     // a part names its app; a labelled part (an app's part of Email or Reps, under umbrella's own) names the page too
@@ -257,13 +259,15 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
 
   /* ---------- the dialog: a row's fields, or an action's ---------- */
   fieldHtml(f, row) {
-    const id = `ap-${esc(f.key)}`, v = row[f.key], req = f.required ? ' required' : '';
+    // readonly: shown, never changed (a store's name from Acumatica); fixed: set when a row is added, then shown only
+    const lock = f.readonly || (f.fixed && row.id);
+    const id = `ap-${esc(f.key)}`, v = row[f.key], req = f.required && !lock ? ' required' : '', ro = lock ? (f.type === 'select' || f.type === 'bool' ? ' disabled' : ' readonly') : '';
     const label = `<label class="m-label" for="${id}">${esc(f.label)}${f.required || f.type === 'bool' ? '' : ' <span class="m-app__opt">optional</span>'}</label>`;
     const hint = f.hint ? `<div class="m-app__hint">${esc(f.hint)}</div>` : '';
-    if (f.type === 'bool') return `<div><label class="m-app__check"><input type="checkbox" id="${id}" data-k="${esc(f.key)}"${v ? ' checked' : ''}> ${esc(f.label)}</label>${hint}</div>`;
+    if (f.type === 'bool') return `<div><label class="m-app__check"><input type="checkbox" id="${id}" data-k="${esc(f.key)}"${v ? ' checked' : ''}${ro}> ${esc(f.label)}</label>${hint}</div>`;
     if (f.type === 'select') {
       const opts = (f.optionsKey ? row[f.optionsKey] : f.options) || [];
-      return `<div class="m-field">${label}<select class="m-input" id="${id}" data-k="${esc(f.key)}"${req}>${f.required && !blank(v) ? '' : `<option value="">${f.nullable ? 'None' : 'Choose'}</option>`}
+      return `<div class="m-field">${label}<select class="m-input" id="${id}" data-k="${esc(f.key)}"${req}${ro}>${f.required && !blank(v) ? '' : `<option value="">${f.nullable ? 'None' : 'Choose'}</option>`}
 ${opts.map((o) => `<option value="${esc(o.value)}"${String(o.value) === String(v ?? '') ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>${hint}</div>`;
     }
     if (f.type === 'multiselect') {
@@ -272,9 +276,9 @@ ${opts.map((o) => `<option value="${esc(o.value)}"${String(o.value) === String(v
 ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.value)}"${on.has(String(o.value)) ? ' checked' : ''}> ${esc(o.label)}</label>`).join('')}</div>${hint}</fieldset>`;
     }
     if (f.type === 'file') return `<div class="m-field">${label}<input class="m-input m-app__file" id="${id}" type="file" data-k="${esc(f.key)}"${f.accept ? ` accept="${esc(f.accept)}"` : ''}${req}>${hint}</div>`;
-    if (f.type === 'textarea') return `<div class="m-field">${label}<textarea class="m-input m-app__area" id="${id}" data-k="${esc(f.key)}" rows="3"${req}>${esc(v ?? '')}</textarea>${hint}</div>`;
+    if (f.type === 'textarea') return `<div class="m-field">${label}<textarea class="m-input m-app__area" id="${id}" data-k="${esc(f.key)}" rows="3"${req}${ro}>${esc(v ?? '')}</textarea>${hint}</div>`;
     const type = f.type === 'number' ? 'number' : f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : 'text';
-    return `<div class="m-field">${label}<input class="m-input" id="${id}" type="${type}" data-k="${esc(f.key)}" value="${esc(v ?? '')}" autocomplete="off"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}${req}>${hint}</div>`;
+    return `<div class="m-field">${label}<input class="m-input" id="${id}" type="${type}" data-k="${esc(f.key)}" value="${esc(v ?? '')}" autocomplete="off"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}${req}${ro}>${hint}</div>`;
   }
   openDialog(title, body, actions) {
     this.querySelector('dialog')?.remove();
