@@ -272,3 +272,6 @@ a.m-side__item svg { flex: none; }
 .m-app__part { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--m-line); }
 .m-app__part:first-child { margin-top: 8px; border-top: 0; padding-top: 0; }
 .m-app__parthead { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 18px/1.1 var(--m-display); color: var(--m-ink); }
+.m-app__partlabel { font-weight: 400; color: var(--m-muted); }
+/* an app's part under a page with its own head (Email's lists, Reps' routing roles): set off from what is above */
+mammoth-shared-page[bare] .m-app__part:first-child { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--m-line); }

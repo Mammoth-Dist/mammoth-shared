@@ -159,7 +159,8 @@ class Email extends HTMLElement {
     this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">email</h2></div>
 <p class="m-set__lede">Every email the apps send, by app: the app's mode, then each of its emails. Nobody gets an app's emails until they've been sent its invite. Open the list of who gets an email to switch someone on or off.</p>
 <div class="m-mail__morning">${umb()}<div><b>The morning email</b><span>Each app's scheduled emails go out together, under one header, on the days set below.</span></div>${time}</div>
-${s.apps.map((a) => this.appHtml(a)).join('')}`;
+${s.apps.map((a) => this.appHtml(a)).join('')}
+<mammoth-shared-page kind="email" bare></mammoth-shared-page>`;
   }
   appHtml(a) {
     const head = `${mark(a.app, { size: 18, label: false })}<span class="m-mail__name">${esc(a.app)}</span>`;

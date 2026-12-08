@@ -146,10 +146,11 @@ class AppPage extends HTMLElement {
     const add = s.kind === 'list' && s.canEdit ? `<button class="m-btn m-btn--primary m-btn--sm" data-add>${icon('plus', { size: 14 })}${esc(s.addLabel || 'Add')}</button>` : '';
     const acts = s.kind !== 'link' ? (s.actions || []).filter((a) => a.enabled !== false)
       .map((a) => `<button class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-act="${esc(a.key)}"${a.hint ? ` title="${esc(a.hint)}"` : ''}${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('') : '';
-    const part = this.hasAttribute('part');
-    return `<div class="m-set__head">${part ? `<h3 class="m-app__parthead">${mark(this.app, { size: 18, label: false })}${esc(this.app)}</h3>`
+    // a part names its app; a labelled part (an app's part of Email or Reps, under umbrella's own) names the page too
+    const part = this.hasAttribute('part'), labelled = part && this.hasAttribute('labelled');
+    return `<div class="m-set__head">${part ? `<h3 class="m-app__parthead">${mark(this.app, { size: 18, label: false })}${esc(this.app)}${labelled ? ` <span class="m-app__partlabel">${esc(s.label.toLowerCase())}</span>` : ''}</h3>`
       : `<span class="m-set__app">${mark(this.app, { size: 16, label: false })}${esc(this.app)}</span><h2 class="m-set__title">${esc(s.label.toLowerCase())}</h2>`}${n}<span class="grow"></span>${add}</div>
-${s.lede && !part ? `<p class="m-set__lede">${esc(s.lede)}</p>` : ''}
+${s.lede && (!part || labelled) ? `<p class="m-set__lede">${esc(s.lede)}</p>` : ''}
 ${s.kind !== 'link' && !s.canEdit ? `<p class="m-set__ro">Your role in ${esc(this.app)} can see this page, not change it.</p>` : ''}
 ${acts ? `<div class="m-app__acts">${acts}</div>` : ''}<div class="m-app__out" aria-live="polite">${this.resultHtml()}</div>`;
   }
@@ -503,6 +504,9 @@ document.addEventListener('keydown', (e) => {
 // A page every app shares, gathered (Outbox, Viewer stats): each app's part, an app at a time, as each app describes it
 // (its page marked share: <kind>). An app that has no part, or doesn't describe its pages yet, is left out, and said.
 //   <mammoth-shared-page kind="outbox"></mammoth-shared-page>
+// bare: just the apps' parts, each named, under a page that has its own head (Email's lists, Reps' routing roles);
+// an app with no part is left out without a word.
+//   <mammoth-shared-page kind="email" bare></mammoth-shared-page>
 const GATHERED_SAID = {
   outbox: ['outbox', 'Every email the apps sent or held, an app at a time, newest first.'],
   viewers: ['viewer stats', 'Who uses each app, and how, over the last thirty days, an app at a time. Owners are left out.'],
@@ -517,9 +521,10 @@ class SharedPage extends HTMLElement {
   disconnectedCallback() { document.removeEventListener('mammoth:me', this.onMe); }
   attributeChangedCallback(_n, a, b) { if (this.isConnected && a !== b) this.load(); }
   async load() {
-    const kind = this.getAttribute('kind') || '', [title, lede] = GATHERED_SAID[kind] || [kind, ''];
+    const kind = this.getAttribute('kind') || '', [title, lede] = GATHERED_SAID[kind] || [kind, ''], bare = this.hasAttribute('bare');
     const me = document.querySelector('mammoth-header')?.me;
-    this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">${esc(title)}</h2></div><p class="m-set__lede">${esc(lede)}</p><div data-parts><div class="m-skeleton" style="height:18px;width:40%"></div></div>`;
+    this.innerHTML = bare ? '<div data-parts></div>'
+      : `<div class="m-set__head"><h2 class="m-set__title">${esc(title)}</h2></div><p class="m-set__lede">${esc(lede)}</p><div data-parts><div class="m-skeleton" style="height:18px;width:40%"></div></div>`;
     if (!me?.apps) return;   // drawn again once the header knows who is signed in
     const apps = me.apps.filter((a) => a.role).map((a) => a.app);
     const parts = await Promise.all(apps.map(async (app) => {
@@ -528,8 +533,8 @@ class SharedPage extends HTMLElement {
     const have = parts.filter((p) => p.page), none = parts.filter((p) => !p.page).map((p) => p.app);
     const box = this.querySelector('[data-parts]');
     if (!box) return;
-    box.innerHTML = `${have.map((p) => `<div class="m-app__part"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part></mammoth-app-page></div>`).join('')}
-${none.length ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</p>` : ''}`;
+    box.innerHTML = `${have.map((p) => `<div class="m-app__part"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part${bare ? ' labelled' : ''}></mammoth-app-page></div>`).join('')}
+${none.length && !bare ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</p>` : ''}`;
   }
 }
 if (!customElements.get('mammoth-shared-page')) customElements.define('mammoth-shared-page', SharedPage);
