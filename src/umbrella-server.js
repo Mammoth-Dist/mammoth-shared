@@ -135,3 +135,63 @@ export async function answerEmail({ method, header, body, secret, app, admin, re
     return { status, body: { error: e instanceof Error ? e.message : 'That change could not be made.' } };
   }
 }
+
+/**
+ * Settings pages drawn in umbrella (Dec 8): umbrella's Settings asks the app, with the app's key and the address of the
+ * person signed in there, which of its pages it can draw (GET), and reads, saves and removes on that person's behalf
+ * (POST { op: 'read' | 'save' | 'delete' | 'act', page, row?, id?, action?, values?, state? }). The app finds the person among its own people (none, or
+ * switched off: 403) and does each thing as they would on its own Settings screen, so its roles and checks still hold.
+ *
+ * A page is described, not drawn (the kit's <mammoth-app-page> draws it):
+ *   { key, label, lede, kind: 'list' | 'settings' | 'board' | 'link', canEdit, href?, columns?, fields?, newRow?, addLabel?, deletable?,
+ *     actions?, blocks?, rowActions? }
+ *   list: rows in a table (columns: { key, label, width?, format?: 'text'|'mono'|'yesno'|'date'|'strong' }; a row's _warn
+ *     marks it), each opened in a dialog of fields ({ key, label, type: 'text'|'email'|'number'|'bool'|'select'|
+ *     'multiselect'|'textarea', options?, required?, hint?, nullable? })
+ *   settings: thresholds ({ key, label, description, section, value_type, value, options? } rows), each saved alone
+ *   board: the page's own buttons (actions) and tables (blocks: { key, title?, lede?, columns, rowActions? }); read answers
+ *     { blocks: { [key]: rows }, notes? }
+ *   link: a page the app still draws itself, opened there (href)
+ * An action is { key, label, primary?, confirm?, fields?, when?, enabled? }; act runs it ({ action, id?, values, state? })
+ * and answers { say?, tone?, lines?, link?, more?, state?, progress?, what?, target? } (more: ask again with state).
+ *
+ * save, remove and act answer { what, target } for a change, which umbrella writes to the one log of changes.
+ *
+ * @param {{ method: string, header: (name: string) => string | null, body: unknown, secret: string, app: string,
+ *   person: (email: string) => Promise<any | null>, pages: (who: any) => Promise<any[]>, read: (page: any, who: any) => Promise<any>,
+ *   save: (page: any, row: any, who: any) => Promise<any>, remove: (page: any, id: any, who: any) => Promise<any>,
+ *   act?: (page: any, action: any, b: { id: any, values: any, state: any }, who: any) => Promise<any> }} o
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+export async function answerSettings({ method, header, body, secret, app, person, pages, read, save, remove, act }) {
+  if (!checkAppKey(header('x-umbrella-key'), secret, app)) return { status: 401, body: { error: 'This request is not from umbrella.' } };
+  const email = String(header('x-umbrella-person') || '').trim().toLowerCase();
+  const who = email ? await person(email) : null;
+  if (!who) return { status: 403, body: { error: `You don’t have ${app}, so its Settings aren’t yours to see.` } };
+  try {
+    if (method === 'GET') return { status: 200, body: { pages: await pages(who) } };
+    if (method !== 'POST') return { status: 405, body: { error: 'Read or change only.' } };
+    const b = body && typeof body === 'object' ? body : {};
+    const page = (await pages(who)).find((p) => p.key === b.page);
+    if (!page || page.kind === 'link') return { status: 404, body: { error: `${app} doesn’t show that page here.` } };
+    if (b.op === 'read') return { status: 200, body: await read(page, who) };
+    if (b.op === 'act') {
+      const all = [...(page.actions || []), ...(page.rowActions || []), ...(page.blocks || []).flatMap((x) => x.rowActions || [])];
+      const a = all.find((x) => x.key === b.action);
+      if (!a || !act) return { status: 404, body: { error: `${app} has no such button on this page.` } };
+      if (a.enabled === false) return { status: 403, body: { error: `Your role in ${app} can’t do this.` } };
+      const values = b.values && typeof b.values === 'object' ? b.values : {};
+      return { status: 200, body: await act(page, a, { id: b.id ?? null, values, state: b.state ?? null }, who) };
+    }
+    if (!page.canEdit) return { status: 403, body: { error: `Your role in ${app} can see this page, not change it.` } };
+    if (b.op === 'save') return { status: 200, body: await save(page, b.row, who) };
+    if (b.op === 'delete') {
+      if (page.deletable === false) return { status: 403, body: { error: 'Rows on this page aren’t removed.' } };
+      return { status: 200, body: await remove(page, b.id, who) };
+    }
+    return { status: 400, body: { error: 'Read, save or delete.' } };
+  } catch (e) {
+    const status = Number(e?.status) || 422;
+    return { status, body: { error: e instanceof Error ? e.message : 'That change could not be made.' } };
+  }
+}

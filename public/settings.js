@@ -1,6 +1,8 @@
 // Settings, the same in every app (/kit/v1/settings.js, with kit.css): one menu down the side. What every app shares
-// sits at the top (People, Email, Activity, Data health); under it, "Your apps": the app you're in, open, with its own
+// sits at the top (People, Email, Activity, Data health); under it, "Your apps": the app you’re in, open, with its own
 // pages, and each other app you can manage, folded, a link to its Settings (Dec 8: folded, the current app open).
+// An app that describes its pages to umbrella (app-settings.js) folds open to them, and they open in umbrella's Settings,
+// not on the app's site (Dec 8, "rebuild in umbrella"); one that doesn't yet is still a link to its own Settings.
 //
 //   <mammoth-settings-nav app="core" current="points"></mammoth-settings-nav>
 //     nav.pages = [{ key, label, count? }]   this app's own pages
@@ -19,6 +21,7 @@ import { icon } from './src/icons.js';
 import { ago, day } from './src/format.js';
 import { MODES, MODE_SAID, DAYS, DAY_SAID, daysSaid, timeSaid, addressList } from './src/mail.js';
 import { note } from './header.js';
+import { appPages, appPageHref } from './app-settings.js';
 
 export const SHARED = Object.freeze({ people: 'People', email: 'Email', activity: 'Activity', health: 'Data health' });
 export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
@@ -44,7 +47,7 @@ function headerMe() { return document.querySelector('mammoth-header')?.me || nul
 /* ---------- the menu down the side ---------- */
 class SettingsNav extends HTMLElement {
   static get observedAttributes() { return ['current', 'app']; }
-  constructor() { super(); this._pages = null; this._shared = null; }
+  constructor() { super(); this._pages = null; this._shared = null; this.described = {}; this.open = new Set(); }
   get pages() { if (this._pages) return this._pages; try { return JSON.parse(this.getAttribute('pages') || '[]'); } catch { return []; } }
   set pages(v) { this._pages = Array.isArray(v) ? v : []; this.render(); }
   get shared() { return this._shared || Object.keys(SHARED); }
@@ -55,6 +58,18 @@ class SettingsNav extends HTMLElement {
     this.onMe = () => this.render();
     document.addEventListener('mammoth:me', this.onMe);
     this.addEventListener('click', (e) => {
+      // another app's group, folded or open; and its pages, which open in umbrella (in umbrella itself, without leaving
+      // the page: it shows them in place)
+      const fold = e.target.closest('button[data-fold]');
+      if (fold && this.contains(fold)) { const a = fold.dataset.fold; if (this.open.has(a)) this.open.delete(a); else this.open.add(a); this.render(); return; }
+      const link = e.target.closest('a[data-app-page]');
+      if (link && this.contains(link) && this.getAttribute('app') === 'umbrella' && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+        e.preventDefault();
+        const [app, key] = link.dataset.appPage.split('/');
+        this.dispatchEvent(new CustomEvent('mammoth:settings-app-page', { detail: { app, key }, bubbles: true }));
+        this.setAttribute('current', `${app}/${key}`);
+        return;
+      }
       const b = e.target.closest('button[data-page]');
       if (!b || !this.contains(b)) return;
       const key = b.dataset.page;
@@ -77,7 +92,19 @@ class SettingsNav extends HTMLElement {
     const mine = app && app !== 'umbrella'
       ? `<div class="m-side__app m-side__app--on">${mark(app, { size: 16, label: false })}<span>${esc(app)}</span>${icon('caret', { size: 12 })}</div>
         ${this.pages.map((p) => btn(p.key, p.label, p.count, ' m-side__item--sub')).join('')}` : '';
-    const others = this.otherApps().map((a) => `<a class="m-side__app" href="${esc(new URL(SETTINGS_PATH[a.app] || '/', a.url).href)}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('next', { size: 12 })}</a>`);
+    // each other app: its pages, folded under its name, when it describes them to umbrella (they open there); until it
+    // does, a link to its own Settings
+    const others = this.otherApps().map((a) => {
+      const d = this.described[a.app];
+      if (d === undefined) {
+        this.described[a.app] = null;
+        appPages(a.app).then((r) => { this.described[a.app] = r.here && r.pages.length ? r.pages : false; this.render(); }, () => { this.described[a.app] = false; this.render(); });
+      }
+      if (!d) return `<a class="m-side__app" href="${esc(new URL(SETTINGS_PATH[a.app] || '/', a.url).href)}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('next', { size: 12 })}</a>`;
+      const open = this.open.has(a.app) || cur.startsWith(`${a.app}/`);
+      return `<button type="button" class="m-side__app m-side__fold" data-fold="${esc(a.app)}" aria-expanded="${open}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('caret', { size: 12 })}</button>
+        ${open ? d.map((p) => `<a class="m-side__item m-side__item--sub" href="${esc(p.kind === 'link' ? p.href : appPageHref(a.app, p.key))}" ${p.kind === 'link' ? '' : `data-app-page="${esc(a.app)}/${esc(p.key)}"`}${cur === `${a.app}/${p.key}` ? ' aria-current="page"' : ''}>${esc(p.label)}${p.kind === 'link' ? icon('next', { size: 11 }) : ''}</a>`).join('') : ''}`;
+    });
     const apps = [mine, ...others].filter(Boolean);
     this.innerHTML = `<nav class="m-side" aria-label="Settings">
   <div class="m-side__group">${umb()}Every app</div>${shared}

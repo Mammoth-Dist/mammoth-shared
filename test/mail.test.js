@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalMode, addressList, notAddresses, dayList, dayKeyOf, sendsOn, daysSaid, emailDays, timeOf, timeSaid, resolveDelivery, modeProblems, cleanEmailChange, getsEmail, emailSaid } from '../src/mail.js';
-import { answerEmail } from '../src/umbrella-server.js';
+import { answerEmail, answerSettings } from '../src/umbrella-server.js';
 import { appKey } from '../src/session.js';
 
 test('three modes: pilot reads as redirect, anything unknown sends nothing', () => {
@@ -85,4 +85,58 @@ test('nobody hears from an app until invited, unless switched on by hand', () =>
   assert.equal(emailSaid({ invitedAt: null, emailOn: true }), 'On by hand (not invited)');
   assert.deepEqual(cleanEmailChange({ people: { 'Tyler@Mammoth.org': true, 'b@mammoth.org': null } }), { people: { 'tyler@mammoth.org': true, 'b@mammoth.org': null } });
   assert.throws(() => cleanEmailChange({ people: { nope: true } }), /not an email address/);
+});
+
+test('an app answers umbrella about its Settings pages: its key, one of its people, then their role decides', async () => {
+  const secret = 'x'.repeat(40);
+  const people = { 'ana@mammoth.org': { email: 'ana@mammoth.org', role: 'admin' }, 'vic@mammoth.org': { email: 'vic@mammoth.org', role: 'viewer' } };
+  let rows = [{ id: 'a', name: 'One' }];
+  const o = (h, method = 'GET', body = null) => answerSettings({
+    method, body, secret, app: 'leads', header: (n) => h[n] ?? null,
+    person: async (e) => people[e] ?? null,
+    pages: async (who) => [{ key: 'reps', label: 'Reps', kind: 'list', canEdit: who.role === 'admin' }, { key: 'loss', label: 'Loss', kind: 'list', canEdit: true, deletable: false },
+      { key: 'sync', label: 'Sync', kind: 'link', canEdit: false, href: 'https://leads.woolyai.org/admin/sync' }],
+    read: async () => ({ rows }),
+    save: async (_p, row) => { rows = [...rows, row]; return { ok: true, what: 'Reps: added', target: row.name }; },
+    remove: async (_p, id) => { rows = rows.filter((r) => r.id !== id); return { ok: true, what: 'Reps: removed', target: '' }; },
+  });
+  const key = appKey(secret, 'leads'), as = (e) => ({ 'x-umbrella-key': key, 'x-umbrella-person': e });
+  assert.equal((await o({})).status, 401);
+  assert.equal((await o({ 'x-umbrella-key': appKey(secret, 'core'), 'x-umbrella-person': 'ana@mammoth.org' })).status, 401);
+  assert.equal((await o(as('stranger@mammoth.org'))).status, 403);
+  assert.deepEqual((await o(as('Ana@Mammoth.org'))).body.pages.map((p) => p.key), ['reps', 'loss', 'sync']);
+  assert.deepEqual((await o(as('vic@mammoth.org'), 'POST', { op: 'read', page: 'reps' })).body.rows, [{ id: 'a', name: 'One' }]);
+  assert.equal((await o(as('vic@mammoth.org'), 'POST', { op: 'save', page: 'reps', row: { name: 'Two' } })).status, 403);   // a viewer sees, can't change
+  assert.equal((await o(as('ana@mammoth.org'), 'POST', { op: 'read', page: 'sync' })).status, 404);                       // a link is the app's own
+  assert.equal((await o(as('ana@mammoth.org'), 'POST', { op: 'read', page: 'nope' })).status, 404);
+  const saved = await o(as('ana@mammoth.org'), 'POST', { op: 'save', page: 'reps', row: { name: 'Two' } });
+  assert.deepEqual([saved.status, saved.body.what], [200, 'Reps: added']);
+  assert.equal((await o(as('ana@mammoth.org'), 'POST', { op: 'delete', page: 'loss', id: 'a' })).status, 403);            // not removable
+  assert.equal((await o(as('ana@mammoth.org'), 'POST', { op: 'delete', page: 'reps', id: 'a' })).status, 200);
+  assert.deepEqual(rows, [{ name: 'Two' }]);
+  assert.equal((await o(as('ana@mammoth.org'), 'PUT', {})).status, 405);
+  const refused = await answerSettings({ method: 'POST', body: { op: 'save', page: 'reps', row: {} }, secret, app: 'leads', header: (n) => as('ana@mammoth.org')[n] ?? null,
+    person: async () => people['ana@mammoth.org'], pages: async () => [{ key: 'reps', kind: 'list', canEdit: true }], read: async () => ({}),
+    save: async () => { throw Object.assign(new Error('Name is needed.'), { status: 422 }); }, remove: async () => ({}) });
+  assert.deepEqual([refused.status, refused.body.error], [422, 'Name is needed.']);
+});
+
+test('a Settings page’s buttons: only the ones it describes, only when its role can, the app does the rest', async () => {
+  const secret = 'x'.repeat(40), key = appKey(secret, 'leads');
+  const ran = [];
+  const o = (body, role = 'admin') => answerSettings({
+    method: 'POST', body, secret, app: 'leads', header: (n) => ({ 'x-umbrella-key': key, 'x-umbrella-person': 'ana@mammoth.org' })[n] ?? null,
+    person: async (email) => ({ email, role }),
+    pages: async (who) => [{ key: 'sync', label: 'Sync', kind: 'board', canEdit: true, actions: [{ key: 'run', label: 'Run', enabled: who.role === 'admin' }],
+      blocks: [{ key: 'cleanup', columns: [], rowActions: [{ key: 'promote', label: 'Promote' }] }] }],
+    read: async () => ({ blocks: {} }), save: async () => ({}), remove: async () => ({}),
+    act: async (page, a, b) => { ran.push([page.key, a.key, b.id, b.values, b.state]); return { say: 'Started.', more: !b.state, state: { part: 2 } }; },
+  });
+  assert.deepEqual((await o({ op: 'act', page: 'sync', action: 'run', values: { asOf: '2026-12-08' } })).body, { say: 'Started.', more: true, state: { part: 2 } });
+  assert.equal((await o({ op: 'act', page: 'sync', action: 'run', state: { part: 2 } })).body.more, false);
+  assert.equal((await o({ op: 'act', page: 'sync', action: 'promote', id: 'k1' })).status, 200);       // a row's button
+  assert.equal((await o({ op: 'act', page: 'sync', action: 'nope' })).status, 404);
+  assert.equal((await o({ op: 'act', page: 'sync', action: 'run' }, 'sales_ops')).status, 403);
+  assert.deepEqual(ran.map((r) => r.slice(1, 3)), [['run', null], ['run', null], ['promote', 'k1']]);
+  assert.deepEqual(ran[0][3], { asOf: '2026-12-08' });
 });
