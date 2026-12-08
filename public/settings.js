@@ -23,9 +23,10 @@ import { MODES, MODE_SAID, DAYS, DAY_SAID, daysSaid, timeSaid, addressList } fro
 import { note } from './header.js';
 import { appPages, appPageHref } from './app-settings.js';
 
-export const SHARED = Object.freeze({ people: 'People', email: 'Email', outbox: 'Outbox', viewers: 'Viewer stats', activity: 'Activity', health: 'Data health' });
-// the shared pages umbrella draws from each app's part (an app's page marked share: <key>), opened in umbrella from any app
-export const GATHERED = Object.freeze(['outbox', 'viewers']);
+export const SHARED = Object.freeze({ people: 'People', email: 'Email', reps: 'Reps', repmap: 'Rep mapping', outbox: 'Outbox', viewers: 'Viewer stats', activity: 'Activity', health: 'Data health' });
+// the shared pages umbrella draws, opened in umbrella from any app: Reps and Rep mapping are umbrella's own (one list for
+// every app); Outbox, Viewer stats and Data health gather each app's part (an app's page marked share: <key>)
+export const GATHERED = Object.freeze(['reps', 'repmap', 'outbox', 'viewers', 'health']);
 export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
 // where each app keeps its Settings, from its own address
 export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/#config' });

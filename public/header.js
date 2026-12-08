@@ -122,6 +122,12 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .switcher .set span { color: var(--m-muted); font-size: 12px; }
 .app.only { cursor: default; }
 .m-count { display: inline-flex; min-width: 16px; height: 16px; padding: 0 4px; align-items: center; justify-content: center; background: var(--m-navy); color: #fff; font: 600 10px/1 var(--m-sans); }
+/* wide screens: the tabs centred on the page, not in the space left between the logo and the icons (the two sides are
+   not the same width, so the tabs sat off the centre of the screens under them, Dec 8) */
+@media (min-width: 900px) {
+  .tabs, .tabslot { position: absolute; left: 50%; top: 0; transform: translateX(-50%); margin: 0; }
+  .tabs + .right, .tabslot + .right { margin-left: auto; }
+}
 /* phones: the tabs move to a bar along the bottom */
 .bottom { display: none; }
 @media (max-width: 640px) {
@@ -193,8 +199,10 @@ class MammothHeader extends HTMLElement {
       // a link in a menu or the search (Settings, a notification, an app, a result) closes it once the click has gone
       // through: in an app that changes screen without loading a page, it would otherwise stay open over the new screen
       if (e.target.closest?.('.menu a, .panel a')) { setTimeout(() => this.close(), 0); return; }
+      // only the header's own buttons: an app's tabs placed in it (core's Leadership and Team, data-act="nav") are the
+      // app's, and their click must go on to the app (stopped here, Team did nothing, Dec 8)
       const b = e.target.closest?.('[data-act]');
-      if (b) this.act(b.dataset.act, b, e);
+      if (b && b.getRootNode() === this.shadowRoot) this.act(b.dataset.act, b, e);
     });
     this.shadowRoot.addEventListener('change', (e) => { if (e.target.dataset.act === 'lang') this.setLang(e.target.value); });
     this.shadowRoot.addEventListener('input', (e) => { if (e.target.matches?.('.panel input')) this.search(e.target.value); });

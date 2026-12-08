@@ -144,7 +144,7 @@ class AppPage extends HTMLElement {
   head() {
     const s = this.spec, n = s.kind === 'list' ? `<span class="m-count">${this.rows.length}</span>` : '';
     const add = s.kind === 'list' && s.canEdit ? `<button class="m-btn m-btn--primary m-btn--sm" data-add>${icon('plus', { size: 14 })}${esc(s.addLabel || 'Add')}</button>` : '';
-    const acts = s.kind === 'board' ? (s.actions || []).filter((a) => a.enabled !== false)
+    const acts = s.kind !== 'link' ? (s.actions || []).filter((a) => a.enabled !== false)
       .map((a) => `<button class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-act="${esc(a.key)}"${a.hint ? ` title="${esc(a.hint)}"` : ''}${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('') : '';
     const part = this.hasAttribute('part');
     return `<div class="m-set__head">${part ? `<h3 class="m-app__parthead">${mark(this.app, { size: 18, label: false })}${esc(this.app)}</h3>`
@@ -506,6 +506,7 @@ document.addEventListener('keydown', (e) => {
 const GATHERED_SAID = {
   outbox: ['outbox', 'Every email the apps sent or held, an app at a time, newest first.'],
   viewers: ['viewer stats', 'Who uses each app, and how, over the last thirty days, an app at a time. Owners are left out.'],
+  health: ['data health', 'What each app reads and when it last loaded, an app at a time: its sources, what the loads found, and its runs.'],
 };
 class SharedPage extends HTMLElement {
   static get observedAttributes() { return ['kind']; }

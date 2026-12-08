@@ -11,7 +11,7 @@
 //   Kept in step on every check but not waited for: the cookie carries the role, so only someone not in the app yet, or
 //     switched off in it, waits. Waiting on every check made the first request after a quiet minute a second or more
 //     slower, and the switch between apps uneven.
-import { readSession, roleIn, checkAppKey } from './session.js';
+import { readSession, roleIn, checkAppKey, appKey } from './session.js';
 import { appPeople, sendPeople } from './umbrella.js';
 import { cleanEmailChange } from './mail.js';
 
@@ -196,4 +196,54 @@ export async function answerSettings({ method, header, body, secret, app, person
     const status = Number(e?.status) || 422;
     return { status, body: { error: e instanceof Error ? e.message : 'That change could not be made.' } };
   }
+}
+
+/**
+ * An app's reps as it has them, for umbrella's Settings > Reps, "Bring in from the apps" (Dec 8): umbrella asks with
+ * the app's key, and the app answers { reps: [{ email, name, market?, branch?, title?, territory?, reports_to?, active }],
+ * names: [{ raw_name, source, maps_to, reps: [email or name], team_name?, confirmed?, note? }] }. Read only.
+ * @param {{ method: string, header: (name: string) => string | null, secret: string, app: string, read: () => Promise<any> }} o
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+export async function answerReps({ method, header, secret, app, read }) {
+  if (!checkAppKey(header('x-umbrella-key'), secret, app)) return { status: 401, body: { error: 'This request is not from umbrella.' } };
+  if (method !== 'GET') return { status: 405, body: { error: 'Read only.' } };
+  try { return { status: 200, body: await read() }; }
+  catch (e) { return { status: 500, body: { error: e instanceof Error ? e.message : 'The reps could not be read.' } }; }
+}
+
+/**
+ * The app's reps kept in step with umbrella's one list (Settings > Reps and Rep mapping, Dec 8): read at most once a
+ * minute from umbrella (GET /api/app/reps, with the app's key), and written into the app's own tables by apply(db,
+ * feed) only when it has changed since this server last wrote it. Until umbrella has reps (nothing brought in yet),
+ * the app keeps its own and nothing is written. apply only adds and updates: a rep is switched off when umbrella says
+ * so, never because they are missing. Returns a function (db, force?) that resolves false when it could not (umbrella
+ * down, or apply failed): the app goes on with its reps as they were.
+ *   feed: { reps: [{ id, email, name, market, branch, title, territory, reports_to, active }],
+ *           names: [{ raw_name, name_key, source, maps_to, team_name, confirmed, note, reps: [{ id, email, name }] }] }
+ * @param {{ options: { url: string, secret: string, app: string }, apply: (db: any, feed: any) => Promise<void>,
+ *   now?: () => number, fetch?: typeof fetch, log?: Pick<Console, 'log' | 'error'> }} c
+ */
+export function repsSync({ options: o, apply, now = Date.now, fetch: get = (u, i) => fetch(u, i), log = console }) {
+  let last = 0, wrote = null, running = null;
+  return function sync(db, force = false) {
+    if (running) return running;
+    if (!force && last && now() - last < KEEP_MS) return Promise.resolve(true);
+    running = (async () => {
+      try {
+        const r = await get(`${o.url}/api/app/reps`, { headers: { 'x-umbrella-app': o.app, 'x-umbrella-key': appKey(o.secret, o.app) }, signal: AbortSignal.timeout(8000) });
+        if (!r.ok) { log.error?.(`reps: umbrella answered ${r.status}`); return false; }
+        const feed = await r.json();
+        last = now();
+        if (!Array.isArray(feed?.reps) || !feed.reps.length) return true;   // nothing brought in yet: the app keeps its own
+        const sig = JSON.stringify(feed);
+        if (sig === wrote) return true;
+        await apply(db, { reps: feed.reps, names: Array.isArray(feed.names) ? feed.names : [] });
+        wrote = sig;
+        return true;
+      } catch (e) { log.error?.('reps: not kept in step', e); return false; }
+      finally { running = null; }
+    })();
+    return running;
+  };
 }
