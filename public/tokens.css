@@ -1,0 +1,192 @@
+/* The Mammoth Distribution design system's tokens (colours, type, spacing, motion), one copy for every app: leads
+   and ecomm import this file when they build (@mammoth/shared/tokens.css), and it is served at /kit/v1/tokens.css.
+   Light is the default, dark is opt-in from the account menu (html[data-theme="dark"]). The kit's own --m-* colours
+   in kit.css are these values (test/tokens.test.js holds them to it). */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  color-scheme: light;
+  /* Core */
+  --ink: #000000;
+  --paper: #ffffff;
+  --blue: #24337a;
+  --blue-deep: #161f4d;
+  --blue-bright: #3a4da8;
+  --blue-tint: #e9ecf6;
+  --blue-tint-2: #c9d0ea;
+  /* Neutrals */
+  --gray-950: #111214;
+  --gray-800: #2a2c30;
+  --gray-600: #55585f;
+  --gray-400: #9a9da4;
+  --gray-200: #d9dbdf;
+  --gray-100: #eceef0;
+  --gray-50: #f6f7f8;
+  /* Semantic status (ops UI only) */
+  --success: #1f7a3d;
+  --warning: #a86a00;
+  --danger: #a12626;
+  --success-tint: #e6f2ea;
+  --warning-tint: #f7efdd;
+  --danger-tint: #f7e4e4;
+  --success-ink: #14532d;
+  --warning-ink: #5d3b00;
+  --danger-ink: #6d1a1a;
+  /* Aliases */
+  --text-heading: var(--ink);
+  --text-body: var(--gray-800);
+  --text-muted: var(--gray-600);
+  --text-inverse: var(--paper);
+  --text-accent: var(--blue);
+  --surface-page: var(--paper);
+  --surface-card: var(--paper);
+  --surface-sunken: var(--gray-50);
+  --surface-ink: var(--ink);
+  --surface-blue: var(--blue);
+  --border-strong: var(--ink);
+  --border-default: var(--gray-200);
+  --border-input: var(--gray-400);
+  --accent: var(--blue);
+  --link: var(--blue);
+  --link-hover: var(--blue-deep);
+  /* Type */
+  --font-display: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 17px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-3xl: 44px;
+  --text-4xl: 60px;
+  --weight-body: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-display: 1.02;
+  --leading-tight: 1.15;
+  --leading-body: 1.55;
+  --tracking-display: -0.02em;
+  --tracking-eyebrow: 0.22em;
+  --tracking-button: 0.08em;
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --radius: 0px;
+  --container: 1200px;
+  --gutter: 24px;
+  /* Effects */
+  --shadow-overlay: 0 8px 32px rgba(0, 0, 0, 0.24);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --speed-fast: 120ms;
+  --speed: 180ms;
+  --focus-ring: 0 0 0 2px var(--paper), 0 0 0 4px var(--blue);
+  --hairline: 1px solid var(--border-default);
+  --rule-strong: 2px solid var(--border-strong);
+  /* Scrollbars float: no track, a slim rounded thumb, darker under the pointer */
+  --scroll-thumb: rgba(17, 18, 20, 0.24);
+  --scroll-thumb-hover: rgba(17, 18, 20, 0.44);
+  /* The header's height, so sticky pieces under it line up */
+  --header-h: 64px;
+}
+
+/* Dark is opt-in from the user menu (or the host's own dark setting) and uses the system's
+   "full black section" idiom: black ground, white type, the blue lifted so it reads on black. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #000000;
+  --ink: #ffffff;
+  --blue: #6b7cd4;
+  --blue-deep: #8e9ce4;
+  --blue-bright: #8e9ce4;
+  --blue-tint: #171b33;
+  --blue-tint-2: #252c4d;
+  --gray-950: #f2f3f4;
+  --gray-800: #e2e3e6;
+  --gray-600: #a8abb2;
+  --gray-400: #6e7178;
+  --gray-200: #33363c;
+  --gray-100: #232529;
+  --gray-50: #151618;
+  --success: #54b878;
+  --warning: #d9a03c;
+  --danger: #e06a6a;
+  --success-tint: #12261a;
+  --warning-tint: #2b2110;
+  --danger-tint: #2e1414;
+  --success-ink: #9fe0b4;
+  --warning-ink: #f2d08a;
+  --danger-ink: #f0a0a0;
+  --text-heading: #ffffff;
+  --text-body: var(--gray-800);
+  --text-muted: var(--gray-600);
+  --surface-page: #000000;
+  --surface-card: #0b0c0d;
+  --surface-sunken: #131416;
+  --border-strong: #ffffff;
+  --border-default: #33363c;
+  --scroll-thumb: rgba(242, 243, 244, 0.22);
+  --scroll-thumb-hover: rgba(242, 243, 244, 0.42);
+}
+
+@media (min-width: 1280px) { :root { --container: 1240px; } }
+@media (min-width: 1440px) { :root { --container: 1360px; } }
+@media (min-width: 1760px) { :root { --container: 1600px; } }
+@media (max-width: 760px) { :root { --gutter: 16px; --header-h: 56px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  color: var(--text-body);
+  background: var(--surface-page);
+  -webkit-font-smoothing: antialiased;
+}
+#root { min-height: 100%; }
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  color: var(--text-heading);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+  margin: 0;
+  font-weight: 600;
+  text-wrap: balance;
+}
+h1 { font-size: var(--text-2xl); text-transform: lowercase; }
+h2 { font-size: var(--text-xl); text-transform: lowercase; }
+h3 { font-size: var(--text-lg); }
+p { margin: 0; }
+a { color: var(--link); text-decoration: none; transition: color var(--speed) var(--ease); }
+a:hover { color: var(--link-hover); text-decoration: underline; }
+::selection { background: var(--blue); color: var(--paper); }
+button { font: inherit; color: inherit; }
+select, input, textarea { font: inherit; color: inherit; }
+code, .mono { font-family: var(--font-mono); }
+:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+[hidden] { display: none !important; }
+.tabular, .num { font-variant-numeric: tabular-nums; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

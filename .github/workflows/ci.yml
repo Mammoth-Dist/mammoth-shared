@@ -1,0 +1,18 @@
+# Every pull request and push to main: the kit's tests. The apps take the kit by its tag (#v1.0.x), so a tag is only
+# cut from a commit this has passed.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test

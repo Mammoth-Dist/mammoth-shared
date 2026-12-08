@@ -348,10 +348,25 @@ ${this.langHtml()}
     } catch { res.innerHTML = '<div class="empty">Search isn’t answering. Try again.</div>'; }
   }
 
+  // Opening the switcher warms the person's other apps (once a visit each): their page is fetched ahead (prefetch, so the
+  // browser has it when they pick one) and their server woken, so the switch lands on a function already running
+  // rather than one starting cold. Nothing is read from the answers.
+  warm() {
+    this.warmed ??= new Set();
+    for (const a of this.me?.apps || []) {
+      if (!a.role || !a.url || a.app === this.app || this.warmed.has(a.app)) continue;
+      this.warmed.add(a.app);
+      try {
+        const l = Object.assign(document.createElement('link'), { rel: 'prefetch', href: a.url, as: 'document' });
+        document.head.appendChild(l);
+        fetch(new URL('/api/me', a.url), { mode: 'no-cors', credentials: 'include', cache: 'no-store' }).catch(() => undefined);
+      } catch { /* an address that isn't one: nothing warmed */ }
+    }
+  }
   async act(what, el, e) {
     if (what === 'panel') { if (e.target === el) this.close(); return; }
     e.stopPropagation();
-    if (['switcher', 'bell', 'account'].includes(what)) { this.open = this.open === what ? null : what; if (what === 'bell' && this.open) await this.loadNotes(); this.render(); return; }
+    if (['switcher', 'bell', 'account'].includes(what)) { this.open = this.open === what ? null : what; if (what === 'bell' && this.open) await this.loadNotes(); if (what === 'switcher' && this.open) this.warm(); this.render(); return; }
     if (what === 'search') { this.openSearch(); return; }
     if (what === 'link') { await navigator.clipboard?.writeText(location.href); note('Link copied', { tone: 'navy' }); return; }
     if (what === 'data') { this.dispatchEvent(new CustomEvent('mammoth:data', { bubbles: true })); return; }

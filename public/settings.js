@@ -1,25 +1,31 @@
-// Settings, the same in every app (/kit/v1/settings.js, with kit.css): the seven groups as tabs across the top, each
-// group's pages as a second row, and the shared pages drawn here so every app shows the same ones.
+// Settings, the same in every app (/kit/v1/settings.js, with kit.css): one menu down the side. What every app shares
+// sits at the top (People, Email, Activity, Data health); under it, "Your apps": the app you're in, open, with its own
+// pages, and each other app you can manage, folded, a link to its Settings (Dec 8: folded, the current app open).
 //
-//   <mammoth-settings-nav current="people"></mammoth-settings-nav>      nav.pages = [{ group, key, label, shared, count }]
-//     sends mammoth:settings-page { key, group } when a page is picked (the app shows it; a page with href is followed)
+//   <mammoth-settings-nav app="core" current="points"></mammoth-settings-nav>
+//     nav.pages = [{ key, label, count? }]   this app's own pages
+//     nav.shared = ['people', 'email', 'activity', 'health']   the shared pages this app shows (these four if not set)
+//     sends mammoth:settings-page { key } when a page is picked; the app shows it (People, Email and Changes are the
+//     kit's elements below; Activity's viewer stats and Data health are the app's own pages)
+//   <mammoth-email app="core"></mammoth-email>      Settings > Email: every app's email, the app you're in first
 //   <mammoth-people app="build"></mammoth-people>    the people list, a column per app: Sales Ops changes it from any
 //     app; anyone else sees it greyed, with one line saying who can change it
-//   <mammoth-changes app="build"></mammoth-changes>  Settings > Activity > Changes: the one log of every app's changes
-//     (an owner sees every app's; anyone else, this app's), sorted and filtered from the column headers
+//   <mammoth-changes app="build"></mammoth-changes>  the one log of every app's changes (an owner sees every app's;
+//     anyone else, this app's), sorted and filtered from the column headers
 //
-// A shared page carries the small umbrella mark beside its name. Groups with nothing in them yet show greyed.
+// A shared page carries the small umbrella mark beside its name.
 import { mark } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { ago, day } from './src/format.js';
+import { MODES, MODE_SAID, DAYS, DAY_SAID, daysSaid, timeSaid, addressList } from './src/mail.js';
 import { note } from './header.js';
 
-export const GROUPS = [['people', 'People'], ['products', 'Products'], ['customers', 'Customers'], ['rules', 'Rules'], ['email', 'Email'], ['data', 'Data'], ['activity', 'Activity']];
-// the pages every app's Settings has, drawn by the kit
-export const SHARED_PAGES = [
-  { group: 'people', key: 'people', label: 'People', shared: true },
-  { group: 'activity', key: 'changes', label: 'Changes', shared: true },
-];
+export const SHARED = Object.freeze({ people: 'People', email: 'Email', activity: 'Activity', health: 'Data health' });
+export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
+// where each app keeps its Settings, from its own address
+export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/' });
+// whose role in an app gives them its Settings (Sales Ops, umbrella's owners, have every app they're in)
+export const SETTINGS_ROLES = Object.freeze({ build: ['admin'], core: ['admin', 'leadership'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'] });
 
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
@@ -32,37 +38,169 @@ async function call(method, path, body) {
   if (!r.ok) { const e = new Error(data.error || 'Something went wrong. Try again.'); e.status = r.status; throw e; }
   return data;
 }
+// who is signed in, as the header has it (it asks umbrella once); null until it knows
+function headerMe() { return document.querySelector('mammoth-header')?.me || null; }
 
-/* ---------- the tabs and the second row ---------- */
+/* ---------- the menu down the side ---------- */
 class SettingsNav extends HTMLElement {
-  static get observedAttributes() { return ['current', 'pages']; }
-  constructor() { super(); this._pages = null; }
+  static get observedAttributes() { return ['current', 'app']; }
+  constructor() { super(); this._pages = null; this._shared = null; }
   get pages() { if (this._pages) return this._pages; try { return JSON.parse(this.getAttribute('pages') || '[]'); } catch { return []; } }
   set pages(v) { this._pages = Array.isArray(v) ? v : []; this.render(); }
+  get shared() { return this._shared || Object.keys(SHARED); }
+  set shared(v) { this._shared = Array.isArray(v) ? v.filter((k) => SHARED[k]) : null; this.render(); }
   connectedCallback() {
     this.render();
+    // the other apps come from who is signed in: drawn again once the header knows
+    this.onMe = () => this.render();
+    document.addEventListener('mammoth:me', this.onMe);
     this.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-page], button[data-group]');
-      if (!b || !this.contains(b) || b.getAttribute('aria-disabled') === 'true') return;
-      const pages = this.pages;
-      const p = b.dataset.page ? pages.find((x) => x.key === b.dataset.page) : pages.find((x) => x.group === b.dataset.group);
-      if (!p) return;
-      const go = this.dispatchEvent(new CustomEvent('mammoth:settings-page', { detail: { key: p.key, group: p.group }, bubbles: true, cancelable: true }));
-      if (go && p.href) { location.href = p.href; return; }
-      this.setAttribute('current', p.key);
+      const b = e.target.closest('button[data-page]');
+      if (!b || !this.contains(b)) return;
+      const key = b.dataset.page;
+      this.dispatchEvent(new CustomEvent('mammoth:settings-page', { detail: { key, shared: !!SHARED[key] && this.shared.includes(key) }, bubbles: true }));
+      this.setAttribute('current', key);
     });
   }
+  disconnectedCallback() { document.removeEventListener('mammoth:me', this.onMe); }
   attributeChangedCallback() { if (this.isConnected) this.render(); }
+  otherApps() {
+    const me = headerMe(), app = this.getAttribute('app') || '';
+    if (!me?.apps) return [];
+    return me.apps.filter((a) => a.app !== app && a.role && (me.owner || (SETTINGS_ROLES[a.app] || []).includes(a.role)));
+  }
   render() {
-    const pages = this.pages, cur = pages.find((p) => p.key === this.getAttribute('current')) || pages[0];
-    const group = cur?.group;
-    const count = (n) => (n > 0 ? `<span class="m-count">${n}</span>` : '');
-    const tabs = GROUPS.map(([g, label]) => {
-      const mine = pages.filter((p) => p.group === g), n = mine.reduce((a, p) => a + (Number(p.count) || 0), 0);
-      return `<button type="button" role="tab" data-group="${g}" aria-selected="${g === group}"${mine.length ? '' : ' aria-disabled="true" title="Nothing here yet"'}>${label}${count(n)}</button>`;
-    }).join('');
-    const row = pages.filter((p) => p.group === group).map((p) => `<button type="button" data-page="${esc(p.key)}"${p.key === cur?.key ? ' aria-current="page"' : ''}>${esc(p.label)}${p.shared ? umb() : ''}${count(Number(p.count) || 0)}</button>`).join('');
-    this.innerHTML = `<nav class="m-set" aria-label="Settings"><div class="m-set__groups" role="tablist">${tabs}</div><div class="m-set__pages">${row}</div></nav>`;
+    const app = this.getAttribute('app') || '', cur = this.getAttribute('current') || '';
+    const count = (n) => (Number(n) > 0 ? `<span class="m-count">${Number(n)}</span>` : '');
+    const btn = (key, label, n, cls = '') => `<button type="button" class="m-side__item${cls}" data-page="${esc(key)}"${key === cur ? ' aria-current="page"' : ''}>${esc(label)}${count(n)}</button>`;
+    const shared = this.shared.map((k) => btn(k, SHARED[k], 0)).join('');
+    const mine = app && app !== 'umbrella'
+      ? `<div class="m-side__app m-side__app--on">${mark(app, { size: 16, label: false })}<span>${esc(app)}</span>${icon('caret', { size: 12 })}</div>
+        ${this.pages.map((p) => btn(p.key, p.label, p.count, ' m-side__item--sub')).join('')}` : '';
+    const others = this.otherApps().map((a) => `<a class="m-side__app" href="${esc(new URL(SETTINGS_PATH[a.app] || '/', a.url).href)}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('next', { size: 12 })}</a>`);
+    const apps = [mine, ...others].filter(Boolean);
+    this.innerHTML = `<nav class="m-side" aria-label="Settings">
+  <div class="m-side__group">${umb()}Every app</div>${shared}
+  ${apps.length ? `<div class="m-side__group">Your apps</div>${apps.join('')}` : ''}
+</nav>`;
+  }
+}
+
+/* ---------- Email: every app's email on one page ---------- */
+// Each app's mode (Live, Redirect with its addresses, Dry run), and each of its emails: the days a scheduled one goes
+// out, who it goes to (the list opens, with each person's switch: nobody hears from an app until invited), and its
+// switch. The time is the morning email's, one for every app (Sales Ops set it).
+class Email extends HTMLElement {
+  get app() { return this.getAttribute('app') || ''; }
+  set app(v) { if (v != null && v !== this.getAttribute('app')) this.setAttribute('app', String(v)); }
+  async connectedCallback() {
+    if (this.started) return;
+    this.started = true;
+    this.open = new Set();
+    this.innerHTML = '<div class="m-skeleton" style="height:18px;width:40%"></div>';
+    try { this.s = await call('GET', '/api/email'); }
+    catch (e) { this.innerHTML = `<div class="m-band" role="alert">${esc(e.message)}</div>`; return; }
+    if (this.app) this.s.apps.sort((a, b) => (a.app === this.app ? -1 : b.app === this.app ? 1 : a.app.localeCompare(b.app)));
+    this.draw();
+    this.addEventListener('click', (e) => this.onClick(e));
+    this.addEventListener('change', (e) => this.onChange(e));
+  }
+  draw() {
+    const s = this.s;
+    const time = s.canTime
+      ? `<label class="m-mail__time">Sends at <input class="m-input" type="time" step="900" value="${esc(s.time)}" data-time aria-label="Morning email time"> Pacific</label>`
+      : `<span class="m-mail__time">Sends at <b>${esc(timeSaid(s.time))}</b> Pacific</span>`;
+    this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">email</h2></div>
+<p class="m-set__lede">Every email the apps send, by app: the app's mode, then each of its emails. Nobody gets an app's emails until they've been sent its invite. Open the list of who gets an email to switch someone on or off.</p>
+<div class="m-mail__morning">${umb()}<div><b>The morning email</b><span>Each app's scheduled emails go out together, under one header, on the days set below.</span></div>${time}</div>
+${s.apps.map((a) => this.appHtml(a)).join('')}`;
+  }
+  appHtml(a) {
+    const head = `${mark(a.app, { size: 18, label: false })}<span class="m-mail__name">${esc(a.app)}</span>`;
+    if (!a.ok) return `<section class="m-mail" data-app="${esc(a.app)}"><div class="m-mail__head">${head}<span class="m-mail__said">${esc(a.error)}</span></div></section>`;
+    const st = a.state, redirect = st.mode === 'redirect';
+    return `<section class="m-mail" data-app="${esc(a.app)}">
+  <div class="m-mail__head">${head}
+    <label class="m-mail__field">Mode <select class="m-input" data-mode aria-label="${esc(a.app)} email mode">${MODES.map((m) => `<option value="${m}"${m === st.mode ? ' selected' : ''}>${MODE_SAID[m]}</option>`).join('')}</select></label>
+    ${redirect ? `<label class="m-mail__field m-mail__field--grow">Send all to <input class="m-input" data-redirect value="${esc((st.redirect || []).join(', '))}" placeholder="name@mammoth.org, another@mammoth.org" aria-label="${esc(a.app)} redirect addresses"></label>` : ''}
+    <span class="m-mail__said">${esc(st.note || ({ live: 'Everyone gets their own.', redirect: 'Everything goes to these addresses, each subject naming who it was for.', dry_run: 'Recorded, sent to no one.' })[st.mode] || '')}</span>
+  </div>
+  ${(st.problems || []).map((p) => `<div class="m-band m-mail__problem" role="alert">${esc(p)}</div>`).join('')}
+  ${(st.emails || []).map((e) => this.rowHtml(a.app, e)).join('') || '<div class="m-mail__row m-mail__row--empty">No emails.</div>'}
+</section>`;
+  }
+  rowHtml(app, e) {
+    const id = `${app}:${e.key}`, open = this.open.has(id), who = Array.isArray(e.who) ? e.who : null;
+    const n = who ? who.filter((p) => typeof p === 'string' || p.gets).length : null;
+    const when = e.scheduled
+      ? `<span class="m-mail__days" role="group" aria-label="${esc(e.label)}: days">${DAYS.map((d) => `<button type="button" class="m-day" data-day="${d}" aria-pressed="${(e.days || []).includes(d)}" aria-label="${DAY_SAID[d]}"${e.dayOptions && !e.dayOptions.includes(d) ? ' disabled title="This email doesn’t go out that day"' : ''}>${DAY_SAID[d][0]}</button>`).join('')}<span class="m-mail__dsaid">${esc(daysSaid(e.days))}</span></span>`
+      : `<span class="m-mail__when">${esc(e.when || '')}</span>`;
+    const sw = e.canSwitch === false ? '<span></span>' : `<button class="m-switch" role="switch" aria-checked="${!!e.on}" data-on aria-label="${esc(e.label)} on"></button>`;
+    return `<div class="m-mail__row" data-key="${esc(e.key)}">
+  <span class="m-mail__label">${esc(e.label)}</span>${when}
+  <span class="m-mail__to">${esc(e.to || '')}${who ? ` <button type="button" class="m-link" data-who aria-expanded="${open}">${open ? 'hide the list' : `${n} ${n === 1 ? 'person' : 'people'} ›`}</button>` : ''}</span>${sw}
+</div>${open && who ? this.whoHtml(e) : ''}`;
+  }
+  whoHtml(e) {
+    const ppl = e.who.map((p) => (typeof p === 'string' ? { name: p } : p));
+    const off = ppl.filter((p) => p.email && !p.gets).length;
+    return `<div class="m-mail__who" data-key="${esc(e.key)}"><div class="m-mail__whosaid">${ppl.length - off} get it${off ? ` · ${off} don't (not invited, or off by hand)` : ''}</div>
+  <div class="m-mail__people">${ppl.map((p) => `<span class="m-person${p.email && !p.gets ? ' m-person--off' : ''}" title="${esc(p.said || '')}">${esc(p.name || p.email)}${p.email ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!!p.gets}" data-person="${esc(p.email)}" aria-label="${esc(p.name || p.email)} gets this app's emails"></button>` : ''}</span>`).join('')}</div></div>`;
+  }
+  appOf(el) { return el.closest('[data-app]')?.dataset.app; }
+  async change(app, change, said) {
+    try {
+      const r = await call('PUT', '/api/email', { app, change });
+      const i = this.s.apps.findIndex((a) => a.app === app);
+      if (i >= 0) this.s.apps[i] = r;
+      this.redrawApp(app);
+      if (said) note(said, { tone: 'ok' });
+    } catch (e) { note(e.message, { tone: 'bad' }); this.redrawApp(app); }
+  }
+  redrawApp(app) {
+    const el = this.querySelector(`section[data-app="${CSS.escape(app)}"]`), a = this.s.apps.find((x) => x.app === app);
+    if (el && a) el.outerHTML = this.appHtml(a);
+  }
+  onClick(e) {
+    const t = e.target.closest('button');
+    if (!t || !this.contains(t)) return;
+    const app = this.appOf(t), st = this.s.apps.find((a) => a.app === app)?.state;
+    const key = t.closest('[data-key]')?.dataset.key, em = st?.emails?.find((x) => x.key === key);
+    if (t.hasAttribute('data-who')) { const id = `${app}:${key}`; this.open.has(id) ? this.open.delete(id) : this.open.add(id); this.redrawApp(app); return; }
+    if (t.dataset.day && em) {
+      const days = new Set(em.days || []);
+      days.has(t.dataset.day) ? days.delete(t.dataset.day) : days.add(t.dataset.day);
+      const list = DAYS.filter((d) => days.has(d));
+      this.change(app, { emails: { [key]: { days: list } } }, `${app}: ${em.label}, ${daysSaid(list).toLowerCase()}.`);
+      return;
+    }
+    if (t.hasAttribute('data-on') && em) { const on = !em.on; this.change(app, { emails: { [key]: { on } } }, `${app}: ${em.label} ${on ? 'on' : 'off'}.`); return; }
+    if (t.dataset.person) {
+      const p = (em?.who || []).find((x) => x.email === t.dataset.person), on = !p?.gets;
+      this.change(app, { people: { [t.dataset.person]: on } }, `${p?.name || t.dataset.person} ${on ? 'gets' : 'no longer gets'} ${app}'s emails.`);
+    }
+  }
+  onChange(e) {
+    const t = e.target;
+    if (t.matches('[data-time]')) {
+      call('PUT', '/api/email', { app: 'umbrella', time: t.value })
+        .then((r) => { this.s.time = r.time; note(`The morning email goes at ${timeSaid(r.time)}.`, { tone: 'ok' }); })
+        .catch((err) => { t.value = this.s.time; note(err.message, { tone: 'bad' }); });
+      return;
+    }
+    const app = this.appOf(t);
+    if (!app) return;
+    if (t.matches('[data-mode]')) {
+      const st = this.s.apps.find((a) => a.app === app).state;
+      if (t.value === 'redirect' && !(st.redirect || []).length) { st.mode = 'redirect'; this.redrawApp(app); this.querySelector(`section[data-app="${CSS.escape(app)}"] [data-redirect]`)?.focus(); return; }
+      this.change(app, { mode: t.value }, `${app} is on ${MODE_SAID[t.value]}.`);
+      return;
+    }
+    if (t.matches('[data-redirect]')) {
+      const list = addressList(t.value);
+      if (!list.length) { note('Give at least one address to send to.', { tone: 'bad' }); return; }
+      this.change(app, { mode: 'redirect', redirect: t.value }, `${app} sends everything to ${list.join(', ')}.`);
+    }
   }
 }
 
@@ -271,4 +409,5 @@ function diff(i) {
 if (!customElements.get('mammoth-settings-nav')) customElements.define('mammoth-settings-nav', SettingsNav);
 if (!customElements.get('mammoth-people')) customElements.define('mammoth-people', People);
 if (!customElements.get('mammoth-changes')) customElements.define('mammoth-changes', Changes);
-window.mammoth = Object.assign(window.mammoth || {}, { SETTINGS_GROUPS: GROUPS, SHARED_PAGES });
+if (!customElements.get('mammoth-email')) customElements.define('mammoth-email', Email);
+window.mammoth = Object.assign(window.mammoth || {}, { SHARED_PAGES, SETTINGS_PATH });

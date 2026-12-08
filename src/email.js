@@ -1,7 +1,7 @@
 // The email kit: what every app's emails are built from, so they look like one family.
 // Tables and inline styles only, as email clients need. Each part is its own card on a grey page; the header is
-// built like every app's (logo and FROM SALES OPS on top, the animation on the left, the name and one line); the
-// footer is one line: From Sales Ops. Email settings. Small labels are the body font in semi-bold capitals (Gmail
+// built like every app's (the logo and the kind of email on top, the animation on the left, the name and one line); the
+// footer is one line: Email settings (no "From Sales Ops", Jared, Dec 2026). Small labels are the body font in semi-bold capitals (Gmail
 // shows a web mono as Courier). No buttons: the app's mark and name, and each row, are links that don't look like links.
 import { LIGHT as C, scale, toneOf } from './colors.js';
 
@@ -17,7 +17,7 @@ export const label = (t, color = C.muted, size = 10) => `<span style="font-famil
 export function header({ app, line, kind, gif, logo, base = '' }) {
   return `<table ${T} width="100%" bgcolor="#000000" style="background:#000000"><tr><td style="padding:22px 28px 0">
 <table ${T} width="100%"><tr><td>${logo ? `<img src="${esc(logo)}" height="20" alt="Mammoth" style="display:block;border:0;height:20px">` : ''}</td>
-<td align="right">${label(`From Sales Ops · ${kind}`, '#8b8f97', 10)}</td></tr></table></td></tr>
+<td align="right">${label(kind, '#8b8f97', 10)}</td></tr></table></td></tr>
 <tr><td style="padding:18px 28px 24px"><table ${T}><tr>
 <td valign="middle" style="padding-right:22px">${gif ? `<img src="${esc(gif)}" width="200" alt="" style="display:block;border:0;width:200px">` : ''}</td>
 <td valign="middle"><div style="font-family:${F_DISPLAY};font-weight:700;font-size:46px;line-height:1;letter-spacing:-1.4px;color:#ffffff">${esc(app)}<span style="color:${C.blue}">.</span></div>
@@ -74,7 +74,7 @@ export function section({ app, label: what, href, body, weekly = false, base = '
 const markImg = (app, base) => (base ? `<img src="${esc(base)}/kit/v1/marks/${esc(app)}.png" width="18" height="18" alt="" style="display:block;border:0;width:18px;height:18px">` : '');
 
 /** The footer: one line, and the only real link in the email. */
-export const footer = (settingsUrl) => `<div style="padding:4px 4px 0;font-family:${F_BODY};font-size:11px;color:${C.muted}">From Sales Ops. <a href="${esc(settingsUrl)}" style="color:${C.muted};text-decoration:underline">Email settings</a></div>`;
+export const footer = (settingsUrl) => `<div style="padding:4px 4px 0;font-family:${F_BODY};font-size:11px;color:${C.muted}"><a href="${esc(settingsUrl)}" style="color:${C.muted};text-decoration:underline">Email settings</a></div>`;
 
 /** The whole email: a grey page, each part its own card with a small gap, the footer as plain text under them. */
 export function page({ preheader = '', parts, settingsUrl }) {

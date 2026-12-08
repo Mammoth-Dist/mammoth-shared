@@ -2,7 +2,7 @@
    Colours follow the system's light or dark setting unless the account menu sets one (html[data-theme]).
    Labels are the body font in semi-bold capitals; the mono is kept for figures only. */
 :root {
-  --m-page: #ffffff; --m-card: #ffffff; --m-sunken: #f6f7f8; --m-ink: #000000; --m-body: #2a2c30; --m-muted: #55585f; --m-line: #d9dbdf; --m-track: #eef0f4;
+  --m-page: #ffffff; --m-card: #ffffff; --m-sunken: #f6f7f8; --m-ink: #000000; --m-body: #2a2c30; --m-muted: #55585f; --m-line: #d9dbdf; --m-track: #eceef0;
   --m-navy: #24337a; --m-blue: #6b7cd4; --m-ok: #1f7a3d; --m-late: #a86a00; --m-bad: #a12626; --m-grey: #9a9da4;
   --m-ok-tint: #e6f2ea; --m-late-tint: #f7efdd; --m-bad-tint: #f7e4e4; --m-navy-tint: #e9ecf6;
   --m-ok-ink: #14532d; --m-late-ink: #5d3b00; --m-bad-ink: #6d1a1a; --m-navy-ink: #24337a;
@@ -11,13 +11,13 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark;
-  --m-page: #000000; --m-card: #0b0c0d; --m-sunken: #131416; --m-ink: #ffffff; --m-body: #e2e3e6; --m-muted: #9a9da4; --m-line: #26282c; --m-track: #1b1d21;
-  --m-navy: #6b7cd4; --m-ok: #54b878; --m-late: #d9a03c; --m-bad: #e06a6a; --m-grey: #7a7f89;
+  --m-page: #000000; --m-card: #0b0c0d; --m-sunken: #131416; --m-ink: #ffffff; --m-body: #e2e3e6; --m-muted: #a8abb2; --m-line: #33363c; --m-track: #232529;
+  --m-navy: #6b7cd4; --m-ok: #54b878; --m-late: #d9a03c; --m-bad: #e06a6a; --m-grey: #6e7178;
   --m-ok-tint: #12261a; --m-late-tint: #2b2110; --m-bad-tint: #2e1414; --m-navy-tint: #171b33;
   --m-ok-ink: #9fe0b4; --m-late-ink: #f2d08a; --m-bad-ink: #f0a0a0; --m-navy-ink: #c3cbf2; } }
 :root[data-theme="dark"] { color-scheme: dark;
-  --m-page: #000000; --m-card: #0b0c0d; --m-sunken: #131416; --m-ink: #ffffff; --m-body: #e2e3e6; --m-muted: #9a9da4; --m-line: #26282c; --m-track: #1b1d21;
-  --m-navy: #6b7cd4; --m-ok: #54b878; --m-late: #d9a03c; --m-bad: #e06a6a; --m-grey: #7a7f89;
+  --m-page: #000000; --m-card: #0b0c0d; --m-sunken: #131416; --m-ink: #ffffff; --m-body: #e2e3e6; --m-muted: #a8abb2; --m-line: #33363c; --m-track: #232529;
+  --m-navy: #6b7cd4; --m-ok: #54b878; --m-late: #d9a03c; --m-bad: #e06a6a; --m-grey: #6e7178;
   --m-ok-tint: #12261a; --m-late-tint: #2b2110; --m-bad-tint: #2e1414; --m-navy-tint: #171b33;
   --m-ok-ink: #9fe0b4; --m-late-ink: #f2d08a; --m-bad-ink: #f0a0a0; --m-navy-ink: #c3cbf2; }
 
@@ -95,19 +95,8 @@
 .m-switch[aria-checked="true"]::after { left: auto; right: 2px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-/* Settings (settings.js): the seven groups as tabs across the top, each group's pages as a second row, the page's
-   name, then the page. A shared page has the small umbrella mark beside its name. */
-.m-set { margin: 0 0 22px; }
-.m-set__groups { display: flex; gap: 22px; border-bottom: 1px solid var(--m-line); overflow-x: auto; scrollbar-width: none; }
-.m-set__groups button { all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 12px 0 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; font: 600 11px/1 var(--m-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--m-muted); cursor: pointer; white-space: nowrap; }
-.m-set__groups button:hover { color: var(--m-ink); }
-.m-set__groups button[aria-selected="true"] { color: var(--m-navy-ink); border-bottom-color: var(--m-navy); }
-.m-set__groups button[aria-disabled="true"] { color: var(--m-grey); opacity: .55; cursor: default; }
-.m-set__groups button:focus-visible, .m-set__pages button:focus-visible { box-shadow: var(--m-focus); }
-.m-set__pages { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 0; }
-.m-set__pages button { all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; font: 500 13px/1 var(--m-sans); color: var(--m-body); cursor: pointer; }
-.m-set__pages button:hover { background: var(--m-sunken); }
-.m-set__pages button[aria-current="page"] { background: var(--m-navy-tint); color: var(--m-navy-ink); font-weight: 600; }
+/* Settings (settings.js): a shared page's name, its lede and its table (the menu down the side is .m-setting, below).
+   A shared page has the small umbrella mark beside its name. */
 .m-set__shared { display: inline-flex; opacity: .8; }
 .m-set__head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; flex-wrap: wrap; }
 .m-set__head .grow { flex: 1; }
@@ -151,7 +140,6 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
 .m-dialog__roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .m-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 @media (max-width: 720px) {
-  .m-set__groups { gap: 16px; }
   .m-grid thead { display: none; }
   .m-grid, .m-grid tbody, .m-grid tr, .m-grid td { display: block; width: 100%; box-sizing: border-box; }
   .m-grid tr { border-top: 1px solid var(--m-line); padding: 8px 0; }
@@ -159,4 +147,63 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
   .m-grid td[data-app]::before { content: attr(data-app); display: inline-block; width: 70px; font-weight: 600; color: var(--m-muted); }
   .m-grid td[data-label] { display: flex; align-items: center; gap: 8px; }
   .m-grid td[data-label]::before { content: attr(data-label); width: 70px; font: 600 10.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+}
+
+/* ---------- Settings: one menu down the side (settings.js), the page beside it ---------- */
+.m-setting { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; }
+.m-setting__main { min-width: 0; }
+.m-side { position: sticky; top: 16px; display: flex; flex-direction: column; padding: 2px 0 12px; border-right: 1px solid var(--m-line); }
+.m-side__group { display: flex; align-items: center; gap: 6px; margin: 16px 12px 6px 15px; font: 600 10.5px/1 var(--m-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--m-muted); }
+.m-side__group:first-child { margin-top: 4px; }
+.m-side__item { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 8px 12px; border-left: 3px solid transparent; font: 400 14px/1.2 var(--m-sans); color: var(--m-body); cursor: pointer; }
+.m-side__item:hover { background: var(--m-sunken); color: var(--m-ink); }
+.m-side__item[aria-current="page"] { border-left-color: var(--m-navy); background: var(--m-navy-tint); color: var(--m-ink); font-weight: 600; }
+.m-side__item--sub { padding-left: 39px; font-size: 13.5px; }
+.m-side__app { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 15px; font: 400 14px/1.2 var(--m-sans); color: var(--m-body); text-decoration: none; }
+.m-side__app span { flex: 1; }
+.m-side__app svg { flex: none; }
+.m-side__app--on { color: var(--m-ink); font-weight: 600; }
+a.m-side__app:hover { background: var(--m-sunken); color: var(--m-ink); }
+.m-side__item:focus-visible, a.m-side__app:focus-visible { box-shadow: var(--m-focus); outline: none; }
+@media (max-width: 860px) {
+  .m-setting { grid-template-columns: 1fr; gap: 16px; }
+  .m-side { position: static; border-right: 0; border-bottom: 1px solid var(--m-line); }
+}
+
+/* ---------- Settings > Email (settings.js <mammoth-email>) ---------- */
+.m-mail__morning { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 14px; background: var(--m-sunken); }
+.m-mail__morning > div { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 220px; font-size: 14px; color: var(--m-ink); }
+.m-mail__morning > div span { font-size: 13px; color: var(--m-muted); }
+.m-mail__time { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--m-muted); }
+.m-mail__time input { width: 120px; }
+.m-mail { border: 1px solid var(--m-line); margin: 0 0 14px; }
+.m-mail__head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 14px; background: var(--m-sunken); }
+.m-mail__name { min-width: 64px; font: 600 16px/1 var(--m-display); color: var(--m-ink); }
+.m-mail__field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--m-muted); }
+.m-mail__field--grow { flex: 1; min-width: 260px; }
+.m-mail__field--grow input { flex: 1; min-width: 0; }
+.m-mail__said { margin-left: auto; font-size: 12px; color: var(--m-muted); }
+.m-mail__problem { margin: 8px 14px 0; }
+.m-mail__row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1.4fr) 36px; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--m-line); font-size: 14px; color: var(--m-body); }
+.m-mail__row--empty { display: block; color: var(--m-muted); font-size: 13px; }
+.m-mail__label { color: var(--m-ink); }
+.m-mail__days { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.m-day { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid var(--m-line); font: 600 11px/1 var(--m-sans); color: var(--m-muted); cursor: pointer; }
+.m-day:hover { border-color: var(--m-ink); color: var(--m-ink); }
+.m-day[aria-pressed="true"] { background: var(--m-navy); border-color: var(--m-navy); color: #fff; }
+.m-day:focus-visible { box-shadow: var(--m-focus); }
+.m-day:disabled { opacity: .35; cursor: default; border-style: dashed; }
+.m-day:disabled:hover { border-color: var(--m-line); color: inherit; }
+.m-mail__dsaid { margin-left: 6px; font-size: 12px; color: var(--m-muted); }
+.m-mail__when, .m-mail__to { font-size: 13px; color: var(--m-muted); }
+.m-mail__to .m-link { white-space: nowrap; color: var(--m-navy-ink); }
+.m-mail__who { margin: 0 14px 12px; padding: 10px 12px; background: var(--m-sunken); }
+.m-mail__whosaid { margin-bottom: 8px; font-size: 12px; color: var(--m-muted); }
+.m-mail__people { display: flex; flex-wrap: wrap; gap: 6px; }
+.m-person { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid var(--m-line); background: var(--m-card); font-size: 13px; color: var(--m-ink); }
+.m-person--off { color: var(--m-muted); }
+@media (max-width: 720px) {
+  .m-mail__row { grid-template-columns: 1fr auto; }
+  .m-mail__row > :nth-child(2), .m-mail__row > :nth-child(3) { grid-column: 1 / -1; }
+  .m-mail__said { margin-left: 0; width: 100%; }
 }

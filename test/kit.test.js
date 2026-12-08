@@ -21,7 +21,8 @@ test('icons: the set of 26, square ends', () => {
 });
 test('an email: cards, centred figures, a list, one footer line, no buttons', () => {
   const html = E.page({ parts: [E.section({ app: 'core', label: 'Your stores', href: 'https://core.woolyai.org', body: E.figures([{ value: '69%', label: 'Core Retail goal', tone: 'ok' }]) + E.list({ title: 'where to start', rows: [{ name: 'Green Leaf, Ventura', value: '4 open', href: 'https://core.woolyai.org/s/1' }] }) })], settingsUrl: 'https://umbrella.woolyai.org/email-settings' });
-  assert.match(html, /From Sales Ops\. <a href="https:\/\/umbrella\.woolyai\.org\/email-settings"/);
+  assert.match(html, /<a href="https:\/\/umbrella\.woolyai\.org\/email-settings"/);
+  assert.doesNotMatch(html, /From Sales Ops/);
   assert.match(html, /align="center"/);
   assert.doesNotMatch(html, /OPEN CORE/i);
   assert.match(E.tag('Missing'), /#5d3b00/);
