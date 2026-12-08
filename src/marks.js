@@ -35,10 +35,14 @@ export function mark(app, { size = 24, dark = false, label = true } = {}) {
   const a11y = label ? `role="img" aria-label="${app}"` : 'aria-hidden="true"';
   return `<svg ${a11y} width="${size}" height="${size}" viewBox="0 0 48 48" style="display:block;flex:none">${dark ? m.dark : m.light}</svg>`;
 }
-/** A favicon for the app: the mark on its own square, as a data URL. */
-export function favicon(app, { dark = false } = {}) {
+/** A favicon for the app: the mark alone, no square behind it, cropped close so it fills the tab, dark grey on a light
+ * tab bar and near-white on a dark one. As a data URL (the header sets it), or as the SVG text (`favicons/<app>.svg`,
+ * which every site's page names so its own mark shows before any script runs). */
+export function faviconSvg(app) {
   const m = MARKS[app];
-  const bg = dark ? '#000000' : '#ffffff';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/>${dark ? m.dark : m.light}</svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  if (!m) throw new Error(`No mark for ${app}`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 42 42"><style>.d{display:none}@media (prefers-color-scheme:dark){.l{display:none}.d{display:inline}}</style><g class="l">${m.light}</g><g class="d">${m.dark}</g></svg>`;
+}
+export function favicon(app) {
+  return `data:image/svg+xml,${encodeURIComponent(faviconSvg(app))}`;
 }

@@ -70,6 +70,8 @@ class SettingsNav extends HTMLElement {
 class People extends HTMLElement {
   constructor() { super(); this.s = { people: [], requests: [], apps: [], roles: {}, canEdit: false, filter: { name: '', apps: {} }, sort: { by: 'name', dir: 1 } }; }
   get app() { return this.getAttribute('app') || ''; }
+  // React 19 sets a custom element's props as properties: app={...} lands here rather than throwing on a getter alone
+  set app(v) { if (v != null && v !== this.getAttribute('app')) this.setAttribute('app', String(v)); }
   async connectedCallback() {
     if (this.started) return;
     this.started = true;
@@ -219,6 +221,8 @@ class People extends HTMLElement {
 /* ---------- Activity > Changes: the one log ---------- */
 class Changes extends HTMLElement {
   get app() { return this.getAttribute('app') || ''; }
+  // React 19 sets a custom element's props as properties: app={...} lands here rather than throwing on a getter alone
+  set app(v) { if (v != null && v !== this.getAttribute('app')) this.setAttribute('app', String(v)); }
   async connectedCallback() {
     if (this.started) return;
     this.started = true;

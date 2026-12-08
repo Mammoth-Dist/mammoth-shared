@@ -9,6 +9,7 @@ test('every app has a mark, a favicon and both animations', () => {
   for (const a of [...APPS, 'umbrella']) {
     assert.match(mark(a), /^<svg/);
     assert.match(favicon(a), /^data:image\/svg\+xml/);
+    assert.doesNotMatch(decodeURIComponent(favicon(a)), /width="48" height="48"/, `${a}: no square behind the favicon`);
     for (const k of ['header', 'still']) { const x = animation(a, k); assert.match(x.svg, /^<svg/); assert.ok(x.css.length > 50); }
   }
   assert.ok(allCss().includes('hdrDark'));

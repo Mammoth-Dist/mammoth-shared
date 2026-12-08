@@ -131,16 +131,21 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
   .bottom a { flex: 1; text-align: center; padding: 12px 0 16px; border-top: 2px solid transparent; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
   .bottom a[aria-current="page"] { color: var(--m-ink); border-top-color: var(--m-navy); }
   .switcher { left: 8px; } .acct, .bellm { right: 8px; }
+  .tabslot + .right { margin-left: auto; }   /* the tabs have moved to the bottom bar: the icons keep to the right */
 }
 /* the switch: the header goes dark with the app's mark, name and animation, then builds back in */
 .dark { position: absolute; inset: 0; background: #000; display: none; align-items: center; gap: 16px; padding: 0 20px; z-index: 20; }
 .dark .word { color: #fff; } .dark .word i { color: var(--m-blue); }
 .dark .anim { margin-left: auto; width: 230px; }
 :host(.switching) .dark { display: flex; animation: hdrDark 7.5s ease-in-out 1 both; }
-:host(.switching) .bar > :not(.dark) { animation: hdrNew 7.5s ease-in-out 1 both; }
+:host(.switching) .live { animation: hdrNew 7.5s ease-in-out 1 both; }
 @keyframes hdrNew { 0%, 83% { opacity: 0 } 90%, 100% { opacity: 1 } }
 @keyframes hdrDark { 0%, 2% { opacity: 1 } 77% { opacity: 1 } 84%, 100% { opacity: 0 } }
-@media (prefers-reduced-motion: reduce) { :host(.switching) .dark { display: none; } :host(.switching) .bar > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :host(.switching) .dark { display: none; } :host(.switching) .live { animation: none; } }
+/* what changes (the name, tabs, icons, menus) is drawn inside .live; the dark switch beside it is drawn once and never
+   again, so a redraw mid-switch (umbrella answering, the app setting its Settings address) can't start the switch over */
+.live { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; height: 100%; }
+@media (max-width: 640px) { .live { gap: 8px; } }
 `;
 
 class MammothHeader extends HTMLElement {
@@ -152,10 +157,10 @@ class MammothHeader extends HTMLElement {
 
   async connectedCallback() {
     applyTheme();
+    if (!this.live) this.shell();
     this.render();
     this.keys = (e) => this.onKey(e);
     this.clicks = (e) => { if (!e.composedPath().includes(this)) this.close(); };
-    this.shadowRoot.addEventListener('change', (e) => { if (e.target.dataset.act === 'lang') this.setLang(e.target.value); });
     addEventListener('keydown', this.keys);
     addEventListener('click', this.clicks);
     this.playSwitch();
@@ -163,7 +168,37 @@ class MammothHeader extends HTMLElement {
     this.refresh = setInterval(() => this.loadMe(), 5 * 60 * 1000);   // keeps counts current and the session fresh
   }
   disconnectedCallback() { removeEventListener('keydown', this.keys); removeEventListener('click', this.clicks); clearInterval(this.refresh); }
-  attributeChangedCallback() { if (this.shadowRoot.firstChild) this.render(); }
+  // an app sets several attributes at once (settings, its count, view-as): one redraw for all of them
+  attributeChangedCallback() { if (this.live) this.later(); }
+  later() {
+    if (this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => { this.queued = false; this.render(); });
+  }
+
+  // Drawn once: the styles (the app's animation is a large stylesheet), the dark switch, and the two places what changes
+  // goes (.live in the bar; .foot for the phone's tab bar and the search panel). One listener each for clicks and
+  // changes, so a redraw adds none.
+  shell() {
+    const app = this.app, anim = animation(app, 'header');
+    this.shadowRoot.innerHTML = `<style>${CSS}${BASE_CSS}${SWITCH_CSS}${anim.css}</style>
+<div class="bar">
+  <div class="dark" aria-hidden="true"><img class="logo" src="${KIT}img/logo-primary-white-blue.png" alt=""><span class="div" style="background:#34373e"></span>${mark(app, { size: 26, dark: true, label: false })}<span class="word">${esc(app)}<i>.</i></span><span class="anim">${anim.svg}</span></div>
+  <div class="live"></div>
+</div>
+<div class="foot"></div>`;
+    this.live = this.shadowRoot.querySelector('.live');
+    this.foot = this.shadowRoot.querySelector('.foot');
+    this.shadowRoot.addEventListener('click', (e) => {
+      // a link in a menu or the search (Settings, a notification, an app, a result) closes it once the click has gone
+      // through: in an app that changes screen without loading a page, it would otherwise stay open over the new screen
+      if (e.target.closest?.('.menu a, .panel a')) { setTimeout(() => this.close(), 0); return; }
+      const b = e.target.closest?.('[data-act]');
+      if (b) this.act(b.dataset.act, b, e);
+    });
+    this.shadowRoot.addEventListener('change', (e) => { if (e.target.dataset.act === 'lang') this.setLang(e.target.value); });
+    this.shadowRoot.addEventListener('input', (e) => { if (e.target.matches?.('.panel input')) this.search(e.target.value); });
+  }
 
   async loadMe() {
     try {
@@ -195,12 +230,8 @@ class MammothHeader extends HTMLElement {
     const chip = loaded ? `<button class="chip" data-act="data" aria-label="Data: ${esc(state)}, ${esc(time(loaded, { tz: me?.tz }))}"><span class="sq ${esc(state)}"></span>${state === 'failed' ? 'Failed' : esc(time(loaded, { tz: me?.tz }))}<span class="tip">When the data last loaded</span></button>` : '';
     const tabHtml = (cls) => tabs.map((t) => `<a class="${cls}" href="${esc(t.href)}"${(t.active ?? here === new URL(t.href, location.href).pathname) ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`).join('');
     const bell = me?.bell || 0;
-    const anim = animation(app, 'header');
     const logo = `${KIT}img/${isDark() ? 'logo-primary-white-blue' : 'logo-primary-black'}.png`;
-    this.shadowRoot.innerHTML = `<style>${CSS}${BASE_CSS}${SWITCH_CSS}${anim.css}</style>
-<div class="bar">
-  <div class="dark" aria-hidden="true"><img class="logo" src="${KIT}img/logo-primary-white-blue.png" alt=""><span class="div" style="background:#34373e"></span>${mark(app, { size: 26, dark: true, label: false })}<span class="word">${esc(app)}<i>.</i></span><span class="anim">${anim.svg}</span></div>
-  <img class="logo" src="${logo}" alt="Mammoth">
+    this.live.innerHTML = `<img class="logo" src="${logo}" alt="Mammoth">
   <span class="div"></span>
   ${this.canSwitch() ? `<button class="app" data-act="switcher" aria-haspopup="menu" aria-expanded="${this.open === 'switcher'}">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span>${icon('caret', { size: 14 })}</button>`
     : `<span class="app only" style="display:inline-flex;align-items:center">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span></span>`}
@@ -213,19 +244,22 @@ class MammothHeader extends HTMLElement {
     <button class="ic" data-act="bell" aria-label="Notifications${bell ? `, ${bell} new` : ''}" aria-haspopup="menu">${icon('bell')}${bell ? `<span class="count">${bell}</span>` : ''}<span class="tip">Notifications</span></button>
     <button class="me" data-act="account" aria-label="Account" aria-haspopup="menu">${esc(initials(me?.person?.name, me?.person?.email))}</button>
   </div>
-  ${this.switcherHtml()}${this.bellHtml()}${this.accountHtml()}
-</div>
-${tabs.length ? `<nav class="bottom" aria-label="${esc(app)}">${tabHtml('')}</nav>` : ''}
-${this.searchHtml()}`;
-    this.shadowRoot.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => this.act(b.dataset.act, b, e)));
-    const q = this.shadowRoot.querySelector('.panel input');
-    if (q) q.addEventListener('input', () => this.search(q.value));
+  ${this.switcherHtml()}${this.bellHtml()}${this.accountHtml()}`;
+    // the phone's tab bar is redrawn with the rest; the search panel only as it opens or closes, so a redraw while
+    // someone is typing in it (the five-minute refresh, an app changing an attribute) keeps what they typed
+    const searching = this.open === 'search';
+    if (!this.foot.firstChild) this.foot.innerHTML = '<div class="bnav"></div><div class="srch"></div>';
+    this.foot.firstChild.innerHTML = tabs.length ? `<nav class="bottom" aria-label="${esc(app)}">${tabHtml('')}</nav>` : '';
+    if (searching !== this.searchShown) { this.foot.lastChild.innerHTML = this.searchHtml(); this.searchShown = searching; }
   }
 
   setFavicon(app) {
+    const href = favicon(app);
+    if (this.fav === href) return;
+    this.fav = href;
     let l = document.querySelector('link[rel="icon"][data-mammoth]');
     if (!l) { l = document.createElement('link'); l.rel = 'icon'; l.dataset.mammoth = ''; document.head.append(l); }
-    l.href = favicon(app);
+    l.href = href;
   }
 
   // someone with one app and no Settings has nowhere to switch to: no caret, no menu

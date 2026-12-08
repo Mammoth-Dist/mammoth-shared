@@ -47,6 +47,8 @@ One header row and one account menu, the same in every app. An app puts its own 
 - Language shows for people in a translated app (ecomm). A pick is kept by umbrella for every app and sends `mammoth:lang` `{ lang }`; the person's language is `me.lang` in `mammoth:me`.
 - `data-loaded` (an ISO time) and `data-state` (`fresh`, `late` or `failed`) draw the data chip; a click sends `mammoth:data`. The menu's Take the tour sends `mammoth:tour`.
 
+Set attributes whenever suits the app: changes made together are drawn once, and the switch between apps (the dark header with the app's animation) is drawn once and plays through, however often the header is redrawn under it. A link in a menu closes the menu once it's followed, so an app that changes screen without loading a page doesn't leave it open.
+
 ## Tests
 
 ```
