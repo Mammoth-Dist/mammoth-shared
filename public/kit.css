@@ -434,3 +434,17 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-scroll::-webkit-scrollbar-thumb, .m-scrollbar::-webkit-scrollbar-thumb { background: var(--m-line); border: 2px solid transparent; background-clip: padding-box; }
 .m-scroll:hover::-webkit-scrollbar-thumb, .m-scrollbar:hover::-webkit-scrollbar-thumb { background-color: var(--m-grey); }
 .m-scroll::-webkit-scrollbar-button, .m-scrollbar::-webkit-scrollbar-button { display: none; height: 0; }
+
+/* the "i" every app uses (src/info.js, public/info.js; Dec 9): the circled i of build, ecomm and leads (.info__i) beside
+   what it explains, its words in the black tooltip, wrapped when long. Only where nothing else opens more: a row that
+   opens an order says it there, and a tag can carry data-m-info itself */
+.m-info { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; vertical-align: -3px; margin-left: 4px;
+  border: 1.5px solid var(--m-grey); border-radius: 50%; color: var(--m-muted); cursor: help;
+  font: 700 10px/1 var(--m-display); text-transform: none; letter-spacing: 0; }
+.m-info:hover, .m-info:focus-visible, .m-info[data-on] { border-color: var(--m-navy); color: var(--m-navy); }
+.m-info:focus-visible { outline: none; box-shadow: var(--m-focus); }
+[data-m-info]:not(.m-info) { cursor: help; }
+[data-m-info]:not(.m-info):focus-visible { outline: none; box-shadow: var(--m-focus); }
+.m-tip--info { position: fixed; bottom: auto; transform: none; display: block; max-width: 280px; white-space: normal; line-height: 1.35; text-align: left; }
+.m-tip--info::after { left: var(--m-tip-x, 50%); }
+.m-tip--below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #000; }

@@ -19,6 +19,7 @@ import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
 import { tabTitle, time, ago } from './src/format.js';
 import { face } from './src/face.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
+import './info.js';   // the "i" tooltip, in every app the header is in (Dec 9)
 
 // one line about each app, under its name in the switcher
 export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
