@@ -273,5 +273,18 @@ a.m-side__item svg { flex: none; }
 .m-app__part:first-child { margin-top: 8px; border-top: 0; padding-top: 0; }
 .m-app__parthead { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 18px/1.1 var(--m-display); color: var(--m-ink); }
 .m-app__partlabel { font-weight: 400; color: var(--m-muted); }
+/* the summary across apps at the top of a gathered page */
+.m-app__summary { margin: 4px 0 8px; }
+.m-app__sum { margin-top: 8px; }
+.m-app__sumapp { display: inline-flex; align-items: center; gap: 6px; color: var(--m-ink); font-weight: 600; text-decoration: none; }
+.m-app__sumapp:hover { text-decoration: underline; }
+.m-app__sum tr.is-warn td { background: var(--m-sunken); }
+.m-app__sumopen { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: var(--m-ink); cursor: pointer; text-align: left; }
+.m-app__sumopen:focus-visible { outline: 2px solid var(--m-focus); outline-offset: 2px; }
+.m-app__sumcaret { display: inline-block; width: 10px; color: var(--m-muted); transition: transform .15s ease-out; }
+.m-app__sumopen[aria-expanded="true"] .m-app__sumcaret { transform: rotate(90deg); }
+.m-app__sumdetail > td { background: var(--m-sunken); padding: 8px 12px 12px; }
+.m-app__sumin { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .m-app__sumcaret { transition: none; } }
 /* an app's part under a page with its own head (Email's lists, Reps' routing roles): set off from what is above */
 mammoth-shared-page[bare] .m-app__part:first-child { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--m-line); }

@@ -50,6 +50,15 @@ export function appPages(app) {
   if (!PAGES.has(app)) PAGES.set(app, call('GET', `/api/settings/${encodeURIComponent(app)}`).catch((e) => { PAGES.delete(app); throw e; }));
   return PAGES.get(app);
 }
+// a page's rows, asked once in twenty seconds: a gathered page's summary and the part under it read them once
+const READS = new Map();
+export function readPart(app, page, fresh = false) {
+  const k = `${app}|${page}`, hit = READS.get(k);
+  if (!fresh && hit && Date.now() - hit.at < 20000) return hit.p;
+  const p = call('POST', `/api/settings/${encodeURIComponent(app)}`, { page, op: 'read' }).catch((e) => { READS.delete(k); throw e; });
+  READS.set(k, { at: Date.now(), p });
+  return p;
+}
 // where a page of an app's opens in umbrella
 export const appPageHref = (app, key) => `${UMBRELLA}/settings/${encodeURIComponent(app)}/${encodeURIComponent(key)}`;
 
@@ -123,7 +132,7 @@ class AppPage extends HTMLElement {
       this.spec = a.pages.find((p) => p.key === this.page) || a.pages[0];
       if (!this.spec) { this.innerHTML = `<div class="m-band" role="alert">${esc(this.app)} has no pages here yet.</div>`; return; }
       this.f = {}; this.sort = {}; this.rows = []; this.blocks = {}; this.result = null; this.busy = false;
-      if (this.spec.kind !== 'link') this.take(await this.api({ op: 'read' }));
+      if (this.spec.kind !== 'link') this.take(await readPart(this.app, this.spec.key));
       if (this.want !== want) return;
       this.draw();
     } catch (e) { if (this.want === want) this.innerHTML = `<div class="m-band" role="alert">${esc(e.message)}</div>`; }
@@ -342,7 +351,7 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
     } catch (e) { err.textContent = e.message; err.hidden = false; }
   }
   async reload() {
-    this.take(await this.api({ op: 'read' }));
+    this.take(await readPart(this.app, this.spec.key, true));
     if (this.spec.kind === 'settings') { this.draw(); return; }
     if (this.spec.kind === 'list') { this.querySelector('.m-set__head .m-count').textContent = this.rows.length; this.redrawTable(''); return; }
     // a board: its grids and thresholds drawn again, its tables keeping their filters and sorts
@@ -516,10 +525,60 @@ const GATHERED_SAID = {
   viewers: ['viewer stats', 'Who uses each app, and how, over the last thirty days, an app at a time. Owners are left out.'],
   health: ['data health', 'What each app reads and when it last loaded, an app at a time: its sources, what the loads found, and its runs.'],
 };
+const SUM_TONE = { current: 'ok', late: 'late', failed: 'bad', never: 'late' };
+const SUM_LEVEL = { current: 'Current', late: 'Late', failed: 'A load failed', never: 'Never loaded' };
+const sumWhen = (v) => (v ? when(v) : '<span class="m-app__blank">·</span>');
+const sumTag = (said, tone) => `<span class="m-tag${tone ? ` m-tag--${tone}` : ''}">${esc(said)}</span>`;
+const sumApp = (app) => `<a class="m-app__sumapp" href="#part-${esc(app)}">${mark(app, { size: 16, label: false })}${esc(app)}</a>`;
+const sumTable = (head, rows) => `<div class="m-set__scroll m-app__sum"><table class="m-grid"><thead><tr>${head.map((h) => `<th><div class="th">${esc(h)}</div></th>`).join('')}</tr></thead>
+<tbody>${rows.join('')}</tbody></table></div>`;
+// each kind's summary, from what each app's part answers (src/parts.js: one shape for every app)
+const SUMMARY = {
+  health: (got) => sumTable(['App', 'Status', 'Last nightly', 'Sources', 'To look at'], got.map(({ app, s, err }) => (err || !s
+    ? `<tr><td>${sumApp(app)}</td><td colspan="4" class="m-app__hint">${esc(err || 'Doesn’t sum itself up yet.')}</td></tr>`
+    : `<tr${s.level === 'failed' ? ' class="is-warn"' : ''}><td>${sumApp(app)}</td><td>${sumTag(SUM_LEVEL[s.level] || s.level, SUM_TONE[s.level])}</td><td>${sumWhen(s.refreshed)}</td>
+<td><span class="m-figure">${esc(s.loaded)}</span> of <span class="m-figure">${esc(s.sources)}</span> loaded</td>
+<td>${s.errors || s.warnings ? `${s.errors ? `<span class="m-figure">${esc(s.errors)}</span> error${s.errors === 1 ? '' : 's'}` : ''}${s.errors && s.warnings ? ', ' : ''}${s.warnings ? `<span class="m-figure">${esc(s.warnings)}</span> warning${s.warnings === 1 ? '' : 's'}` : ''}` : 'Nothing'}</td></tr>`))),
+  outbox: (got) => sumTable(['App', 'Sent, 7 days', 'Failed', 'Held or dry run', 'Last sent'], got.map(({ app, s, err }) => (err || !s
+    ? `<tr><td>${sumApp(app)}</td><td colspan="4" class="m-app__hint">${esc(err || 'Doesn’t sum itself up yet.')}</td></tr>`
+    : `<tr${s.failed ? ' class="is-warn"' : ''}><td>${sumApp(app)}</td><td><span class="m-figure">${esc(s.sent)}</span></td><td>${s.failed ? sumTag(String(s.failed), 'bad') : '<span class="m-figure">0</span>'}</td>
+<td><span class="m-figure">${esc(s.held)}</span></td><td>${sumWhen(s.last)}</td></tr>`))),
+  // a person a row, the day they were last in each app; a row opens onto their thirty days in each app
+  viewers: (got) => {
+    const apps = got.filter((g) => g.s).map((g) => g.app), byEmail = new Map();
+    for (const g of got) for (const p of g.s?.people || []) {
+      const x = byEmail.get(p.email) || { email: p.email, name: p.name, in: {} };
+      x.in[g.app] = p; byEmail.set(p.email, x);
+    }
+    const seen = (x) => Object.values(x.in).filter((p) => p.last_seen);
+    const people = [...byEmail.values()].filter((x) => seen(x).length)
+      .sort((a, b) => seen(b).length - seen(a).length || String(a.name).localeCompare(String(b.name)));
+    if (!people.length) return '';
+    const fig = (v) => (v || v === 0 ? `<span class="m-figure">${esc(v)}</span>` : '<span class="m-app__blank">·</span>');
+    const detail = (x) => `<table class="m-grid m-app__sumin"><thead><tr>${['App', 'Last seen', 'Visits', 'Days', 'Time', 'Where the time went', 'Changes'].map((h) => `<th><div class="th">${h}</div></th>`).join('')}</tr></thead>
+<tbody>${apps.filter((a) => x.in[a]).map((a) => { const p = x.in[a]; return `<tr><td>${sumApp(a)}</td><td>${sumWhen(p.last_seen)}</td><td>${fig(p.visits)}</td><td>${fig(p.days)}</td><td>${esc(p.time || '')}</td><td>${esc(p.where || '')}</td><td>${fig(p.changes)}</td></tr>`; }).join('')}</tbody></table>`;
+    return sumTable(['Person', ...apps], people.flatMap((x, i) => [
+      `<tr class="m-app__sumrow"><td><button type="button" class="m-app__sumopen" data-sum-open="${i}" aria-expanded="false"><span class="m-app__sumcaret" aria-hidden="true">›</span><b>${esc(x.name)}</b></button></td>${apps.map((a) => `<td>${x.in[a]?.last_seen ? esc(day(x.in[a].last_seen)) : '<span class="m-app__blank">·</span>'}</td>`).join('')}</tr>`,
+      `<tr class="m-app__sumdetail" data-sum-detail="${i}" hidden><td colspan="${apps.length + 1}">${detail(x)}</td></tr>`]));
+  },
+};
+const SUMMARY_SAID = { health: 'Every app at a glance: where its data stands, and what to look at.', outbox: 'Every app’s email over the last seven days.', viewers: 'Who was last in each app, and when.' };
 class SharedPage extends HTMLElement {
   static get observedAttributes() { return ['kind']; }
   connectedCallback() {
     if (!this.onMe) { this.onMe = () => this.load(); document.addEventListener('mammoth:me', this.onMe); }
+    if (!this.onOpen) {
+      // a summary row opened onto its detail (Viewer stats: a person's thirty days in each app)
+      this.onOpen = (e) => {
+        const b = e.target.closest('[data-sum-open]');
+        if (!b || !this.contains(b)) return;
+        const open = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', String(open));
+        const row = this.querySelector(`[data-sum-detail="${CSS.escape(b.dataset.sumOpen)}"]`);
+        if (row) row.hidden = !open;
+      };
+      this.addEventListener('click', this.onOpen);
+    }
     this.load();
   }
   disconnectedCallback() { document.removeEventListener('mammoth:me', this.onMe); }
@@ -537,8 +596,16 @@ class SharedPage extends HTMLElement {
     const have = parts.filter((p) => p.page), none = parts.filter((p) => !p.page).map((p) => p.app);
     const box = this.querySelector('[data-parts]');
     if (!box) return;
-    box.innerHTML = `${have.map((p) => `<div class="m-app__part"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part${bare ? ' labelled' : ''}></mammoth-app-page></div>`).join('')}
+    const summary = !bare && SUMMARY[kind] && have.length ? `<section class="m-app__summary" data-summary><h3 class="m-app__section">at a glance</h3><p class="m-app__hint m-app__lede">${esc(SUMMARY_SAID[kind])}</p><div class="m-skeleton" style="height:18px;width:40%"></div></section>` : '';
+    box.innerHTML = `${summary}${have.map((p) => `<div class="m-app__part" id="part-${esc(p.app)}"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part${bare ? ' labelled' : ''}></mammoth-app-page></div>`).join('')}
 ${none.length && !bare ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</p>` : ''}`;
+    if (summary) {
+      const got = await Promise.all(have.map(async (p) => { try { return { app: p.app, s: (await readPart(p.app, p.page.key)).summary || null }; } catch (e) { return { app: p.app, err: e.message }; } }));
+      const sec = this.querySelector('[data-summary]');
+      if (!sec) return;
+      const html = SUMMARY[kind](got);
+      if (html) sec.querySelector('.m-skeleton').outerHTML = html; else sec.remove();
+    }
   }
 }
 if (!customElements.get('mammoth-shared-page')) customElements.define('mammoth-shared-page', SharedPage);
