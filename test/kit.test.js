@@ -19,11 +19,21 @@ test('icons: the set of 26, square ends', () => {
   assert.match(icon('search'), /stroke-linecap="square"/);
   assert.throws(() => icon('nope'));
 });
-test('an email: cards, centred figures, a list, one footer line, no buttons', () => {
+test('an email: cards, centred figures, a list, one footer line', () => {
   const html = E.page({ parts: [E.section({ app: 'core', label: 'Your stores', href: 'https://core.woolyai.org', body: E.figures([{ value: '69%', label: 'Core Retail goal', tone: 'ok' }]) + E.list({ title: 'where to start', rows: [{ name: 'Green Leaf, Ventura', value: '4 open', href: 'https://core.woolyai.org/s/1' }] }) })], settingsUrl: 'https://umbrella.woolyai.org/email-settings' });
   assert.match(html, /<a href="https:\/\/umbrella\.woolyai\.org\/email-settings"/);
   assert.doesNotMatch(html, /From Sales Ops/);
   assert.match(html, /align="center"/);
-  assert.doesNotMatch(html, /OPEN CORE/i);
   assert.match(E.tag('Missing'), /#5d3b00/);
+});
+test('one email from any app: the umbrella banner, then the app\'s banner and card, then the footer line', () => {
+  const html = E.appEmail({ app: 'core', kind: 'Invitation', label: 'You\'re invited', href: 'https://core.woolyai.org', html: E.heading('welcome to core.') + E.para('Hi') + E.linkLine('https://core.woolyai.org', 'Open core'),
+    base: 'https://umbrella.woolyai.org', settingsUrl: 'https://umbrella.woolyai.org/settings/email' });
+  const banner = html.indexOf('umbrella-lockup.png'), strip = html.indexOf('strip-core.gif');
+  assert.ok(banner > 0 && strip > banner, 'the umbrella banner comes first, the app\'s banner under it');
+  assert.match(html, />INVITATION<|Invitation/);
+  assert.match(html, /<a href="https:\/\/umbrella\.woolyai\.org\/settings\/email"/);
+  assert.doesNotMatch(html, /<button/);
+  assert.match(E.buttons([{ href: 'https://a', label: 'Approve', primary: true }, { href: 'https://b', label: 'Not approved' }]), /bgcolor="#000000"[\s\S]*Approve[\s\S]*Not approved/);
+  assert.match(E.appEmail({ app: 'core', bannerSrc: 'https://core.woolyai.org/email/core-invite.gif', html: '', base: 'https://u', settingsUrl: 'https://u/s' }), /core-invite\.gif/);
 });

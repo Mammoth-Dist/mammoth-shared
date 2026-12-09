@@ -19,7 +19,7 @@
 // Then { op: 'sent', results: [{ id, status: 'sent'|'failed'|'held', to, subject, error? }] }, so the app keeps its
 // own outbox and never makes the same card twice.
 import { LIGHT as C } from './colors.js';
-import { esc, label, tag } from './email.js';
+import { esc, appCard, banner } from './email.js';
 
 const F_BODY = "'Public Sans',Arial,Helvetica,sans-serif";
 const T = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
@@ -34,24 +34,11 @@ export function daySaid(iso) {
   return `${DAY_NAMES[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-/** The top line: the Mammoth logo | umbrella, and the day on the right. base: umbrella's address (the kit's images). */
-export function topLine({ day, base }) {
-  return `<table ${T} width="100%" bgcolor="#000000" style="background:#000000"><tr>
-<td style="padding:18px 0 18px 24px" valign="middle"><table ${T}><tr>
-<td valign="middle"><img src="${esc(base)}/kit/v1/img/logo-primary-white-blue.png" height="18" alt="Mammoth" style="display:block;border:0;height:18px"></td>
-<td valign="middle" style="padding:0 14px"><div style="width:1px;height:22px;background:#4a4d55;font-size:0;line-height:0">&nbsp;</div></td>
-<td valign="middle"><img src="${esc(base)}/kit/v1/email/umbrella-lockup.png" width="113" height="22" alt="umbrella." style="display:block;border:0;width:113px;height:22px"></td>
-</tr></table></td>
-<td align="right" valign="middle" style="padding:18px 24px">${label(daySaid(day), '#8b8f97', 10)}</td></tr></table>`;
-}
+/** The top line: the umbrella banner with the day on the right (email.js banner). base: umbrella's address. */
+export const topLine = ({ day, base }) => banner({ right: daySaid(day), base });
 
-/** One app's card: its strip (a link to the app), then the label on the right, the body, and how to stop it. */
-export function card({ app, strip, label: what, href, html, weekly = false, stop, base }) {
-  const stopLine = stop ? `<div style="padding-top:12px;font-family:${F_BODY};font-size:11px"><a href="${esc(stop.href)}" style="color:${C.muted};text-decoration:underline">Stop these</a> <span style="color:${C.muted}">· ${esc(stop.what)}</span></div>` : '';
-  return `<table ${T} width="100%" bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${C.line}">
-<tr><td style="padding:0;background:#000000">${href ? `<a href="${esc(href)}" style="text-decoration:none">` : ''}<img src="${esc(base)}/kit/v1/email/strip-${esc(strip || app)}.gif" width="600" alt="${esc(app)}." style="display:block;width:100%;max-width:600px;height:auto;border:0">${href ? '</a>' : ''}</td></tr>
-<tr><td style="padding:14px 20px 16px"><table ${T} width="100%"><tr><td>${weekly ? tag('Weekly') : ''}</td><td align="right">${what ? label(what, C.muted, 9) : ''}</td></tr></table>${html}${stopLine}</td></tr></table>`;
-}
+/** One app's card: its strip (a link to the app), then the label on the right, the body, and how to stop it (email.js appCard). */
+export const card = appCard;
 
 const STOP_WHAT = { 'spiff.rep': 'your spiff numbers, every morning', 'spiff.team': 'the spiff team summary', 'core.weekly': 'the core weekly', 'ecomm.daily': 'ecomm’s work waiting', 'ecomm.weekly': 'the ecomm weekly summary' };
 

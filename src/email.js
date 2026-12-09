@@ -2,7 +2,8 @@
 // Tables and inline styles only, as email clients need. Each part is its own card on a grey page; the header is
 // built like every app's (the logo and the kind of email on top, the animation on the left, the name and one line); the
 // footer is one line: Email settings (no "From Sales Ops", Jared, Dec 2026). Small labels are the body font in semi-bold capitals (Gmail
-// shows a web mono as Courier). No buttons: the app's mark and name, and each row, are links that don't look like links.
+// shows a web mono as Courier). The app's mark and name, and each row, are links that don't look like links; an email's
+// main action is a button (buttons, Jared, Dec 9: square, black for the main one as the apps' own, the label in the body font).
 import { LIGHT as C, scale, toneOf } from './colors.js';
 
 const F_BODY = "'Public Sans',Arial,Helvetica,sans-serif";
@@ -72,6 +73,54 @@ export function section({ app, label: what, href, body, weekly = false, base = '
 }
 // Email clients don't draw SVG: the mark comes as a PNG from umbrella's kit when a base address is given.
 const markImg = (app, base) => (base ? `<img src="${esc(base)}/kit/v1/marks/${esc(app)}.png" width="18" height="18" alt="" style="display:block;border:0;width:18px;height:18px">` : '');
+
+/** The umbrella banner every email opens with: the Mammoth logo | umbrella, and a small label on the right (the kind of
+ *  email, or the morning's day). base: umbrella's address, where the kit's images are served. */
+export function banner({ right = '', base }) {
+  return `<table ${T} width="100%" bgcolor="#000000" style="background:#000000"><tr>
+<td style="padding:18px 0 18px 24px" valign="middle"><table ${T}><tr>
+<td valign="middle"><img src="${esc(base)}/kit/v1/img/logo-primary-white-blue.png" height="18" alt="Mammoth" style="display:block;border:0;height:18px"></td>
+<td valign="middle" style="padding:0 14px"><div style="width:1px;height:22px;background:#4a4d55;font-size:0;line-height:0">&nbsp;</div></td>
+<td valign="middle"><img src="${esc(base)}/kit/v1/email/umbrella-lockup.png" width="113" height="22" alt="umbrella." style="display:block;border:0;width:113px;height:22px"></td>
+</tr></table></td>
+<td align="right" valign="middle" style="padding:18px 24px">${right ? label(right, '#8b8f97', 10) : ''}</td></tr></table>`;
+}
+
+/** One app's card under the banner: the app's banner (its animation strip, a link to the app), the label on the right,
+ *  the body, and how to stop it. */
+export function appCard({ app, strip, bannerSrc, label: what, href, html, weekly = false, stop, base }) {
+  const stopLine = stop ? `<div style="padding-top:12px;font-family:${F_BODY};font-size:11px"><a href="${esc(stop.href)}" style="color:${C.muted};text-decoration:underline">Stop these</a> <span style="color:${C.muted}">· ${esc(stop.what)}</span></div>` : '';
+  return `<table ${T} width="100%" bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${C.line}">
+<tr><td style="padding:0;background:#000000">${href ? `<a href="${esc(href)}" style="text-decoration:none">` : ''} <img src="${esc(bannerSrc || `${base}/kit/v1/email/strip-${strip || app}.gif`)}" width="600" alt="${esc(app)}." style="display:block;width:100%;max-width:600px;height:auto;border:0">${href ? '</a>' : ''}</td></tr>
+<tr><td style="padding:14px 20px 16px"><table ${T} width="100%"><tr><td>${weekly ? tag('Weekly') : ''}</td><td align="right">${what ? label(what, C.muted, 9) : ''}</td></tr></table>${html}${stopLine}</td></tr></table>`;
+}
+
+/**
+ * Any one email an app sends (an invite, goals, an approval, a test): the same shape as the morning email, so every
+ * email from every app looks alike (Jared, Dec 9: "all emails under the umbrella banner, a larger banner for the app
+ * underneath"). The umbrella banner with the kind of email on the right, the app's card, the footer.
+ * @param {{ app: string, strip?: string, kind?: string, label?: string, href?: string, html: string, base: string, settingsUrl: string, preheader?: string, stop?: { href: string, what: string } }} o
+ */
+export function appEmail({ app, strip, bannerSrc, kind = '', label: what = '', href, html, base, settingsUrl, preheader = '', stop }) {
+  return page({ preheader, settingsUrl, parts: [banner({ right: kind, base }), appCard({ app, strip, bannerSrc, label: what, href, html, stop, base })] });
+}
+
+/** Buttons: square, black for the main one (the apps' m-btn--primary), outlined for the rest, drawn as tables so every
+ *  email client shows them.
+ *  [{ href, label, primary? }] */
+export function buttons(list) {
+  const one = (b) => b.primary
+    ? `<td bgcolor="${C.ink}" style="background:${C.ink}"><a href="${esc(b.href)}" style="display:inline-block;padding:11px 18px;font-family:${F_BODY};font-size:13px;font-weight:600;color:#ffffff;text-decoration:none">${esc(b.label)}</a></td>`
+    : `<td style="border:1px solid ${C.ink}"><a href="${esc(b.href)}" style="display:inline-block;padding:10px 17px;font-family:${F_BODY};font-size:13px;font-weight:600;color:${C.ink};text-decoration:none">${esc(b.label)}</a></td>`;
+  return `<table ${T} style="margin-top:16px"><tr>${list.map((b, i) => `${i ? '<td width="8" style="width:8px;font-size:0">&nbsp;</td>' : ''}${one(b)}`).join('')}</tr></table>`;
+}
+export const button = (href, text, primary = true) => buttons([{ href, label: text, primary }]);
+/** A paragraph in the body of a card. */
+export const para = (inner) => `<p style="margin:12px 0 0;font-family:${F_BODY};font-size:13.5px;line-height:1.5;color:${C.body}">${inner}</p>`;
+/** A heading in a card's body: lowercase, as the apps write them. */
+export const heading = (t) => `<div style="padding-top:6px;font-family:${F_DISPLAY};font-weight:700;font-size:24px;line-height:1.15;letter-spacing:-.4px;color:${C.ink}">${esc(t)}</div>`;
+/** A plain link line: the only kind of action an email has (no buttons). */
+export const linkLine = (href, t) => `<p style="margin:14px 0 0;font-family:${F_BODY};font-size:13.5px;font-weight:600"><a href="${esc(href)}" style="color:${C.navy};text-decoration:underline">${esc(t)}</a></p>`;
 
 /** The footer: one line, and the only real link in the email. */
 export const footer = (settingsUrl) => `<div style="padding:4px 4px 0;font-family:${F_BODY};font-size:11px;color:${C.muted}"><a href="${esc(settingsUrl)}" style="color:${C.muted};text-decoration:underline">Email settings</a></div>`;
