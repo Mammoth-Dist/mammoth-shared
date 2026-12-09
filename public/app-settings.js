@@ -32,10 +32,12 @@
 // then its values to tick, or a min and max for figures); pressing the name sorts.
 //
 // A row with _detail opens under itself when pressed (a table that isn't for editing): _detail is a list of small
-// tables, [{ title, columns, rows, empty? }], side by side (Viewer stats: a person's screens, visits and changes).
+// parts (Viewer stats, as build had it): { kind: 'sum', text } a line over them all; { kind: 'days', title, days } a column a
+// day; { kind: 'list', title, lines: [{ at, what }], more? }; or a small table { title, columns, rows, empty?, more? }, where
+// a column's format 'share' is a bar and its row's <key>_said. A part with side: true sits in the narrow column beside.
 import { mark } from './src/marks.js';
 import { icon } from './src/icons.js';
-import { day } from './src/format.js';
+import { day, ago } from './src/format.js';
 import { note } from './header.js';
 import { face, peopleByEmail } from './src/face.js';
 import { passes, isOn, columnKind, valueCounts } from './src/table.js';
@@ -79,6 +81,14 @@ const when = (v) => {
   if (Number.isNaN(d.getTime())) return String(v);
   return `${day(v)}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
 };
+// when, as build says it: "today, 9:08 AM", "yesterday, 3:56 PM", "3 days ago", then the day
+const moment = (v) => {
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return String(v);
+  const n = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
+  const t = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return n <= 0 ? `today, ${t}` : n === 1 ? `yesterday, ${t}` : n < 7 ? `${n} days ago` : day(v);
+};
 // a cell as its column says to show it, with the row's second line under it
 function cell(r, c) {
   const v = r[c.key], f = c.format, sub = r[`${c.key}_sub`];
@@ -87,6 +97,8 @@ function cell(r, c) {
   else if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) out = '<span class="m-app__blank">·</span>';
   else if (f === 'date') out = esc(day(v));
   else if (f === 'when') out = esc(when(v));
+  else if (f === 'ago') out = esc(ago(v));
+  else if (f === 'moment') out = esc(moment(v));
   else if (f === 'mono') out = `<span class="m-app__mono">${esc(v)}</span>`;
   else if (f === 'strong') out = `<b>${esc(v)}</b>`;
   else if (f === 'app') out = `<span class="m-who">${mark(String(v), { size: 16, label: false })}${esc(v)}</span>`;
@@ -301,13 +313,38 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
   }
   // a row opened: its small tables side by side
   detailHtml(parts) {
-    return `<div class="m-app__detailgrid">${parts.map((p) => {
-      const cols = p.columns || [];
-      const body = (p.rows || []).length
-        ? `<table class="m-app__mini"><thead><tr>${cols.map((c) => `<th${c.format === 'num' ? ' class="n"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${p.rows.map((r) => `<tr>${cols.map((c) => `<td${c.format === 'num' ? ' class="n"' : ''}>${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${p.more ? `<div class="m-app__hint">${esc(p.more)}</div>` : ''}`
-        : `<div class="m-app__hint">${esc(p.empty || 'Nothing yet.')}</div>`;
-      return `<section class="m-app__detailpart"><h4>${esc(p.title)}</h4>${body}</section>`;
-    }).join('')}</div>`;
+    const sum = parts.find((p) => p.kind === 'sum'), main = parts.filter((p) => p.kind !== 'sum' && !p.side), side = parts.filter((p) => p.side);
+    const col = (ps) => `<div class="m-vd__col">${ps.map((p) => `<section class="m-vd__part"><h4>${esc(p.title || '')}</h4>${this.detailPart(p)}</section>`).join('')}</div>`;
+    return `<div class="m-vd">${sum ? `<p class="m-vd__sum">${esc(sum.text)}</p>` : ''}<div class="m-vd__cols${side.length ? '' : ' m-vd__cols--one'}">${col(main)}${side.length ? col(side) : ''}</div></div>`;
+  }
+  detailPart(p) {
+    const none = `<p class="m-app__hint">${esc(p.empty || 'Nothing yet.')}</p>`;
+    const more = p.more ? `<p class="m-app__hint">${esc(p.more)}</p>` : '';
+    if (p.kind === 'days') {
+      const days = p.days || [], inDays = days.filter((d) => d.visits).length;
+      if (!inDays) return none;
+      const most = Math.max(...days.map((d) => d.seconds), 0);
+      const top = days.reduce((m, d, k) => (d.seconds > days[m].seconds ? k : m), 0), last = days.length - 1;
+      const named = (d) => `${day(`${d.day}T12:00:00Z`, { weekday: true })}${d.day === days[last].day ? ', today' : ''}`;
+      const said = (d) => `${named(d)}: ${d.visits ? `${d.time || 'under a minute'}, ${d.visits} visit${d.visits === 1 ? '' : 's'}${d.first ? `, first in ${when(d.first).split(', ').pop()}` : ''}` : 'not in'}`;
+      return `<div class="m-vdays"><div class="m-vdays__plot" role="list" aria-label="Day by day, the last 30 days: in on ${inDays} day${inDays === 1 ? '' : 's'}">${days.map((d, k) => {
+        const h = most ? Math.max(4, (d.seconds / most) * 100) : 4, edge = k < 3 ? ' m-vday--l' : k > days.length - 4 ? ' m-vday--r' : '';
+        return `<div class="m-vday${d.visits ? '' : ' m-vday--out'}${edge}" role="listitem" tabindex="-1" aria-label="${esc(said(d))}" data-tip="${esc(said(d))}">${d.visits ? `<i style="height:${h.toFixed(1)}%"></i>` : ''}${k === top && d.seconds ? `<span class="m-vday__v" aria-hidden="true">${esc(d.time)}</span>` : ''}</div>`;
+      }).join('')}</div><div class="m-vdays__axis" aria-hidden="true"><span>${esc(day(`${days[0].day}T12:00:00Z`))}</span><span>today</span></div></div>`;
+    }
+    if (p.kind === 'list') {
+      const lines = p.lines || [];
+      return lines.length ? `<div class="m-vd__lines">${lines.map((l) => `<span>${l.at ? `${esc(day(l.at))} · ` : ''}${esc(l.what)}</span>`).join('')}${p.more ? `<span class="m-vd__more">${esc(p.more)}</span>` : ''}</div>` : none;
+    }
+    const cols = p.columns || [], rows = p.rows || [];
+    if (!rows.length) return none;
+    const td = (c, r) => {
+      if (c.format === 'share') { const x = Math.max(0, Math.min(1, Number(r[c.key]) || 0));
+        return `<td class="m-vd__share"><span class="m-vd__bar" aria-hidden="true"><i style="width:${(x * 100).toFixed(1)}%"></i></span><span class="m-vd__pct">${esc(r[`${c.key}_said`] ?? '')}</span></td>`; }
+      const cls = c.format === 'num' ? ' class="n"' : c.format === 'when' || c.format === 'ago' || c.format === 'moment' ? ' class="nw"' : '';
+      return `<td${cls}>${cell(r, c)}</td>`;
+    };
+    return `<div class="m-vd__scroll"><table class="m-app__mini"><thead><tr>${cols.map((c) => `<th${c.format === 'num' ? ' class="n"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((c) => td(c, r)).join('')}</tr>`).join('')}</tbody></table></div>${more}`;
   }
   redrawTable(key) {
     const t = this.tableOf(key), sec = this.querySelector(`section[data-table="${CSS.escape(key)}"]`);

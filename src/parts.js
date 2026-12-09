@@ -180,22 +180,49 @@ export function viewersPage({ key = 'viewers', app, canEdit }) {
 
 export const timeSaid = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.max(1, Math.round(s / 60))}m`);
 
-const VISITS_SHOWN = 10;
-// what opens under a person (Dec 8): their time on each screen, their visits newest first, and what they changed
-function viewerDetail(p, sc, screen) {
-  const parts = [{ title: 'Screens', empty: 'No screens opened in thirty days.',
-    columns: [{ key: 'screen', label: 'Screen' }, { key: 'opens', label: 'Opens', format: 'num' }, { key: 'time', label: 'Time', format: 'num' }, { key: 'last', label: 'Last opened', format: 'when' }],
-    rows: sc.map(([k, v]) => ({ screen: screen[k] ?? k, opens: v.opens ?? '', time: timeSaid(v.seconds), last: iso(v.last_opened) })) }];
-  if (Array.isArray(p.by_visit)) {
-    const vs = p.by_visit.slice().sort((a, b) => str(b.at).localeCompare(str(a.at)));
-    parts.push({ title: 'Visits', empty: 'No visits in thirty days.', columns: [{ key: 'at', label: 'Started', format: 'when' }, { key: 'time', label: 'Time', format: 'num' }],
-      rows: vs.slice(0, VISITS_SHOWN).map((v) => ({ at: iso(v.at), time: v.seconds ? timeSaid(v.seconds) : '' })),
-      more: vs.length > VISITS_SHOWN ? `And ${vs.length - VISITS_SHOWN} earlier.` : '' });
+const CHANGES_SHOWN = 12, DAY_MS = 86_400_000, TZ = 'America/Los_Angeles';
+const ymdPT = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+// a person's last thirty days on the Pacific clock, oldest first: each day's time, visits and when the first began
+export function viewerDays(byVisit, now = new Date()) {
+  const days = [], at = new Map();
+  for (let i = 29; i >= 0; i--) {
+    const k = ymdPT(now.getTime() - i * DAY_MS);
+    if (!at.has(k)) { at.set(k, days.length); days.push({ day: k, seconds: 0, visits: 0, first: null }); }
   }
-  const ch = p.changes?.latest || [];
-  parts.push({ title: 'Changes', empty: 'Nothing changed in thirty days.', columns: [{ key: 'at', label: 'When', format: 'when' }, { key: 'what', label: 'What' }],
-    rows: ch.map((c) => ({ at: iso(c.at), what: c.what ?? c.kind ?? '' })),
-    more: (p.changes?.total ?? 0) > ch.length ? `The latest ${ch.length} of ${p.changes.total}.` : '' });
+  for (const v of byVisit || []) {
+    const t = Date.parse(v.at), j = Number.isNaN(t) ? undefined : at.get(ymdPT(t));
+    if (j === undefined) continue;
+    const d = days[j];
+    d.seconds += v.seconds || 0; d.visits += 1;
+    if (!d.first || t < Date.parse(d.first)) d.first = iso(v.at);
+  }
+  return days.map((d) => ({ ...d, time: d.seconds ? timeSaid(d.seconds) : '' }));
+}
+const shareSaid = (x) => (x <= 0 ? '' : x < 0.01 ? '<1%' : `${Math.round(x * 100)}%`);
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+// what opens under a person (Dec 9, as build had it): what their visits come to; their days, a column a day; each
+// screen, its share of their time, its time, opens, the time an open and when they last opened it; and, beside
+// them, what they changed. The parts: { kind: 'sum' | 'days' | 'list' | (a table), side? } (app-settings.js, detailHtml).
+function viewerDetail(p, sc, screen, now) {
+  const parts = [];
+  const vs = Array.isArray(p.by_visit) ? p.by_visit : null;
+  if (vs && vs.length) {
+    const long = Math.max(...vs.map((v) => v.seconds || 0)), all = vs.reduce((t, v) => t + (v.seconds || 0), 0);
+    const inDays = new Set(vs.map((v) => ymdPT(Date.parse(v.at)))).size;
+    parts.push({ kind: 'sum', text: [`${plural(vs.length, 'visit')} on ${plural(inDays, 'day')}`, all ? `${timeSaid(all / vs.length)} a visit on average` : '', long ? `longest visit ${timeSaid(long)}` : ''].filter(Boolean).join(' · ') });
+  }
+  if (vs) parts.push({ kind: 'days', title: 'Day by day', days: viewerDays(vs, now), empty: 'Not in on any of the last 30 days.' });
+  const all = sc.reduce((t, [, v]) => t + v.seconds, 0);
+  parts.push({ title: 'Screens', empty: 'No screen opened in the last 30 days.',
+    columns: [{ key: 'screen', label: 'Screen' }, { key: 'share', label: 'Share of their time', format: 'share' }, { key: 'time', label: 'Time', format: 'num' },
+      { key: 'opens', label: 'Opens', format: 'num' }, { key: 'per', label: 'Per open', format: 'num' }, { key: 'last', label: 'Last opened', format: 'moment' }],
+    rows: sc.map(([k, v]) => ({ screen: screen[k] ?? k, share: all ? v.seconds / all : 0, share_said: shareSaid(all ? v.seconds / all : 0), time: timeSaid(v.seconds),
+      opens: v.opens ?? '', per: v.opens ? timeSaid(v.seconds / v.opens) : '', last: iso(v.last_opened) })) });
+  const ch = (p.changes?.latest || []).slice(0, CHANGES_SHOWN), total = p.changes?.total ?? 0;
+  parts.push({ kind: 'list', side: true, title: 'What they changed', empty: 'Nothing in the last 30 days.',
+    lines: ch.map((c) => ({ at: iso(c.at), what: c.what ?? c.kind ?? '' })),
+    more: total > ch.length ? `and ${total - ch.length} more` : '' });
   return parts;
 }
 
@@ -204,16 +231,16 @@ function viewerDetail(p, sc, screen) {
  * visits, days, seconds, screens: { key: { opens, seconds, last_opened } }, by_visit?: [{ at, seconds }],
  * changes: { total, latest: [{ at, what }] } }], newest first. Each row's _detail is what opens under it.
  * @param {any[]} people
- * @param {{ screen?: Record<string, string>, role?: Record<string, string> }} said screens' and roles' names
+ * @param {{ screen?: Record<string, string>, role?: Record<string, string>, now?: Date }} said screens' and roles' names (now: for the days)
  */
-export function viewersRead(people, { screen = {}, role = {} } = {}) {
+export function viewersRead(people, { screen = {}, role = {}, now = new Date() } = {}) {
   const ps = people.filter((p) => p.active || p.visits).sort((a, b) => str(b.last_seen).localeCompare(str(a.last_seen)) || str(a.name).localeCompare(str(b.name)));
   const rows = ps.map((p) => {
     const sc = Object.entries(p.screens || {}).filter(([, v]) => v && v.seconds > 0).sort((a, b) => b[1].seconds - a[1].seconds);
     return { id: p.id, email: p.email || null, name: p.name, last_seen: iso(p.last_seen), visits: p.visits, days: p.days,
       name_sub: `${role[p.role] ?? p.role ?? ''}${p.active === false ? ', switched off' : ''}`, _time: p.seconds ? timeSaid(p.seconds) : '',
       _changes: p.changes?.total ?? 0, _where: sc.slice(0, 3).map(([k, v]) => `${screen[k] ?? k} ${Math.round((v.seconds / p.seconds) * 100)}%`).join(' · '),
-      _detail: viewerDetail(p, sc, screen) };
+      _detail: viewerDetail(p, sc, screen, now) };
   });
   // the summary carries each person's numbers too: umbrella's table opens a person onto every app's
   return { blocks: { people: rows }, summary: { people: rows.filter((r) => r.email).map((r) => ({ email: String(r.email).toLowerCase(), name: r.name, last_seen: r.last_seen,

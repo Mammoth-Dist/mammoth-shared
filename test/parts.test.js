@@ -50,19 +50,22 @@ test('Viewer stats: rows, and each person by address for who uses which app', ()
   assert.deepEqual(r.summary.people, [{ email: 'a@m.org', name: 'A', last_seen: '2026-12-08T10:00:00.000Z', visits: 3, days: 2, time: '10m', where: 'team 75% · goals 25%', changes: 2 }]);
 });
 
-test('Viewer stats: a person opens onto their screens, visits newest first, and what they changed', () => {
-  const visits = Array.from({ length: 12 }, (_, i) => ({ at: `2026-12-${String(i + 1).padStart(2, '0')}T10:00:00Z`, seconds: 120 }));
+test('Viewer stats: a person opens onto their visits summed, their days, their screens, and what they changed', () => {
+  const visits = Array.from({ length: 12 }, (_, i) => ({ at: `2026-12-${String(i + 1).padStart(2, '0')}T20:00:00Z`, seconds: i === 11 ? 600 : 120 }));
   const [row] = viewersRead([{ id: 'u1', email: 'a@m.org', name: 'A', role: 'admin', active: true, last_seen: '2026-12-12T10:00:00Z', visits: 12, days: 12, seconds: 1440,
-    screens: { team: { opens: 9, seconds: 1000, last_opened: '2026-12-12T10:00:00Z' }, goals: { opens: 3, seconds: 440, last_opened: '2026-12-02T10:00:00Z' } },
-    by_visit: visits, changes: { total: 7, latest: [{ at: '2026-12-11T09:00:00Z', kind: 'goals', what: 'Set a goal' }] } }], { screen: { team: 'Team', goals: 'Goals' } }).blocks.people;
-  const [screens, vs, ch] = row._detail;
-  assert.deepEqual(screens.rows[0], { screen: 'Team', opens: 9, time: '17m', last: '2026-12-12T10:00:00.000Z' });
-  assert.equal(vs.rows.length, 10);
-  assert.equal(vs.rows[0].at, '2026-12-12T10:00:00.000Z');
-  assert.equal(vs.more, 'And 2 earlier.');
-  assert.deepEqual(ch.rows, [{ at: '2026-12-11T09:00:00.000Z', what: 'Set a goal' }]);
-  assert.equal(ch.more, 'The latest 1 of 7.');
-  // an app that keeps no visits (leads) has no Visits part
+    screens: { team: { opens: 9, seconds: 1000, last_opened: '2026-12-12T10:00:00Z' }, goals: { opens: 4, seconds: 440, last_opened: '2026-12-02T10:00:00Z' } },
+    by_visit: visits, changes: { total: 15, latest: Array.from({ length: 14 }, () => ({ at: '2026-12-11T09:00:00Z', kind: 'goals', what: 'Set a goal' })) } }],
+  { screen: { team: 'Team', goals: 'Goals' }, now: new Date('2026-12-12T22:00:00Z') }).blocks.people;
+  const [sum, days, screens, ch] = row._detail;
+  assert.equal(sum.text, '12 visits on 12 days · 3m a visit on average · longest visit 10m');
+  assert.equal(days.days.length, 30);
+  assert.deepEqual(days.days[29], { day: '2026-12-12', seconds: 600, visits: 1, first: '2026-12-12T20:00:00.000Z', time: '10m' });
+  assert.equal(days.days[0].day, '2026-11-13');
+  assert.deepEqual(screens.rows[0], { screen: 'Team', share: 1000 / 1440, share_said: '69%', time: '17m', opens: 9, per: '2m', last: '2026-12-12T10:00:00.000Z' });
+  assert.equal(ch.side, true);
+  assert.equal(ch.lines.length, 12);
+  assert.equal(ch.more, 'and 3 more');
+  // an app that keeps no visits (leads): its screens and changes only
   const [lr] = viewersRead([{ id: 'u2', name: 'B', active: true, visits: 1, seconds: 60, screens: {}, changes: { total: 0, latest: [] } }]).blocks.people;
-  assert.deepEqual(lr._detail.map((p) => p.title), ['Screens', 'Changes']);
+  assert.deepEqual(lr._detail.map((p) => p.title), ['Screens', 'What they changed']);
 });
