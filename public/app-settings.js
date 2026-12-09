@@ -42,6 +42,7 @@ import { note } from './header.js';
 import { face, peopleByEmail } from './src/face.js';
 import { passes, isOn, columnKind, valueCounts } from './src/table.js';
 import { headCell, openColMenu, closeColMenu } from './colmenu.js';
+import { foldsIntoEmail } from './src/mail.js';
 
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
@@ -619,7 +620,7 @@ document.addEventListener('keydown', (e) => {
 //                 time; an app with none is left out
 // An app that has no part, or doesn't describe its pages yet, is said under it.
 //   <mammoth-shared-page kind="health"></mammoth-shared-page>
-// bare: just the apps' parts, each named, under a page that has its own head (Email's lists, Reps' routing roles);
+// bare: just the apps' parts, each named, under a page that has its own head (Email's lists, under its table);
 // an app with no part is left out without a word.
 //   <mammoth-shared-page kind="email" bare></mammoth-shared-page>
 const SUM_TONE = { current: 'ok', late: 'late', failed: 'bad', never: 'late' };
@@ -713,7 +714,8 @@ class SharedPage extends HTMLElement {
     const parts = await Promise.all(apps.map(async (app) => {
       try { const r = await appPages(app); return { app, page: (r.pages || []).find((p) => p.share === kind) }; } catch { return { app, page: null }; }
     }));
-    this.have = parts.filter((p) => p.page);
+    // an Email part the table takes in (build's notifications, src/mail.js foldsIntoEmail) isn't drawn again under it
+    this.have = parts.filter((p) => p.page && !(bare && foldsIntoEmail(p.page)));
     const none = parts.filter((p) => !p.page).map((p) => p.app);
     const box = this.querySelector('[data-parts]');
     if (!box) return;

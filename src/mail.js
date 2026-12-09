@@ -174,3 +174,29 @@ export function cleanEmailChange(raw, keys = null) {
   if (out.mode === 'redirect' && out.redirect && !out.redirect.length) throw new Error('Redirect needs at least one address.');
   return out;
 }
+
+/**
+ * Whether an app's part of Settings > Email folds into its one table: a part marked share: 'email' whose blocks are all
+ * matrices, a row a person and a column an email (build's notifications, switched per person and role). Any other part
+ * (leads' lists) is drawn under the table, as the app describes it.
+ */
+export const foldsIntoEmail = (page) => page?.share === 'email' && Array.isArray(page.blocks) && page.blocks.length > 0 && page.blocks.every((b) => b?.type === 'matrix');
+
+/**
+ * Such a part's emails, as the table has every app's: each column an email that goes when it happens (when, to, from the
+ * column), with no switch of its own; who gets it is each row whose cell it has, their switch the cell (off: their role
+ * can't have it). A person's switch presses the block's cellAction with { column, on } for their row, as the app's own
+ * matrix does.
+ * @param {{ key: string, blocks: any[] }} page
+ * @param {Record<string, any[]>} blocks the part's read: rows by block key
+ */
+export function matrixEmails(page, blocks = {}) {
+  return (page?.blocks || []).flatMap((b) => (b.columns || []).map((c) => ({
+    key: `${b.key}:${c.key}`, label: c.label, scheduled: false, when: c.when || '', to: c.to || '', on: null, canSwitch: false, perPerson: true,
+    page: page.key, action: b.cellAction, column: c.key,
+    who: (blocks[b.key] || []).filter((r) => r?.cells?.[c.key]).map((r) => {
+      const x = r.cells[c.key];
+      return { id: String(r.id), email: r.email || '', name: r.label || r.email || '', role: r.sub || '', gets: !!x.on && !x.off, can: !x.off, said: x.title || '' };
+    }),
+  })));
+}

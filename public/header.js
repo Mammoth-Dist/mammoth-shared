@@ -12,7 +12,8 @@
 // (who's here, beside the icons). The account menu is the same in every app (Settings, Email settings, View as,
 // Language, theme, tour, sign out) and takes nothing of an app's own: settings="<address>" is the app's Settings page,
 // which the account menu's Settings opens (settings-count puts a count beside it; the switcher's last row is umbrella's app chooser), and view-as
-// says the app does View as itself (the menu row sends mammoth:viewas).
+// says the app does View as itself (the menu row sends mammoth:viewas). The Mammoth logo goes to the app's home screen:
+// its root, or home="<address>"; in umbrella, the app chooser.
 import { mark, favicon, APPS } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
@@ -59,6 +60,7 @@ button:focus-visible, a:focus-visible { box-shadow: var(--m-focus); }
 a { color: inherit; text-decoration: none; }
 .bar { position: relative; height: var(--h); display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--m-card); border-bottom: 1px solid var(--m-line); }
 .logo { height: 20px; display: block; }
+.home { display: inline-flex; align-items: center; height: 40px; }
 .div { width: 1px; height: 26px; background: var(--m-line); }
 .app { gap: 10px; height: 40px; padding: 0 4px; }
 .word { font: 600 22px/1 var(--m-display); letter-spacing: -.03em; color: var(--m-ink); }
@@ -134,7 +136,7 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 /* phones: the tabs move to a bar along the bottom */
 .bottom { display: none; }
 @media (max-width: 640px) {
-  .bar { padding: 0 12px; gap: 8px; } .logo, .div, .tabs, .chip, .lk, .me-wide { display: none; }
+  .bar { padding: 0 12px; gap: 8px; } .home, .logo, .div, .tabs, .chip, .lk, .me-wide { display: none; }
   .tabslot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: 52px; margin: 0; justify-content: center; background: var(--m-card); border-top: 1px solid var(--m-line); }
   .bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--m-card); border-top: 1px solid var(--m-line); }
   .bottom a { flex: 1; text-align: center; padding: 12px 0 16px; border-top: 2px solid transparent; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
@@ -259,7 +261,7 @@ class MammothHeader extends HTMLElement {
     const tabHtml = (cls) => tabs.map((t) => `<a class="${cls}" href="${esc(t.href)}"${(t.active ?? here === new URL(t.href, location.href).pathname) ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`).join('');
     const bell = me?.bell || 0;
     const logo = `${KIT}img/${isDark() ? 'logo-primary-white-blue' : 'logo-primary-black'}.png`;
-    this.live.innerHTML = `<img class="logo" src="${logo}" alt="Mammoth">
+    this.live.innerHTML = `<a class="home" href="${esc(this.homeHref())}" aria-label="Mammoth: ${esc(app)} home"><img class="logo" src="${logo}" alt=""></a>
   <span class="div"></span>
   ${this.canSwitch() ? `<button class="app" data-act="switcher" aria-haspopup="menu" aria-expanded="${this.open === 'switcher'}">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span>${icon('caret', { size: 14 })}</button>`
     : `<span class="app only" style="display:inline-flex;align-items:center">${mark(app, { size: 24, dark: isDark(), label: false })}<span class="word">${esc(app)}<i>.</i></span></span>`}
@@ -289,6 +291,10 @@ class MammothHeader extends HTMLElement {
     if (!l) { l = document.createElement('link'); l.rel = 'icon'; l.dataset.mammoth = ''; document.head.append(l); }
     l.href = href;
   }
+
+  // the Mammoth logo goes to the home screen of the app you're in: home="<address>" if the app gives one, else its own
+  // root; in umbrella (Your apps, Settings), the app chooser
+  homeHref() { return this.getAttribute('home') || (this.app === 'umbrella' ? `${this.umbrella}/?apps` : '/'); }
 
   // someone with one app has nowhere to switch to: no caret, no menu (Settings is in the account menu)
   canSwitch() {

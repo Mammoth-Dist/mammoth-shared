@@ -140,3 +140,19 @@ test('a Settings page’s buttons: only the ones it describes, only when its rol
   assert.deepEqual(ran.map((r) => r.slice(1, 3)), [['run', null], ['run', null], ['promote', 'k1']]);
   assert.deepEqual(ran[0][3], { asOf: '2026-12-08' });
 });
+
+test('an Email part described as a matrix folds into the table: a column an email, a row a person', async () => {
+  const { foldsIntoEmail, matrixEmails } = await import('../src/mail.js');
+  const page = { key: 'email', share: 'email', blocks: [{ key: 'notify', type: 'matrix', cellAction: 'notify',
+    columns: [{ key: 'cycle', label: 'Cycle summary', when: 'Each month’s cycle', to: 'everyone in build' }, { key: 'ingest', label: 'Ingestion failures', to: 'admins' }] }] };
+  assert.equal(foldsIntoEmail(page), true);
+  assert.equal(foldsIntoEmail({ share: 'email', kind: 'list', columns: [] }), false);
+  assert.equal(foldsIntoEmail({ ...page, share: 'outbox' }), false);
+  const rows = matrixEmails(page, { notify: [
+    { id: 'a', label: 'Ada Admin', sub: 'Admin', email: 'ada@mammoth.org', cells: { cycle: { on: true }, ingest: { on: false } } },
+    { id: 'b', label: 'Bo Builder', sub: 'Builder', email: 'bo@mammoth.org', cells: { cycle: { on: true }, ingest: { on: false, off: true, title: 'Not for a Builder' } } },
+  ] });
+  assert.deepEqual(rows.map((r) => [r.key, r.canSwitch, r.action, r.column]), [['notify:cycle', false, 'notify', 'cycle'], ['notify:ingest', false, 'notify', 'ingest']]);
+  assert.deepEqual(rows[1].who.map((p) => [p.name, p.gets, p.can, p.role]), [['Ada Admin', false, true, 'Admin'], ['Bo Builder', false, false, 'Builder']]);
+  assert.equal(rows[0].when, 'Each month’s cycle');
+});
