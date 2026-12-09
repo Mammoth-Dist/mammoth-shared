@@ -556,29 +556,28 @@ const MERGED_TITLE = { people: 'Everyone' };
 const MERGED_SORT = { runs: 'started_at', outbox: 'created_at', people: 'last_seen', sources: 'at' };
 const APP_COL = { key: '_app', label: 'App', width: '0.55fr', format: 'app' };
 
-const tileFig = (v, said, tone = '') => `<div class="m-tile__fig${tone ? ` is-${tone}` : ''}"><b>${esc(v)}</b><span>${esc(said)}</span></div>`;
+// a figure on an app's card: the design system's Stat
+const tileFig = (v, said, tone = '') => `<div class="m-stat"><div class="m-stat__value${tone ? ` is-${tone}` : ''}">${esc(v)}</div><div class="m-stat__label">${esc(said)}</div></div>`;
 const tileHead = (app, pill, tone) => `<div class="m-tile__head">${mark(app, { size: 20, label: false })}<b>${esc(app)}</b>${pill ? `<span class="m-tag${tone ? ` m-tag--${tone}` : ''}">${esc(pill)}</span>` : ''}</div>`;
 const shortWhen = (v) => (v ? when(v) : 'never');
 const DAY_MS = 86_400_000;
 // a tile an app, from the summary its part answers
 const TILES = {
   health: ({ app, s }) => {
-    const pct = s.sources ? Math.round((s.loaded / s.sources) * 100) : 0;
     return `${tileHead(app, SUM_LEVEL[s.level] || s.level, SUM_TONE[s.level])}
 <div class="m-tile__line">${s.lastStatus === 'failed' ? `Last nightly <b class="is-bad">failed ${esc(shortWhen(s.last))}</b>${s.refreshed ? ` · last good ${esc(shortWhen(s.refreshed))}` : ''}` : `Last nightly <b>${esc(shortWhen(s.refreshed))}</b>`}</div>
-<div class="m-tile__meter" role="img" aria-label="${esc(`${s.loaded} of ${s.sources} sources loaded`)}"><span style="width:${pct}%"></span></div>
-<div class="m-tile__figs">${tileFig(`${s.loaded}/${s.sources}`, 'loaded')}${tileFig(s.errors, s.errors === 1 ? 'error' : 'errors', s.errors ? 'bad' : '')}${tileFig(s.warnings, s.warnings === 1 ? 'warning' : 'warnings', s.warnings ? 'late' : '')}</div>`;
+<div class="m-stats">${tileFig(`${s.loaded}/${s.sources}`, 'sources')}${tileFig(s.errors, s.errors === 1 ? 'error' : 'errors', s.errors ? 'bad' : '')}${tileFig(s.warnings, s.warnings === 1 ? 'warning' : 'warnings', s.warnings ? 'late' : '')}</div>`;
   },
   outbox: ({ app, s }) => `${tileHead(app, s.failed ? `${s.failed} failed` : 'All went', s.failed ? 'bad' : 'ok')}
-<div class="m-tile__line">Last sent <b>${esc(shortWhen(s.last))}</b></div>
-<div class="m-tile__figs">${tileFig(s.sent, 'sent, 7 days')}${tileFig(s.failed, 'failed', s.failed ? 'bad' : '')}${tileFig(s.held, 'held')}</div>`,
+<div class="m-tile__line">Last 7 days · last sent <b>${esc(shortWhen(s.last))}</b></div>
+<div class="m-stats">${tileFig(s.sent, 'sent')}${tileFig(s.failed, 'failed', s.failed ? 'bad' : '')}${tileFig(s.held, 'held')}</div>`,
   viewers: ({ app, s }, now = Date.now()) => {
     const ps = s.people || [], week = ps.filter((p) => p.last_seen && now - Date.parse(p.last_seen) < 7 * DAY_MS);
     const visits = ps.reduce((t, p) => t + (Number(p.visits) || 0), 0);
     const faces = week.slice(0, 5).map((p) => face({ name: p.name, email: p.email, picture: FACES.get(p.email)?.picture }, { size: 22 })).join('');
     return `${tileHead(app, `${week.length} this week`, week.length ? 'ok' : '')}
 <div class="m-tile__faces">${faces || '<span class="m-app__hint">No one this week</span>'}${week.length > 5 ? `<span class="m-tile__more">+${week.length - 5}</span>` : ''}</div>
-<div class="m-tile__figs">${tileFig(week.length, 'in this week')}${tileFig(ps.length, 'in 30 days')}${tileFig(visits, 'visits')}</div>`;
+<div class="m-stats">${tileFig(week.length, 'week')}${tileFig(ps.length, '30 days')}${tileFig(visits, 'visits')}</div>`;
   },
 };
 
@@ -658,8 +657,8 @@ ${none.length ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</
     const tiles = this.querySelector('[data-tiles]');
     if (tiles) {
       tiles.innerHTML = got.map((g) => (g.err || !g.r?.summary
-        ? `<div class="m-tile is-quiet">${tileHead(g.app)}<p class="m-app__hint">${esc(g.err || 'Doesn’t sum itself up yet.')}</p></div>`
-        : `<button type="button" class="m-tile m-tile--${esc(SUM_TONE[g.r.summary.level] || (g.r.summary.failed ? 'bad' : 'ok'))}" data-tile="${esc(g.app)}" aria-pressed="${this.filtered === g.app}" title="Show just ${esc(g.app)} in the tables">${TILES[kind]({ app: g.app, s: g.r.summary })}</button>`)).join('');
+        ? `<div class="m-card m-card--tight m-card--sunken m-tile">${tileHead(g.app)}<p class="m-app__hint">${esc(g.err || 'Doesn’t sum itself up yet.')}</p></div>`
+        : `<button type="button" class="m-card m-card--tight m-tile" data-tile="${esc(g.app)}" aria-pressed="${this.filtered === g.app}" title="Show just ${esc(g.app)} in the tables">${TILES[kind]({ app: g.app, s: g.r.summary })}</button>`)).join('');
     }
     // the standard tables, from the first app that describes each, every app's rows in it
     const blocks = {}, specBlocks = [];
