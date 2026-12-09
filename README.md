@@ -38,6 +38,14 @@ const role = roleIn(me, 'core'); // 'rep', 'director', … or null
 <mammoth-header app="core" page="your stores" tabs='[{"label":"Dashboard","href":"/"}]'></mammoth-header>
 ```
 
+Put this line in the page's `<head>`, before its styles. It puts the person's light or dark choice on `<html>` before the first paint, so a dark choice never flashes light:
+
+```html
+<script>try{var m=document.cookie.match(/(?:^|;\s*)mammoth-theme=(\w+)/),t=m?m[1]:localStorage.getItem('mammoth-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+```
+
+The choice (System, Light or Dark, from the account menu) is kept in the `mammoth-theme` cookie on `.woolyai.org`, so one choice reaches every app. Each app is its own site, and localStorage is kept per site, so it can't hold the choice for all of them. umbrella also keeps it for the person (`theme` in `/api/me`), so it follows them to another computer. System is the default and leaves `data-theme` off, so the page follows the computer's setting. `@mammoth/shared/theme` has the cookie rules, and `THEME_BOOT` is the line above.
+
 One header row and one account menu, the same in every app. An app puts its own pieces in as children of `<mammoth-header>`; the account menu takes nothing of an app's own (Settings, Email settings, View as, Language, theme, tour, sign out).
 
 - `slot="tabs"`: the app's own screens, in the middle of the bar (instead of the `tabs` attribute). On a phone they become the bar along the bottom.

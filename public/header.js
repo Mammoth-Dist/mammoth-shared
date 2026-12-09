@@ -18,23 +18,21 @@ import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
 import { tabTitle, time, ago } from './src/format.js';
 import { face } from './src/face.js';
+import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
 
 // one line about each app, under its name in the switcher
 export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
 const KIT = new URL('.', import.meta.url).href;            // .../kit/v1/
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
-const THEME_KEY = 'mammoth-theme';
 // the languages the apps can be read in, each named in its own language; only these apps are translated so far
 const LANGS = [['en', 'English'], ['fil', 'Filipino'], ['ceb', 'Bisaya'], ['es', 'Español']];
 const LANG_APPS = ['ecomm'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = (name, email) => (String(name || email || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || '?').toUpperCase();
 
-// the theme: follows the system unless the account menu set one
-export function applyTheme(choice = localStorage.getItem(THEME_KEY) || 'system') {
-  if (choice === 'system') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', choice);
-}
+// the theme: follows the system unless the account menu set one. Kept in a cookie on the parent domain so one choice
+// reaches every app (each is its own site, and localStorage is per site), and mirrored to umbrella (src/theme.js)
+export { applyTheme };
 const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 
 // pop-up messages, bottom left, coloured by outcome: ok (with Undo, ten seconds), bad (stays until closed), navy
@@ -166,7 +164,7 @@ class MammothHeader extends HTMLElement {
   get tabs() { try { return JSON.parse(this.getAttribute('tabs') || '[]'); } catch { return []; } }
 
   async connectedCallback() {
-    applyTheme();
+    startTheme(this.umbrella);
     if (!this.live) this.shell();
     this.render();
     this.keys = (e) => this.onKey(e);
@@ -219,9 +217,26 @@ class MammothHeader extends HTMLElement {
       if (!res.ok) throw new Error(String(res.status));
       this.me = await res.json();
       if (this.app !== 'umbrella' && !this.me.apps?.find((a) => a.app === this.app && a.role)) { location.href = `${this.umbrella}/?denied=${encodeURIComponent(this.app)}`; return; }
+      this.syncTheme();
       this.render();
       this.dispatchEvent(new CustomEvent('mammoth:me', { detail: { me: this.me }, bubbles: true }));
     } catch { /* offline or umbrella down: keep the header as it is */ }
+  }
+
+  // the theme umbrella keeps for this person: a pick made on another computer comes here; a pick umbrella hasn't had
+  // yet (made before it kept them, or while it couldn't be reached) goes to it
+  syncTheme() {
+    const theirs = this.me?.theme, mine = currentTheme();
+    if (THEMES.includes(theirs) && theirs !== mine && !this.themeUnsaved) { saveTheme(theirs, this.umbrella); return; }
+    applyTheme(mine);   // a pick made in another tab or app since this page opened
+    if ((!THEMES.includes(theirs) || this.themeUnsaved) && readTheme(document.cookie)) this.putTheme(mine);
+  }
+  async putTheme(theme) {
+    try {
+      const r = await fetch(`${this.umbrella}/api/me`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme }) });
+      this.themeUnsaved = !r.ok;
+      if (r.ok && this.me) this.me.theme = theme;
+    } catch { this.themeUnsaved = true; }   // kept on this computer all the same (the cookie); sent again at the next refresh
   }
 
   playSwitch() {
@@ -297,7 +312,7 @@ class MammothHeader extends HTMLElement {
 ${items.length ? group('Today', t) + group('Earlier', e) : '<div class="row" style="color:var(--m-muted)">Nothing new for you.</div>'}${this.me?.canSettings ? `<a class="row" href="${this.umbrella}/settings/activity" style="color:var(--m-navy)">See everything in Activity</a>` : ''}</div>`;
   }
   accountHtml() {
-    const me = this.me, theme = localStorage.getItem(THEME_KEY) || 'system';
+    const me = this.me, theme = currentTheme();
     const seg = ['system', 'light', 'dark'].map((t) => `<button data-act="theme" data-theme="${t}" aria-pressed="${t === theme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
     return `<div class="menu acct" role="menu" ${this.open === 'account' ? '' : 'hidden'}>
 <div class="row who"><b>${esc(me?.person?.name || '')}</b><span class="role">${esc(this.roleLine())}</span></div>
@@ -382,7 +397,7 @@ ${this.langHtml()}
     if (what === 'search') { this.openSearch(); return; }
     if (what === 'link') { await navigator.clipboard?.writeText(location.href); note('Link copied', { tone: 'navy' }); return; }
     if (what === 'data') { this.dispatchEvent(new CustomEvent('mammoth:data', { bubbles: true })); return; }
-    if (what === 'theme') { localStorage.setItem(THEME_KEY, el.dataset.theme); applyTheme(el.dataset.theme); this.render(); return; }
+    if (what === 'theme') { saveTheme(el.dataset.theme, this.umbrella); this.render(); this.putTheme(el.dataset.theme); return; }
     if (what === 'tour') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:tour', { bubbles: true })); return; }
     if (what === 'viewas') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:viewas', { bubbles: true })); return; }
     if (what === 'lang') return;

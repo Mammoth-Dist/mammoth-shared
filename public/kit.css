@@ -408,3 +408,29 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-morning__view iframe { flex: 1; width: 100%; border: 0; background: #eceef1; }
 .m-morning__problems { grid-column: 1 / -1; }
 @media (max-width: 720px) { .m-morning__body { grid-template-columns: 1fr; } .m-morning__list { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--m-line); } }
+
+/* A list opened to all its items (Jared, Dec 9): it opens to a set height and scrolls, never "the next 10". The bar is
+   thin, in the kit's greys, its track clear; a soft shadow sits on the edge that has more beyond it and goes as that
+   end is reached (the shadows ride the scroll, the covers ride the content). Rows with their own background hide the
+   shadows under them, so put the list's rows on a clear background. --m-scroll-h sets the height; m-scroll--short is
+   for a narrow card's list. A table's header goes above the box, not in it, so it stays put. m-scrollbar is the bar
+   alone, for a box that already scrolls at a height of its own (a side list, a dialog). */
+.m-scroll { --m-scroll-h: 320px; --m-scroll-bg: var(--m-card); max-height: var(--m-scroll-h); overflow-y: auto; overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--m-scroll-bg) 40%, transparent) top / 100% 18px no-repeat local,
+    linear-gradient(transparent, var(--m-scroll-bg) 60%) bottom / 100% 18px no-repeat local,
+    linear-gradient(rgba(0, 0, 0, .10), transparent) top / 100% 7px no-repeat scroll,
+    linear-gradient(transparent, rgba(0, 0, 0, .10)) bottom / 100% 7px no-repeat scroll;
+  background-color: var(--m-scroll-bg); }
+.m-scroll--short { --m-scroll-h: 220px; }
+.m-scroll:focus-visible { outline: none; box-shadow: var(--m-focus); }
+:root[data-theme="dark"] .m-scroll { background-image:
+    linear-gradient(var(--m-scroll-bg) 40%, transparent), linear-gradient(transparent, var(--m-scroll-bg) 60%),
+    linear-gradient(rgba(0, 0, 0, .5), transparent), linear-gradient(transparent, rgba(0, 0, 0, .5)); }
+.m-scroll, .m-scrollbar { scrollbar-width: thin; scrollbar-color: var(--m-line) transparent; }
+.m-scroll:hover, .m-scrollbar:hover { scrollbar-color: var(--m-grey) transparent; }
+.m-scroll::-webkit-scrollbar, .m-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+.m-scroll::-webkit-scrollbar-track, .m-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.m-scroll::-webkit-scrollbar-thumb, .m-scrollbar::-webkit-scrollbar-thumb { background: var(--m-line); border: 2px solid transparent; background-clip: padding-box; }
+.m-scroll:hover::-webkit-scrollbar-thumb, .m-scrollbar:hover::-webkit-scrollbar-thumb { background-color: var(--m-grey); }
+.m-scroll::-webkit-scrollbar-button, .m-scrollbar::-webkit-scrollbar-button { display: none; height: 0; }
