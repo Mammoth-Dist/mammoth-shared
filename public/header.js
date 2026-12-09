@@ -17,6 +17,7 @@ import { mark, favicon, APPS } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
 import { tabTitle, time, ago } from './src/format.js';
+import { face } from './src/face.js';
 
 // one line about each app, under its name in the switcher
 const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
@@ -74,6 +75,7 @@ a { color: inherit; text-decoration: none; }
 .ic { width: 40px; height: 40px; }
 .count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; background: var(--m-navy); color: #fff; font: 600 10px/16px var(--m-sans); text-align: center; }
 .me { width: 34px; height: 34px; background: var(--m-ink); color: var(--m-page); font: 600 12px/1 var(--m-sans); margin-left: 4px; }
+.me .m-face { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: inline-flex; } .me .m-face img { width: 100%; height: 100%; object-fit: cover; display: block; } .me:has(.m-face) { padding: 0; overflow: hidden; }
 .tip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #000; color: #fff; font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s .4s; z-index: 30; }
 .tip::before { content: ""; position: absolute; bottom: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-bottom-color: #000; }
 .tip kbd { margin-left: 8px; padding: 0 4px; border: 1px solid #5b6170; color: #c3c6cc; font: inherit; font-size: 10.5px; }
@@ -250,7 +252,7 @@ class MammothHeader extends HTMLElement {
     <button class="ic" data-act="search" aria-label="Search">${icon('search')}<span class="tip">Search<kbd>Ctrl K</kbd></span></button>
     <button class="ic lk" data-act="link" aria-label="Copy a link to this view">${icon('link')}<span class="tip">Copy a link to this view</span></button>
     <button class="ic" data-act="bell" aria-label="Notifications${bell ? `, ${bell} new` : ''}" aria-haspopup="menu">${icon('bell')}${bell ? `<span class="count">${bell}</span>` : ''}<span class="tip">Notifications</span></button>
-    <button class="me" data-act="account" aria-label="Account" aria-haspopup="menu">${esc(initials(me?.person?.name, me?.person?.email))}</button>
+    <button class="me" data-act="account" aria-label="Account" aria-haspopup="menu">${me?.person?.picture ? face(me.person, { size: 34 }) : esc(initials(me?.person?.name, me?.person?.email))}</button>
   </div>
   ${this.switcherHtml()}${this.bellHtml()}${this.accountHtml()}`;
     // the phone's tab bar is redrawn with the rest; the search panel only as it opens or closes, so a redraw while

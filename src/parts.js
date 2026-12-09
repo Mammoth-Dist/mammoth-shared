@@ -106,7 +106,8 @@ export function healthSummary({ runs = [], sources = [], notes = [], now = new D
   const headline = { current: 'Data is current', late: 'Data is late', failed: 'A load failed', never: 'Nothing loaded yet' }[level];
   const parts = [`${loaded} of ${sources.length} source${sources.length === 1 ? '' : 's'} loaded`];
   if (errors || warnings) parts.push([errors ? `${errors} error${errors === 1 ? '' : 's'}` : '', warnings ? `${warnings} warning${warnings === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ') + ' to look at');
-  return { level, headline, refreshed, line: `${parts.join('; ')}.`, sources: sources.length, loaded, errors, warnings };
+  return { level, headline, refreshed, last: done ? iso(done.finished_at || done.started_at) : null, lastStatus: done ? String(done.status) : null,
+    line: `${parts.join('; ')}.`, sources: sources.length, loaded, errors, warnings };
 }
 
 /** A Data health read, in the one shape: the three tables and the summary; extra tables after. */
@@ -166,7 +167,7 @@ export function outboxRead(rows, { now = new Date(), extra = {} } = {}) {
 
 export const VIEWERS_BLOCK = Object.freeze({
   key: 'people', emptyText: 'No one yet.',
-  columns: [{ key: 'name', label: 'Person', width: '1.1fr', format: 'strong' }, { key: 'last_seen', label: 'Last seen', width: '0.9fr', format: 'when' }, { key: 'visits', label: 'Visits', width: '0.4fr', format: 'num' },
+  columns: [{ key: 'name', label: 'Person', width: '1.1fr', format: 'person' }, { key: 'last_seen', label: 'Last seen', width: '0.9fr', format: 'when' }, { key: 'visits', label: 'Visits', width: '0.4fr', format: 'num' },
     { key: 'days', label: 'Days', width: '0.4fr', format: 'num' }, { key: '_time', label: 'Time', width: '0.5fr' }, { key: '_where', label: 'Where the time went', width: '1.6fr' },
     { key: '_changes', label: 'Changes', width: '0.5fr', format: 'num' }],
 });

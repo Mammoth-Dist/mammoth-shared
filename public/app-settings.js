@@ -26,12 +26,14 @@
 // is shown and never changed; one marked fixed is set when a row is added, then shown only.
 //
 // A column is { key, label, width?, format? }: format text (the default), strong, mono, yesno, date, when (with the
-// time), num, wrap (long text kept to its lines) or tag (tone from the row's <key>_tone: ok, bad, late, navy). A row's
+// time), num, wrap (long text kept to its lines), tag (tone from the row's <key>_tone: ok, bad, late, navy) or person (the
+// face of the row's email, as umbrella has it, then the name). A row's
 // <key>_sub is a second line under the cell.
 import { mark } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { day } from './src/format.js';
 import { note } from './header.js';
+import { face, peopleByEmail } from './src/face.js';
 
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
@@ -50,6 +52,9 @@ export function appPages(app) {
   if (!PAGES.has(app)) PAGES.set(app, call('GET', `/api/settings/${encodeURIComponent(app)}`).catch((e) => { PAGES.delete(app); throw e; }));
   return PAGES.get(app);
 }
+// the people umbrella knows, for the faces in a 'person' column (filled before a page that has one is drawn)
+let FACES = new Map();
+const loadFaces = async () => { FACES = await peopleByEmail(() => call('GET', '/api/people')); };
 // a page's rows, asked once in twenty seconds: a gathered page's summary and the part under it read them once
 const READS = new Map();
 export function readPart(app, page, fresh = false) {
@@ -78,6 +83,8 @@ function cell(r, c) {
   else if (f === 'when') out = esc(when(v));
   else if (f === 'mono') out = `<span class="m-app__mono">${esc(v)}</span>`;
   else if (f === 'strong') out = `<b>${esc(v)}</b>`;
+  else if (f === 'app') out = `<span class="m-who">${mark(String(v), { size: 16, label: false })}${esc(v)}</span>`;
+  else if (f === 'person') out = `<span class="m-who">${face({ name: v, email: r.email, picture: FACES.get(String(r.email || '').toLowerCase())?.picture })}<b>${esc(v)}</b></span>`;
   else if (f === 'num') out = `<span class="m-figure">${esc(v)}</span>`;
   else if (f === 'wrap') out = `<span class="m-app__wrap">${esc(v)}</span>`;
   else if (f === 'tag') { const t = r[`${c.key}_tone`]; out = `<span class="m-tag${TONES.has(t) ? ` m-tag--${t}` : ''}">${esc(v)}</span>`; }
@@ -130,9 +137,12 @@ class AppPage extends HTMLElement {
       if (this.want !== want) return;
       this.url = a.url;
       this.spec = a.pages.find((p) => p.key === this.page) || a.pages[0];
+      if (this.spec && this.hasAttribute('extras-only') && MERGED[this.spec.share]) this.spec = { ...this.spec, blocks: (this.spec.blocks || []).filter((b) => !MERGED[this.spec.share].includes(b.key)) };
       if (!this.spec) { this.innerHTML = `<div class="m-band" role="alert">${esc(this.app)} has no pages here yet.</div>`; return; }
       this.f = {}; this.sort = {}; this.rows = []; this.blocks = {}; this.result = null; this.busy = false;
+      const faces = JSON.stringify(this.spec).includes('"format":"person"') ? loadFaces() : null;
       if (this.spec.kind !== 'link') this.take(await readPart(this.app, this.spec.key));
+      if (faces) await faces;
       if (this.want !== want) return;
       this.draw();
     } catch (e) { if (this.want === want) this.innerHTML = `<div class="m-band" role="alert">${esc(e.message)}</div>`; }
@@ -352,6 +362,8 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
   }
   async reload() {
     this.take(await readPart(this.app, this.spec.key, true));
+    // a gathered page's tiles and tables read again
+    this.dispatchEvent(new CustomEvent('mammoth:part-changed', { bubbles: true, detail: { app: this.app } }));
     if (this.spec.kind === 'settings') { this.draw(); return; }
     if (this.spec.kind === 'list') { this.querySelector('.m-set__head .m-count').textContent = this.rows.length; this.redrawTable(''); return; }
     // a board: its grids and thresholds drawn again, its tables keeping their filters and sorts
@@ -514,70 +526,95 @@ document.addEventListener('keydown', (e) => {
   if (tr) tr.click();
 });
 
-// A page every app shares, gathered (Outbox, Viewer stats): each app's part, an app at a time, as each app describes it
-// (its page marked share: <kind>). An app that has no part, or doesn't describe its pages yet, is left out, and said.
-//   <mammoth-shared-page kind="outbox"></mammoth-shared-page>
+// A page every app shares, gathered (Data health, Outbox, Viewer stats): every app's part, as each app describes it
+// (its page marked share: <kind>, in the one shape of src/parts.js), shown as one page, not a section an app:
+//   at a glance   a tile an app: where its data stands, its week of email, who's been in. A tile filters the tables
+//                 to its app; again, and they show every app.
+//   the tables    each standard table once, every app's rows in it, with an App column: filter and sort as any table
+//   each app's    the buttons and tables only one app has (Run the nightly now, ecomm's agent's checks), an app at a
+//                 time; an app with none is left out
+// An app that has no part, or doesn't describe its pages yet, is said under it.
+//   <mammoth-shared-page kind="health"></mammoth-shared-page>
 // bare: just the apps' parts, each named, under a page that has its own head (Email's lists, Reps' routing roles);
 // an app with no part is left out without a word.
 //   <mammoth-shared-page kind="email" bare></mammoth-shared-page>
-const GATHERED_SAID = {
-  outbox: ['outbox', 'Every email the apps sent or held, an app at a time, newest first.'],
-  viewers: ['viewer stats', 'Who uses each app, and how, over the last thirty days, an app at a time. Owners are left out.'],
-  health: ['data health', 'What each app reads and when it last loaded, an app at a time: its sources, what the loads found, and its runs.'],
-};
 const SUM_TONE = { current: 'ok', late: 'late', failed: 'bad', never: 'late' };
 const SUM_LEVEL = { current: 'Current', late: 'Late', failed: 'A load failed', never: 'Never loaded' };
-const sumWhen = (v) => (v ? when(v) : '<span class="m-app__blank">·</span>');
-const sumTag = (said, tone) => `<span class="m-tag${tone ? ` m-tag--${tone}` : ''}">${esc(said)}</span>`;
-const sumApp = (app) => `<a class="m-app__sumapp" href="#part-${esc(app)}">${mark(app, { size: 16, label: false })}${esc(app)}</a>`;
-const sumTable = (head, rows) => `<div class="m-set__scroll m-app__sum"><table class="m-grid"><thead><tr>${head.map((h) => `<th><div class="th">${esc(h)}</div></th>`).join('')}</tr></thead>
-<tbody>${rows.join('')}</tbody></table></div>`;
-// each kind's summary, from what each app's part answers (src/parts.js: one shape for every app)
-const SUMMARY = {
-  health: (got) => sumTable(['App', 'Status', 'Last nightly', 'Sources', 'To look at'], got.map(({ app, s, err }) => (err || !s
-    ? `<tr><td>${sumApp(app)}</td><td colspan="4" class="m-app__hint">${esc(err || 'Doesn’t sum itself up yet.')}</td></tr>`
-    : `<tr${s.level === 'failed' ? ' class="is-warn"' : ''}><td>${sumApp(app)}</td><td>${sumTag(SUM_LEVEL[s.level] || s.level, SUM_TONE[s.level])}</td><td>${sumWhen(s.refreshed)}</td>
-<td><span class="m-figure">${esc(s.loaded)}</span> of <span class="m-figure">${esc(s.sources)}</span> loaded</td>
-<td>${s.errors || s.warnings ? `${s.errors ? `<span class="m-figure">${esc(s.errors)}</span> error${s.errors === 1 ? '' : 's'}` : ''}${s.errors && s.warnings ? ', ' : ''}${s.warnings ? `<span class="m-figure">${esc(s.warnings)}</span> warning${s.warnings === 1 ? '' : 's'}` : ''}` : 'Nothing'}</td></tr>`))),
-  outbox: (got) => sumTable(['App', 'Sent, 7 days', 'Failed', 'Held or dry run', 'Last sent'], got.map(({ app, s, err }) => (err || !s
-    ? `<tr><td>${sumApp(app)}</td><td colspan="4" class="m-app__hint">${esc(err || 'Doesn’t sum itself up yet.')}</td></tr>`
-    : `<tr${s.failed ? ' class="is-warn"' : ''}><td>${sumApp(app)}</td><td><span class="m-figure">${esc(s.sent)}</span></td><td>${s.failed ? sumTag(String(s.failed), 'bad') : '<span class="m-figure">0</span>'}</td>
-<td><span class="m-figure">${esc(s.held)}</span></td><td>${sumWhen(s.last)}</td></tr>`))),
-  // a person a row, the day they were last in each app; a row opens onto their thirty days in each app
-  viewers: (got) => {
-    const apps = got.filter((g) => g.s).map((g) => g.app), byEmail = new Map();
-    for (const g of got) for (const p of g.s?.people || []) {
-      const x = byEmail.get(p.email) || { email: p.email, name: p.name, in: {} };
-      x.in[g.app] = p; byEmail.set(p.email, x);
-    }
-    const seen = (x) => Object.values(x.in).filter((p) => p.last_seen);
-    const people = [...byEmail.values()].filter((x) => seen(x).length)
-      .sort((a, b) => seen(b).length - seen(a).length || String(a.name).localeCompare(String(b.name)));
-    if (!people.length) return '';
-    const fig = (v) => (v || v === 0 ? `<span class="m-figure">${esc(v)}</span>` : '<span class="m-app__blank">·</span>');
-    const detail = (x) => `<table class="m-grid m-app__sumin"><thead><tr>${['App', 'Last seen', 'Visits', 'Days', 'Time', 'Where the time went', 'Changes'].map((h) => `<th><div class="th">${h}</div></th>`).join('')}</tr></thead>
-<tbody>${apps.filter((a) => x.in[a]).map((a) => { const p = x.in[a]; return `<tr><td>${sumApp(a)}</td><td>${sumWhen(p.last_seen)}</td><td>${fig(p.visits)}</td><td>${fig(p.days)}</td><td>${esc(p.time || '')}</td><td>${esc(p.where || '')}</td><td>${fig(p.changes)}</td></tr>`; }).join('')}</tbody></table>`;
-    return sumTable(['Person', ...apps], people.flatMap((x, i) => [
-      `<tr class="m-app__sumrow"><td><button type="button" class="m-app__sumopen" data-sum-open="${i}" aria-expanded="false"><span class="m-app__sumcaret" aria-hidden="true">›</span><b>${esc(x.name)}</b></button></td>${apps.map((a) => `<td>${x.in[a]?.last_seen ? esc(day(x.in[a].last_seen)) : '<span class="m-app__blank">·</span>'}</td>`).join('')}</tr>`,
-      `<tr class="m-app__sumdetail" data-sum-detail="${i}" hidden><td colspan="${apps.length + 1}">${detail(x)}</td></tr>`]));
+const GATHERED_SAID = {
+  outbox: ['outbox', 'Every email the apps sent or held, newest first.'],
+  viewers: ['viewer stats', 'Who uses each app, and how, over the last thirty days. Owners are left out.'],
+  health: ['data health', 'What each app reads and when it last loaded: its sources, what the loads found, and its runs.'],
+};
+// each kind's tables, as every app gives them (src/parts.js), shown once with every app's rows
+const MERGED = {
+  health: ['sources', 'notes', 'runs'],
+  outbox: ['outbox'],
+  viewers: ['people'],
+};
+const MERGED_TITLE = { people: 'Everyone' };
+// each table newest first until someone sorts it
+const MERGED_SORT = { runs: 'started_at', outbox: 'created_at', people: 'last_seen', sources: 'at' };
+const APP_COL = { key: '_app', label: 'App', width: '0.55fr', format: 'app' };
+
+const tileFig = (v, said, tone = '') => `<div class="m-tile__fig${tone ? ` is-${tone}` : ''}"><b>${esc(v)}</b><span>${esc(said)}</span></div>`;
+const tileHead = (app, pill, tone) => `<div class="m-tile__head">${mark(app, { size: 20, label: false })}<b>${esc(app)}</b>${pill ? `<span class="m-tag${tone ? ` m-tag--${tone}` : ''}">${esc(pill)}</span>` : ''}</div>`;
+const shortWhen = (v) => (v ? when(v) : 'never');
+const DAY_MS = 86_400_000;
+// a tile an app, from the summary its part answers
+const TILES = {
+  health: ({ app, s }) => {
+    const pct = s.sources ? Math.round((s.loaded / s.sources) * 100) : 0;
+    return `${tileHead(app, SUM_LEVEL[s.level] || s.level, SUM_TONE[s.level])}
+<div class="m-tile__line">${s.lastStatus === 'failed' ? `Last nightly <b class="is-bad">failed ${esc(shortWhen(s.last))}</b>${s.refreshed ? ` · last good ${esc(shortWhen(s.refreshed))}` : ''}` : `Last nightly <b>${esc(shortWhen(s.refreshed))}</b>`}</div>
+<div class="m-tile__meter" role="img" aria-label="${esc(`${s.loaded} of ${s.sources} sources loaded`)}"><span style="width:${pct}%"></span></div>
+<div class="m-tile__figs">${tileFig(`${s.loaded}/${s.sources}`, 'loaded')}${tileFig(s.errors, s.errors === 1 ? 'error' : 'errors', s.errors ? 'bad' : '')}${tileFig(s.warnings, s.warnings === 1 ? 'warning' : 'warnings', s.warnings ? 'late' : '')}</div>`;
+  },
+  outbox: ({ app, s }) => `${tileHead(app, s.failed ? `${s.failed} failed` : 'All went', s.failed ? 'bad' : 'ok')}
+<div class="m-tile__line">Last sent <b>${esc(shortWhen(s.last))}</b></div>
+<div class="m-tile__figs">${tileFig(s.sent, 'sent, 7 days')}${tileFig(s.failed, 'failed', s.failed ? 'bad' : '')}${tileFig(s.held, 'held')}</div>`,
+  viewers: ({ app, s }, now = Date.now()) => {
+    const ps = s.people || [], week = ps.filter((p) => p.last_seen && now - Date.parse(p.last_seen) < 7 * DAY_MS);
+    const visits = ps.reduce((t, p) => t + (Number(p.visits) || 0), 0);
+    const faces = week.slice(0, 5).map((p) => face({ name: p.name, email: p.email, picture: FACES.get(p.email)?.picture }, { size: 22 })).join('');
+    return `${tileHead(app, `${week.length} this week`, week.length ? 'ok' : '')}
+<div class="m-tile__faces">${faces || '<span class="m-app__hint">No one this week</span>'}${week.length > 5 ? `<span class="m-tile__more">+${week.length - 5}</span>` : ''}</div>
+<div class="m-tile__figs">${tileFig(week.length, 'in this week')}${tileFig(ps.length, 'in 30 days')}${tileFig(visits, 'visits')}</div>`;
   },
 };
-const SUMMARY_SAID = { health: 'Every app at a glance: where its data stands, and what to look at.', outbox: 'Every app’s email over the last seven days.', viewers: 'Who was last in each app, and when.' };
+
+// the tables every app shares, drawn once with an App column: an app page with no app of its own, fed its rows
+class MergedPage extends AppPage {
+  static get observedAttributes() { return []; }
+  set data({ spec, blocks }) { this.spec = spec; this.blocks = blocks; this.rows = []; if (this.isConnected) this.draw(); }
+  load() {
+    this.f = this.f || {}; this.sort = this.sort || {}; this.result = null; this.busy = false;
+    if (this.spec) this.draw();
+  }
+  head() { return ''; }
+  // a tile pressed: every table shows just that app, or every app again
+  filterApp(app) {
+    for (const k of MERGED[this.kind] || []) this.f[k] = { ...(this.f[k] || {}), _app: app || '' };
+    this.draw();
+  }
+}
+
 class SharedPage extends HTMLElement {
   static get observedAttributes() { return ['kind']; }
   connectedCallback() {
     if (!this.onMe) { this.onMe = () => this.load(); document.addEventListener('mammoth:me', this.onMe); }
-    if (!this.onOpen) {
-      // a summary row opened onto its detail (Viewer stats: a person's thirty days in each app)
-      this.onOpen = (e) => {
-        const b = e.target.closest('[data-sum-open]');
-        if (!b || !this.contains(b)) return;
-        const open = b.getAttribute('aria-expanded') !== 'true';
-        b.setAttribute('aria-expanded', String(open));
-        const row = this.querySelector(`[data-sum-detail="${CSS.escape(b.dataset.sumOpen)}"]`);
-        if (row) row.hidden = !open;
-      };
-      this.addEventListener('click', this.onOpen);
+    if (!this.wired) {
+      this.wired = true;
+      // a tile pressed: the tables show its app; pressed again, every app
+      this.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-tile]');
+        if (!t || !this.contains(t)) return;
+        const app = this.filtered === t.dataset.tile ? '' : t.dataset.tile;
+        this.filtered = app;
+        this.querySelectorAll('[data-tile]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tile === app)));
+        this.querySelector('mammoth-merged-page')?.filterApp(app);
+      });
+      // a button in an app's part changed its rows: the tiles and the tables read again
+      this.addEventListener('mammoth:part-changed', () => this.fill());
     }
     this.load();
   }
@@ -593,21 +630,63 @@ class SharedPage extends HTMLElement {
     const parts = await Promise.all(apps.map(async (app) => {
       try { const r = await appPages(app); return { app, page: (r.pages || []).find((p) => p.share === kind) }; } catch { return { app, page: null }; }
     }));
-    const have = parts.filter((p) => p.page), none = parts.filter((p) => !p.page).map((p) => p.app);
+    this.have = parts.filter((p) => p.page);
+    const none = parts.filter((p) => !p.page).map((p) => p.app);
     const box = this.querySelector('[data-parts]');
     if (!box) return;
-    const summary = !bare && SUMMARY[kind] && have.length ? `<section class="m-app__summary" data-summary><h3 class="m-app__section">at a glance</h3><p class="m-app__hint m-app__lede">${esc(SUMMARY_SAID[kind])}</p><div class="m-skeleton" style="height:18px;width:40%"></div></section>` : '';
-    box.innerHTML = `${summary}${have.map((p) => `<div class="m-app__part" id="part-${esc(p.app)}"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part${bare ? ' labelled' : ''}></mammoth-app-page></div>`).join('')}
+    if (bare || !MERGED[kind]) {
+      box.innerHTML = `${this.have.map((p) => `<div class="m-app__part"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part${bare ? ' labelled' : ''}></mammoth-app-page></div>`).join('')}
 ${none.length && !bare ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</p>` : ''}`;
-    if (summary) {
-      const got = await Promise.all(have.map(async (p) => { try { return { app: p.app, s: (await readPart(p.app, p.page.key)).summary || null }; } catch (e) { return { app: p.app, err: e.message }; } }));
-      const sec = this.querySelector('[data-summary]');
-      if (!sec) return;
-      const html = SUMMARY[kind](got);
-      if (html) sec.querySelector('.m-skeleton').outerHTML = html; else sec.remove();
+      return;
+    }
+    this.kind = kind;
+    box.innerHTML = `<section class="m-tiles" data-tiles aria-label="Every app at a glance"><div class="m-skeleton" style="height:110px"></div></section>
+<mammoth-merged-page></mammoth-merged-page>
+<section class="m-app__byapp" data-byapp hidden><h3 class="m-app__section">each app’s own</h3>
+${this.have.map((p) => `<div class="m-app__part" id="part-${esc(p.app)}"><mammoth-app-page app="${esc(p.app)}" page="${esc(p.page.key)}" part extras-only></mammoth-app-page></div>`).join('')}</section>
+${none.length ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</p>` : ''}`;
+    await this.fill();
+  }
+  // every app's rows read (once in twenty seconds, shared with the parts), then the tiles and the one set of tables
+  async fill() {
+    const kind = this.kind, have = this.have || [];
+    if (!kind || !have.length) return;
+    if (kind === 'viewers') await loadFaces();
+    const got = await Promise.all(have.map(async (p) => {
+      try { return { app: p.app, page: p.page, r: await readPart(p.app, p.page.key) }; } catch (e) { return { app: p.app, page: p.page, err: e.message }; }
+    }));
+    const tiles = this.querySelector('[data-tiles]');
+    if (tiles) {
+      tiles.innerHTML = got.map((g) => (g.err || !g.r?.summary
+        ? `<div class="m-tile is-quiet">${tileHead(g.app)}<p class="m-app__hint">${esc(g.err || 'Doesn’t sum itself up yet.')}</p></div>`
+        : `<button type="button" class="m-tile m-tile--${esc(SUM_TONE[g.r.summary.level] || (g.r.summary.failed ? 'bad' : 'ok'))}" data-tile="${esc(g.app)}" aria-pressed="${this.filtered === g.app}" title="Show just ${esc(g.app)} in the tables">${TILES[kind]({ app: g.app, s: g.r.summary })}</button>`)).join('');
+    }
+    // the standard tables, from the first app that describes each, every app's rows in it
+    const blocks = {}, specBlocks = [];
+    for (const key of MERGED[kind]) {
+      const b = have.map((p) => (p.page.blocks || []).find((x) => x.key === key)).find(Boolean);
+      if (!b) continue;
+      specBlocks.push({ ...b, title: MERGED_TITLE[key] || b.title, lede: undefined, rowActions: [], columns: [APP_COL, ...(b.columns || [])] });
+      blocks[key] = got.flatMap((g) => ((g.r?.blocks || {})[key] || []).map((row) => ({ ...row, id: `${g.app}:${row.id ?? ''}`, _app: g.app })));
+    }
+    const m = this.querySelector('mammoth-merged-page');
+    if (m) {
+      m.kind = kind;
+      m.sort = m.sort || {};
+      for (const b of specBlocks) if (!m.sort[b.key] && MERGED_SORT[b.key]) m.sort[b.key] = { by: MERGED_SORT[b.key], dir: -1 };
+      m.data = { spec: { key: kind, label: kind, kind: 'board', canEdit: false, blocks: specBlocks }, blocks };
+      if (this.filtered) m.filterApp(this.filtered);
+    }
+    // each app's own: shown once any app has buttons or tables of its own
+    const by = this.querySelector('[data-byapp]');
+    if (by) {
+      const own = have.filter((p) => (p.page.actions || []).some((a) => a.enabled !== false) || (p.page.blocks || []).some((b) => !MERGED[kind].includes(b.key)));
+      by.hidden = !own.length;
+      by.querySelectorAll('.m-app__part').forEach((el) => { el.hidden = !own.some((p) => `part-${p.app}` === el.id); });
     }
   }
 }
 if (!customElements.get('mammoth-shared-page')) customElements.define('mammoth-shared-page', SharedPage);
 if (!customElements.get('mammoth-app-page')) customElements.define('mammoth-app-page', AppPage);
+if (!customElements.get('mammoth-merged-page')) customElements.define('mammoth-merged-page', MergedPage);
 window.mammoth = Object.assign(window.mammoth || {}, { appPages, appPageHref });

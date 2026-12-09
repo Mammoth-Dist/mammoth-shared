@@ -273,6 +273,15 @@ a.m-side__item svg { flex: none; }
 .m-app__part:first-child { margin-top: 8px; border-top: 0; padding-top: 0; }
 .m-app__parthead { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 18px/1.1 var(--m-display); color: var(--m-ink); }
 .m-app__partlabel { font-weight: 400; color: var(--m-muted); }
+/* the face beside a name: a Google picture, or initials */
+.m-face { --face: 24px; display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--face); height: var(--face); border-radius: 50%; overflow: hidden;
+  background: var(--face-bg, var(--m-ink)); color: #fff; vertical-align: middle; }
+.m-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.m-face__ini { font: 600 calc(var(--face) * .42)/1 var(--m-sans); letter-spacing: .02em; }
+.m-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.m-grid td.who .m-who { display: flex; }
+.m-grid td.who .m-who > div { min-width: 0; }
+
 /* the summary across apps at the top of a gathered page */
 .m-app__summary { margin: 4px 0 8px; }
 .m-app__sum { margin-top: 8px; }
@@ -288,3 +297,30 @@ a.m-side__item svg { flex: none; }
 @media (prefers-reduced-motion: reduce) { .m-app__sumcaret { transition: none; } }
 /* an app's part under a page with its own head (Email's lists, Reps' routing roles): set off from what is above */
 mammoth-shared-page[bare] .m-app__part:first-child { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--m-line); }
+
+/* at a glance: a tile an app on a gathered page; a tile filters the tables to its app */
+.m-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 8px 0 24px; }
+.m-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--m-line); border-left: 4px solid var(--m-line);
+  border-radius: 10px; background: var(--m-card); cursor: pointer; transition: box-shadow .15s ease-out, border-color .15s ease-out, transform .15s ease-out; }
+.m-tile:hover { box-shadow: 0 2px 10px rgba(20, 24, 40, .08); transform: translateY(-1px); }
+.m-tile:focus-visible { outline: 2px solid var(--m-focus); outline-offset: 2px; }
+.m-tile[aria-pressed="true"] { border-color: var(--m-navy); box-shadow: 0 0 0 1px var(--m-navy) inset; }
+.m-tile--ok { border-left-color: #2f8f5b; } .m-tile--late { border-left-color: #c98a1b; } .m-tile--bad { border-left-color: var(--m-bad); }
+.m-tile.is-quiet { cursor: default; }
+.m-tile__head { display: flex; align-items: center; gap: 8px; font: 600 15px/1.2 var(--m-display); color: var(--m-ink); }
+.m-tile__head .m-tag { margin-left: auto; }
+.m-tile__line { font-size: 12px; color: var(--m-muted); } .m-tile__line b { color: var(--m-ink); font-weight: 600; }
+.m-tile__meter { height: 6px; border-radius: 3px; background: var(--m-sunken); overflow: hidden; }
+.m-tile__meter span { display: block; height: 100%; background: var(--m-navy); border-radius: 3px; }
+.m-tile__figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.m-tile__fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.m-tile__fig b { font: 600 22px/1 var(--m-display); color: var(--m-ink); font-variant-numeric: tabular-nums; }
+.m-tile__fig span { font-size: 11px; color: var(--m-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-tile__fig.is-bad b { color: var(--m-bad); } .m-tile__fig.is-late b { color: #b07612; }
+.m-tile__faces { display: flex; align-items: center; min-height: 24px; } .m-tile__faces .m-face { margin-right: -6px; box-shadow: 0 0 0 2px var(--m-card); }
+.m-tile__more { margin-left: 12px; font-size: 12px; color: var(--m-muted); }
+.m-app__byapp { margin-top: 32px; }
+@media (prefers-reduced-motion: reduce) { .m-tile { transition: none; } .m-tile:hover { transform: none; } }
+/* a person cell: the second line under the name, not the face */
+td:has(> .m-who) .m-app__sub { padding-left: 32px; }
+.m-tile__line b.is-bad { color: var(--m-bad); }

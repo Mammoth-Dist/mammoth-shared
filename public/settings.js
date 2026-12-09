@@ -22,6 +22,7 @@ import { ago, day } from './src/format.js';
 import { MODES, MODE_SAID, DAYS, DAY_SAID, daysSaid, timeSaid, addressList } from './src/mail.js';
 import { note } from './header.js';
 import { appPages, appPageHref } from './app-settings.js';
+import { face } from './src/face.js';
 
 export const SHARED = Object.freeze({ people: 'People', email: 'Email', reps: 'Reps', repmap: 'Rep mapping', outbox: 'Outbox', viewers: 'Viewer stats', activity: 'Activity', health: 'Data health' });
 // the shared pages umbrella draws, opened in umbrella from any app: Reps and Rep mapping are umbrella's own (one list for
@@ -291,7 +292,7 @@ class People extends HTMLElement {
     const xs = this.filtered(), dis = this.s.canEdit ? '' : ' disabled';
     if (!xs.length) return `<tr><td colspan="${this.s.apps.length + 4}"><div class="m-empty"><div class="m-empty__title">No one matches</div>Clear a filter to see everyone.</div></td></tr>`;
     return xs.map((p) => `<tr class="${p.active ? '' : 'off'}">
-    <td class="who"><b>${esc(p.name || p.email)}</b><span>${esc(p.email)}</span></td>
+    <td class="who"><div class="m-who">${face(p, { size: 28 })}<div><b>${esc(p.name || p.email)}</b><span>${esc(p.email)}</span></div></div></td>
     ${this.s.apps.map((a) => `<td data-app="${a}">${this.roleCell(p, a)}</td>`).join('')}
     <td data-label="Owner"><button class="m-switch" role="switch" aria-checked="${!!p.owner}" data-owner="${esc(p.email)}" aria-label="${esc(p.name || p.email)} is Sales Ops"${dis}></button></td>
     <td class="when" data-label="Last in" title="${p.seen_at ? esc(day(p.seen_at, { weekday: true })) : ''}">${p.seen_at ? esc(ago(p.seen_at)) : '<span class="m-tag m-tag--state">not yet</span>'}</td>
