@@ -180,9 +180,29 @@ export function viewersPage({ key = 'viewers', app, canEdit }) {
 
 export const timeSaid = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.max(1, Math.round(s / 60))}m`);
 
+const VISITS_SHOWN = 10;
+// what opens under a person (Dec 8): their time on each screen, their visits newest first, and what they changed
+function viewerDetail(p, sc, screen) {
+  const parts = [{ title: 'Screens', empty: 'No screens opened in thirty days.',
+    columns: [{ key: 'screen', label: 'Screen' }, { key: 'opens', label: 'Opens', format: 'num' }, { key: 'time', label: 'Time', format: 'num' }, { key: 'last', label: 'Last opened', format: 'when' }],
+    rows: sc.map(([k, v]) => ({ screen: screen[k] ?? k, opens: v.opens ?? '', time: timeSaid(v.seconds), last: iso(v.last_opened) })) }];
+  if (Array.isArray(p.by_visit)) {
+    const vs = p.by_visit.slice().sort((a, b) => str(b.at).localeCompare(str(a.at)));
+    parts.push({ title: 'Visits', empty: 'No visits in thirty days.', columns: [{ key: 'at', label: 'Started', format: 'when' }, { key: 'time', label: 'Time', format: 'num' }],
+      rows: vs.slice(0, VISITS_SHOWN).map((v) => ({ at: iso(v.at), time: v.seconds ? timeSaid(v.seconds) : '' })),
+      more: vs.length > VISITS_SHOWN ? `And ${vs.length - VISITS_SHOWN} earlier.` : '' });
+  }
+  const ch = p.changes?.latest || [];
+  parts.push({ title: 'Changes', empty: 'Nothing changed in thirty days.', columns: [{ key: 'at', label: 'When', format: 'when' }, { key: 'what', label: 'What' }],
+    rows: ch.map((c) => ({ at: iso(c.at), what: c.what ?? c.kind ?? '' })),
+    more: (p.changes?.total ?? 0) > ch.length ? `The latest ${ch.length} of ${p.changes.total}.` : '' });
+  return parts;
+}
+
 /**
  * A Viewer stats read, from the viewer stats every app keeps: people [{ id, email, name, role, active, last_seen,
- * visits, days, seconds, screens: { key: { seconds } }, changes: { total } }], newest first.
+ * visits, days, seconds, screens: { key: { opens, seconds, last_opened } }, by_visit?: [{ at, seconds }],
+ * changes: { total, latest: [{ at, what }] } }], newest first. Each row's _detail is what opens under it.
  * @param {any[]} people
  * @param {{ screen?: Record<string, string>, role?: Record<string, string> }} said screens' and roles' names
  */
@@ -192,7 +212,8 @@ export function viewersRead(people, { screen = {}, role = {} } = {}) {
     const sc = Object.entries(p.screens || {}).filter(([, v]) => v && v.seconds > 0).sort((a, b) => b[1].seconds - a[1].seconds);
     return { id: p.id, email: p.email || null, name: p.name, last_seen: iso(p.last_seen), visits: p.visits, days: p.days,
       name_sub: `${role[p.role] ?? p.role ?? ''}${p.active === false ? ', switched off' : ''}`, _time: p.seconds ? timeSaid(p.seconds) : '',
-      _changes: p.changes?.total ?? 0, _where: sc.slice(0, 3).map(([k, v]) => `${screen[k] ?? k} ${Math.round((v.seconds / p.seconds) * 100)}%`).join(' · ') };
+      _changes: p.changes?.total ?? 0, _where: sc.slice(0, 3).map(([k, v]) => `${screen[k] ?? k} ${Math.round((v.seconds / p.seconds) * 100)}%`).join(' · '),
+      _detail: viewerDetail(p, sc, screen) };
   });
   // the summary carries each person's numbers too: umbrella's table opens a person onto every app's
   return { blocks: { people: rows }, summary: { people: rows.filter((r) => r.email).map((r) => ({ email: String(r.email).toLowerCase(), name: r.name, last_seen: r.last_seen,

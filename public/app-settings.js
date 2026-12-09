@@ -28,12 +28,18 @@
 // A column is { key, label, width?, format? }: format text (the default), strong, mono, yesno, date, when (with the
 // time), num, wrap (long text kept to its lines), tag (tone from the row's <key>_tone: ok, bad, late, navy) or person (the
 // face of the row's email, as umbrella has it, then the name). A row's
-// <key>_sub is a second line under the cell.
+// <key>_sub is a second line under the cell. Every column's header has the icon that opens its menu (colmenu.js: sort,
+// then its values to tick, or a min and max for figures); pressing the name sorts.
+//
+// A row with _detail opens under itself when pressed (a table that isn't for editing): _detail is a list of small
+// tables, [{ title, columns, rows, empty? }], side by side (Viewer stats: a person's screens, visits and changes).
 import { mark } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { day } from './src/format.js';
 import { note } from './header.js';
 import { face, peopleByEmail } from './src/face.js';
+import { passes, isOn, columnKind, valueCounts } from './src/table.js';
+import { headCell, openColMenu, closeColMenu } from './colmenu.js';
 
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
@@ -97,6 +103,15 @@ const plain = (r, c) => {
   const s = c.format === 'yesno' ? (v ? 'yes' : 'no') : Array.isArray(v) ? v.join(', ') : String(v ?? '');
   return `${s} ${r[`${c.key}_sub`] ?? ''}`.toLowerCase();
 };
+// a cell as one value in its column's filter list: what it shows, without the second line (days for a time)
+const valText = (r, c) => {
+  const v = r[c.key];
+  if (c.format === 'yesno') return v ? 'Yes' : 'No';
+  if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return '';
+  if (c.format === 'date' || c.format === 'when') return day(v);
+  return Array.isArray(v) ? v.join(', ') : String(v);
+};
+const rowKey = (r, i) => `${r._app || ''}|${r.id ?? i}`;
 const blank = (v) => v === null || v === undefined || v === '';
 // a column's width as a share of the table, from the app's fr widths
 function widthOf(w, cols) {
@@ -237,14 +252,28 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
   }
   listHead(t) {
     const so = this.sort[t.key] || {}, f = this.f[t.key] || {};
-    const arrow = (k) => (so.by === k ? icon('sort', { size: 11 }) : '');
-    const acts = t.rowActions.some((a) => a.enabled !== false) ? '<th class="m-app__actcol"><div class="th"></div><div class="thpad"></div></th>' : '';
-    return `<tr>${t.columns.map((c) => `<th style="${c.width ? `width:${esc(widthOf(c.width, t.columns))}` : ''}"><div class="th"><button class="sortbtn" data-sort="${esc(c.key)}">${esc(c.label)} ${arrow(c.key)}</button></div>
-<input type="search" placeholder="Filter" data-f="${esc(c.key)}" value="${esc(f[c.key] || '')}" aria-label="Filter by ${esc(c.label.toLowerCase())}"></th>`).join('')}${acts}</tr>`;
+    const acts = t.rowActions.some((a) => a.enabled !== false) ? '<th class="m-app__actcol"><div class="th"></div></th>' : '';
+    return `<tr>${t.columns.map((c) => `<th style="${c.width ? `width:${esc(widthOf(c.width, t.columns))}` : ''}">${headCell({ key: c.key, label: c.label, sort: so.by === c.key ? (so.dir < 0 ? 'desc' : 'asc') : null, on: isOn(f[c.key]) })}</th>`).join('')}${acts}</tr>`;
+  }
+  // the menu a column's icon opens: its values from every row, its sort and filter as they stand
+  openMenu(btn) {
+    const key = btn.closest('section[data-table]')?.dataset.table ?? '', t = this.tableOf(key), c = t?.columns.find((x) => x.key === btn.dataset.colmenu);
+    if (!t || !c) return;
+    const texts = t.rows.map((r) => valText(r, c)), so = this.sort[key] || {};
+    const kind = c.format === 'num' || columnKind(texts) === 'number' ? 'number' : 'text';
+    openColMenu(btn, {
+      label: c.label, kind, values: valueCounts(texts), sort: so.by === c.key ? (so.dir < 0 ? 'desc' : 'asc') : null, filter: (this.f[key] || {})[c.key],
+      onSort: (dir) => { this.sort[key] = dir ? { by: c.key, dir: dir === 'desc' ? -1 : 1 } : {}; this.redrawTable(key); this.querySelector(`section[data-table="${CSS.escape(key)}"] [data-colmenu="${CSS.escape(c.key)}"]`)?.focus(); },
+      onFilter: (fv) => { const fs = (this.f[key] ||= {}); if (fv) fs[c.key] = fv; else delete fs[c.key]; this.redrawTable(key); this.querySelector(`section[data-table="${CSS.escape(key)}"] [data-colmenu="${CSS.escape(c.key)}"]`)?.focus(); },
+    });
   }
   shown(t) {
-    const f = Object.entries(this.f[t.key] || {}).filter(([, v]) => v);
-    let xs = t.rows.filter((r) => f.every(([k, q]) => { const c = t.columns.find((x) => x.key === k); return !c || plain(r, c).includes(q.toLowerCase()); }));
+    const f = Object.entries(this.f[t.key] || {}).filter(([, v]) => isOn(v));
+    let xs = t.rows.filter((r) => f.every(([k, q]) => {
+      const c = t.columns.find((x) => x.key === k) || (k === '_app' ? { key: '_app' } : null);
+      if (!c) return true;
+      return typeof q === 'string' ? plain(r, c).includes(q.toLowerCase()) : passes(valText(r, c), q);
+    }));
     const { by, dir = 1 } = this.sort[t.key] || {};
     if (by) {
       const c = t.columns.find((x) => x.key === by);
@@ -261,11 +290,24 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
     const acts = t.rowActions.filter((a) => a.enabled !== false);
     const span = t.columns.length + (acts.length ? 1 : 0);
     if (!xs.length) return `<tr><td colspan="${span}"><div class="m-empty"><div class="m-empty__title">${t.rows.length ? 'Nothing matches' : 'Nothing here yet'}</div>${t.rows.length ? 'Clear a filter to see more.' : esc(t.emptyText || '')}</div></td></tr>`;
+    const open = (this.open ||= {})[t.key] || new Set();
     return xs.map((r) => {
-      const i = t.rows.indexOf(r);
+      const i = t.rows.indexOf(r), k = rowKey(r, i), exp = !edit && Array.isArray(r._detail) && r._detail.length > 0, isOpen = exp && open.has(k);
       const btns = acts.filter((a) => !a.when || r[a.when]).map((a) => `<button class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-row-act="${esc(a.key)}" data-at="${i}" data-t="${esc(t.key)}"${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('');
-      return `<tr class="${r._warn ? 'is-warn ' : ''}${edit ? 'is-link' : ''}"${edit ? ` data-row="${i}" tabindex="0"` : ''}>${t.columns.map((c) => `<td data-label="${esc(c.label)}">${cell(r, c)}</td>`).join('')}${acts.length ? `<td class="m-app__actcol">${btns}</td>` : ''}</tr>`;
+      const caret = exp ? `<span class="m-app__exp" aria-hidden="true">${icon('caret', { size: 12 })}</span>` : '';
+      const tr = `<tr class="${r._warn ? 'is-warn ' : ''}${edit ? 'is-link' : ''}${exp ? ' is-exp' : ''}${isOpen ? ' is-open' : ''}"${edit ? ` data-row="${i}" tabindex="0"` : ''}${exp ? ` data-exp="${esc(k)}" tabindex="0" aria-expanded="${isOpen}"` : ''}>${t.columns.map((c, n) => `<td data-label="${esc(c.label)}">${n === 0 ? `<div class="m-app__first">${caret}<div>${cell(r, c)}</div></div>` : cell(r, c)}</td>`).join('')}${acts.length ? `<td class="m-app__actcol">${btns}</td>` : ''}</tr>`;
+      return isOpen ? tr + `<tr class="m-app__detail"><td colspan="${span}">${this.detailHtml(r._detail)}</td></tr>` : tr;
     }).join('');
+  }
+  // a row opened: its small tables side by side
+  detailHtml(parts) {
+    return `<div class="m-app__detailgrid">${parts.map((p) => {
+      const cols = p.columns || [];
+      const body = (p.rows || []).length
+        ? `<table class="m-app__mini"><thead><tr>${cols.map((c) => `<th${c.format === 'num' ? ' class="n"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${p.rows.map((r) => `<tr>${cols.map((c) => `<td${c.format === 'num' ? ' class="n"' : ''}>${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${p.more ? `<div class="m-app__hint">${esc(p.more)}</div>` : ''}`
+        : `<div class="m-app__hint">${esc(p.empty || 'Nothing yet.')}</div>`;
+      return `<section class="m-app__detailpart"><h4>${esc(p.title)}</h4>${body}</section>`;
+    }).join('')}</div>`;
   }
   redrawTable(key) {
     const t = this.tableOf(key), sec = this.querySelector(`section[data-table="${CSS.escape(key)}"]`);
@@ -474,12 +516,24 @@ ${this.settingsTable(rows)}</section>`).join('');
 
   /* ---------- events ---------- */
   onClick(e) {
-    const t = e.target.closest('button, tr[data-row]');
+    const t = e.target.closest('button, tr[data-row], tr[data-exp]');
     if (!t || !this.contains(t) || t.closest('dialog') && !t.matches('[data-save], [data-remove]')) return;
-    if (t.matches('[data-sort]')) {
-      const key = t.closest('section[data-table]')?.dataset.table ?? '', k = t.dataset.sort, so = this.sort[key] || {};
-      this.sort[key] = so.by === k ? { by: k, dir: -(so.dir || 1) } : { by: k, dir: 1 };
+    if (t.matches('[data-colmenu]')) { e.preventDefault(); this.openMenu(t); return; }
+    if (t.matches('tr[data-exp]')) {
+      if (window.getSelection?.().toString()) return;   // selecting a name to copy it isn't opening the row
+      const key = t.closest('section[data-table]')?.dataset.table ?? '', set = ((this.open ||= {})[key] ||= new Set()), k = t.dataset.exp;
+      if (set.has(k)) set.delete(k); else set.add(k);
       this.redrawTable(key);
+      this.querySelector(`section[data-table="${CSS.escape(key)}"] tr[data-exp="${CSS.escape(k)}"]`)?.focus();
+      return;
+    }
+    if (t.matches('[data-sort]')) {
+      // the name pressed: up, down, then the table's own order (or the newest first a gathered table starts with)
+      const key = t.closest('section[data-table]')?.dataset.table ?? '', k = t.dataset.sort, so = this.sort[key] || {};
+      closeColMenu();
+      this.sort[key] = so.by !== k ? { by: k, dir: 1 } : so.dir > 0 ? { by: k, dir: -1 } : {};
+      this.redrawTable(key);
+      this.querySelector(`section[data-table="${CSS.escape(key)}"] [data-sort="${CSS.escape(k)}"]`)?.focus();
       return;
     }
     if (t.matches('[data-clear]')) { this.showResult(null); return; }
@@ -504,13 +558,6 @@ ${this.settingsTable(rows)}</section>`).join('');
   onInput(e) {
     const t = e.target;
     if (e.type === 'change' && t.dataset.cell) { this.toggleCell(t); return; }
-    if (t.dataset.f !== undefined && t.closest('thead')) {
-      const key = t.closest('section[data-table]')?.dataset.table ?? '';
-      (this.f[key] ||= {})[t.dataset.f] = t.value;
-      const tbl = this.tableOf(key), sec = t.closest('section[data-table]');
-      if (tbl && sec) sec.querySelector('tbody').innerHTML = this.listRows(tbl);
-      return;
-    }
     if (t.dataset.set !== undefined && !t.matches('.m-switch')) {
       const r = this.rows.find((x) => x.key === t.dataset.set);
       const was = r.value_type === 'text_list' ? (r.value || []).join(', ') : String(r.value ?? '');
@@ -522,7 +569,7 @@ ${this.settingsTable(rows)}</section>`).join('');
 // Enter on a focused row opens it, as a click does
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const tr = e.target.closest?.('mammoth-app-page tr[data-row]');
+  const tr = e.target.closest?.('mammoth-app-page tr[data-row], mammoth-merged-page tr[data-exp], mammoth-app-page tr[data-exp]');
   if (tr) tr.click();
 });
 
@@ -592,7 +639,7 @@ class MergedPage extends AppPage {
   head() { return ''; }
   // a tile pressed: every table shows just that app, or every app again
   filterApp(app) {
-    for (const k of MERGED[this.kind] || []) this.f[k] = { ...(this.f[k] || {}), _app: app || '' };
+    for (const k of MERGED[this.kind] || []) { const fs = (this.f[k] = { ...(this.f[k] || {}) }); if (app) fs._app = { keep: [app] }; else delete fs._app; }
     this.draw();
   }
 }

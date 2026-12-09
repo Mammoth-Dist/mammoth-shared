@@ -1,5 +1,7 @@
 // What every table's headers sort and filter by (public/tables.js draws it; ecomm's own React tables use the same
-// rules): a cell's words read as a number, a day, or text; blanks last whichever way; a filter is "contains".
+// rules): a cell's words read as a number, a day, or text; blanks last whichever way. A column's filter (Dec 8, the
+// spreadsheet menu every app's headers open) keeps the values ticked in its list, { keep: [...] }, or for a column of
+// figures what falls between { min, max }. A filter that is plain text still means "contains" (older states).
 const BLANK = new Set(['', '·', '—', '-', 'none', 'never', 'not said', 'none on record']);
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const SLASHED = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?:,? (\d{1,2}):(\d{2}) ?([AP]M))?(?: [A-Z]{2,4})?$/i;
@@ -43,6 +45,45 @@ export function compareValues(a, b, dir) {
 
 export const matches = (cell, q) => String(cell).toLowerCase().includes(String(q).trim().toLowerCase());
 
+const squash = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+/** A cell's words as a value in a filter's list: '' for a blank. */
+export const valueOf = (t) => { const v = squash(t); return BLANK.has(v.toLowerCase()) ? '' : v; };
+
+/** Whether a filter is doing anything. */
+export function isOn(f) {
+  if (f === null || f === undefined || f === '') return false;
+  if (typeof f === 'string') return !!f.trim();
+  return Array.isArray(f.keep) || (f.min !== null && f.min !== undefined && f.min !== '') || (f.max !== null && f.max !== undefined && f.max !== '');
+}
+
+/** Whether a cell's words pass a column's filter. */
+export function passes(text, f) {
+  if (!isOn(f)) return true;
+  if (typeof f === 'string') return matches(text, f);
+  if (Array.isArray(f.keep)) return f.keep.includes(valueOf(text));
+  const v = sortValue(text);
+  if (typeof v !== 'number') return false;
+  const lo = f.min === '' || f.min === null || f.min === undefined ? null : Number(f.min);
+  const hi = f.max === '' || f.max === null || f.max === undefined ? null : Number(f.max);
+  return (lo === null || v >= lo) && (hi === null || v <= hi);
+}
+
+/** A column read as figures (its filter is a range) or words (a list of its values): figures when most cells are. */
+export function columnKind(texts) {
+  let n = 0, all = 0;
+  for (const t of texts) { const v = sortValue(t); if (v === null) continue; all += 1; if (typeof v === 'number') n += 1; }
+  return all && n / all >= 0.8 ? 'number' : 'text';
+}
+
+/** A column's values for its filter's list: each once with how many rows have it, in order, blanks last as ''. */
+export function valueCounts(texts) {
+  const m = new Map();
+  for (const t of texts) { const v = valueOf(t); m.set(v, (m.get(v) || 0) + 1); }
+  const keyed = [...m.entries()].map(([v, n]) => ({ v, n, k: v === '' ? null : sortValue(v) }));
+  keyed.sort((a, b) => compareValues(a.k, b.k, 'asc') || collator.compare(a.v, b.v));
+  return keyed.map(({ v, n }) => ({ v, n }));
+}
+
 /** The values a column's filter offers: distinct, in order, at most max. */
 export function distinctValues(texts, max = 60) {
   const seen = new Set();
@@ -57,10 +98,10 @@ export function distinctValues(texts, max = 60) {
 /** The next sort when a header is pressed: up, down, then the table's own order. */
 export const nextSort = (sort, col) => (sort?.col !== col ? { col, dir: 'asc' } : sort.dir === 'asc' ? { col, dir: 'desc' } : null);
 
-/** rows: [{ cells: string[] }] → their order and which are kept, for a state { sort, filters: { [col]: text } }. */
+/** rows: [{ cells: string[] }] → their order and which are kept, for a state { sort, filters: { [col]: filter } }. */
 export function arrange(rows, state) {
-  const fs = Object.entries(state.filters || {}).filter(([, q]) => String(q).trim()).map(([c, q]) => [Number(c), q]);
-  let list = rows.map((r, i) => ({ i, keep: fs.every(([c, q]) => matches(r.cells[c] ?? '', q)) }));
+  const fs = Object.entries(state.filters || {}).filter(([, q]) => isOn(q)).map(([c, q]) => [Number(c), q]);
+  let list = rows.map((r, i) => ({ i, keep: fs.every(([c, q]) => passes(r.cells[c] ?? '', q)) }));
   if (state.sort) {
     const { col, dir } = state.sort;
     const keyed = list.map((x) => ({ ...x, k: sortValue(rows[x.i].cells[col]) }));

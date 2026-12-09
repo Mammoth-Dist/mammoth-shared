@@ -333,3 +333,26 @@ button.m-card:focus-visible, a.m-card:focus-visible { outline: none; box-shadow:
 /* a person cell: the second line under the name, not the face */
 td:has(> .m-who) .m-app__sub { padding-left: 32px; }
 .m-tile__line b.is-bad { color: var(--m-bad); }
+
+/* a header cell: its name (pressing it sorts) and the icon that opens its menu (colmenu.js) */
+.m-grid th .th.m-colhead { gap: 4px; }
+.m-grid th .th.m-colhead .sortbtn { gap: 0; }
+/* a row that opens under itself (Viewer stats: a person's screens, visits and changes) */
+.m-app__first { display: flex; align-items: center; gap: 8px; }
+.m-app__exp { display: inline-flex; flex: none; color: var(--m-grey); transform: rotate(-90deg); transition: transform .12s; }
+tr.is-exp { cursor: pointer; }
+tr.is-exp:hover > td { background: var(--m-sunken); }
+tr.is-exp:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--m-navy); }
+tr.is-open .m-app__exp { transform: none; color: var(--m-navy); }
+tr.is-open > td { background: var(--m-sunken); }
+.m-grid tr.m-app__detail > td { padding: 0; border-top: 0; background: var(--m-sunken); }
+.m-app__detailgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; padding: 6px 16px 18px 40px; }
+.m-app__detailpart h4 { margin: 0 0 8px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-card); border: 1px solid var(--m-line); font: 400 12.5px/1.3 var(--m-sans); }
+.m-grid .m-app__mini th, .m-app__mini th { background: var(--m-sunken); text-align: left; padding: 6px 10px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); border-bottom: 1px solid var(--m-line); }
+.m-grid .m-app__mini td, .m-app__mini td { padding: 6px 10px; border-top: 1px solid var(--m-line); color: var(--m-body); background: var(--m-card); }
+.m-grid .m-app__mini tr:first-child td, .m-app__mini tr:first-child td { border-top: 0; }
+.m-app__mini .n { text-align: right; }
+.m-app__mini td.n { font-family: var(--m-mono); font-size: 12px; }
+.m-app__detailpart .m-app__hint { margin-top: 6px; }
+.m-app__mini td:first-child { white-space: nowrap; }

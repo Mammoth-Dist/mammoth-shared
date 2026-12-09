@@ -11,7 +11,7 @@
 // An app's own pieces go in as light children: slot="tabs" (its screens, in the middle of the bar) and slot="presence"
 // (who's here, beside the icons). The account menu is the same in every app (Settings, Email settings, View as,
 // Language, theme, tour, sign out) and takes nothing of an app's own: settings="<address>" is the app's Settings page,
-// which the menu's Settings and the switcher's Settings row open (settings-count puts a count beside it), and view-as
+// which the account menu's Settings opens (settings-count puts a count beside it; the switcher's last row is umbrella's app chooser), and view-as
 // says the app does View as itself (the menu row sends mammoth:viewas).
 import { mark, favicon, APPS } from './src/marks.js';
 import { icon } from './src/icons.js';
@@ -20,7 +20,7 @@ import { tabTitle, time, ago } from './src/format.js';
 import { face } from './src/face.js';
 
 // one line about each app, under its name in the switcher
-const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
+export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
 const KIT = new URL('.', import.meta.url).href;            // .../kit/v1/
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
 const THEME_KEY = 'mammoth-theme';
@@ -123,6 +123,8 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .switcher .heads { display: flex; justify-content: space-between; padding: 8px 14px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); background: var(--m-sunken); }
 .switcher .set span { color: var(--m-muted); font-size: 12px; }
 .app.only { cursor: default; }
+/* Settings has something waiting: a dot on the account button, the count beside Settings in its menu */
+.me { position: relative; } .me .dot { position: absolute; top: 0; right: 0; width: 10px; height: 10px; background: var(--m-navy); border: 2px solid var(--m-card); box-sizing: border-box; }
 .m-count { display: inline-flex; min-width: 16px; height: 16px; padding: 0 4px; align-items: center; justify-content: center; background: var(--m-navy); color: #fff; font: 600 10px/1 var(--m-sans); }
 /* wide screens: the tabs centred on the page, not in the space left between the logo and the icons (the two sides are
    not the same width, so the tabs sat off the centre of the screens under them, Dec 8) */
@@ -252,7 +254,7 @@ class MammothHeader extends HTMLElement {
     <button class="ic" data-act="search" aria-label="Search">${icon('search')}<span class="tip">Search<kbd>Ctrl K</kbd></span></button>
     <button class="ic lk" data-act="link" aria-label="Copy a link to this view">${icon('link')}<span class="tip">Copy a link to this view</span></button>
     <button class="ic" data-act="bell" aria-label="Notifications${bell ? `, ${bell} new` : ''}" aria-haspopup="menu">${icon('bell')}${bell ? `<span class="count">${bell}</span>` : ''}<span class="tip">Notifications</span></button>
-    <button class="me" data-act="account" aria-label="Account" aria-haspopup="menu">${me?.person?.picture ? face(me.person, { size: 34 }) : esc(initials(me?.person?.name, me?.person?.email))}</button>
+    <button class="me" data-act="account" aria-label="Account${Number(this.getAttribute('settings-count')) > 0 ? ', Settings needs a look' : ''}" aria-haspopup="menu">${me?.person?.picture ? face(me.person, { size: 34 }) : esc(initials(me?.person?.name, me?.person?.email))}${Number(this.getAttribute('settings-count')) > 0 ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>
   </div>
   ${this.switcherHtml()}${this.bellHtml()}${this.accountHtml()}`;
     // the phone's tab bar is redrawn with the rest; the search panel only as it opens or closes, so a redraw while
@@ -272,19 +274,19 @@ class MammothHeader extends HTMLElement {
     l.href = href;
   }
 
-  // someone with one app and no Settings has nowhere to switch to: no caret, no menu
+  // someone with one app has nowhere to switch to: no caret, no menu (Settings is in the account menu)
   canSwitch() {
     const mine = (this.me?.apps || []).filter((a) => a.role);
-    return !this.me || mine.length > 1 || !!this.settingsHref() || this.app === 'umbrella';
+    return !this.me || mine.length > 1 || this.app === 'umbrella';
   }
   switcherHtml() {
     const me = this.me, apps = (me?.apps || APPS.map((a) => ({ app: a }))).filter((a) => !me || a.role);
     const link = (a) => (a.url ? a.url + (a.url.includes('?') ? '&' : '?') + 'from=' + encodeURIComponent(this.app) : '#');
     const rows = apps.map((a) => `<a class="row app-row" role="menuitem" href="${esc(link(a))}">${mark(a.app, { size: 22, dark: isDark(), label: false })}<span class="nm"><b>${esc(a.app)}<i>.</i></b><span>${esc(ABOUT[a.app] || '')}</span></span>
       <span class="side">${a.app === this.app ? '<span class="here">You’re here</span>' : `${a.role ? `<span class="rtag">${esc(String(a.role).replace('_', ' '))}</span>` : ''}${a.waiting ? `<span class="m-count">${a.waiting}</span>` : ''}`}</span></a>`).join('');
-    const to = this.settingsHref();
-    const settings = to ? `<a class="row set" role="menuitem" href="${esc(to)}">${icon('sliders', { size: 16 })}<b style="font-weight:600">Settings</b><span>people, products, rules, email, data</span>${this.settingsCount()}</a>` : '';
-    return `<div class="menu switcher" role="menu" ${this.open === 'switcher' ? '' : 'hidden'}><div class="heads"><span>Your apps</span><span>Waiting on you</span></div>${rows}${settings}</div>`;
+    // the last row goes back to umbrella's app chooser, every app's animation playing (Settings is in the account menu)
+    const home = this.app === 'umbrella' ? '' : `<a class="row set" role="menuitem" href="${esc(`${this.umbrella}/?apps&from=${encodeURIComponent(this.app)}`)}">${mark('umbrella', { size: 16, dark: isDark(), label: false })}<b style="font-weight:600">umbrella<i style="font-style:normal;color:var(--m-navy)">.</i></b><span>all your apps</span></a>`;
+    return `<div class="menu switcher" role="menu" ${this.open === 'switcher' ? '' : 'hidden'}><div class="heads"><span>Your apps</span><span>Waiting on you</span></div>${rows}${home}</div>`;
   }
   bellHtml() {
     const items = this.notes || [];

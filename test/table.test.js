@@ -35,3 +35,25 @@ test('rows are put in order and filtered by what a cell contains', () => {
   assert.equal(matches('Heavy Hitters', ' hit '), true);
   assert.deepEqual(distinctValues(['b', 'a', 'a', '—', '']), ['a', 'b']);
 });
+
+test('a column filter keeps the ticked values, or figures between a min and a max', async () => {
+  const { passes, isOn, columnKind, valueCounts } = await import('../src/table.js');
+  assert.equal(passes('Heavy Hitters', { keep: ['Heavy Hitters', 'Almora'] }), true);
+  assert.equal(passes('Papa & Barkley', { keep: ['Heavy Hitters'] }), false);
+  assert.equal(passes('—', { keep: [''] }), true, 'a blank is the empty value');
+  assert.equal(passes('$4.5k', { min: 1000, max: 5000 }), true);
+  assert.equal(passes('$6.1k', { min: 1000, max: 5000 }), false);
+  assert.equal(passes('·', { min: 0 }), false, 'a blank is never in a range');
+  assert.equal(passes('anything', null), true);
+  assert.equal(passes('1g ULTRA Carts', 'ultra'), true, 'typed text still means contains');
+  assert.equal(isOn({ keep: [] }), true, 'nothing ticked hides every row');
+  assert.equal(isOn({ min: null, max: null }), false);
+  assert.equal(columnKind(['12', '$4.5k', '—', '7%', '3', 'x']), 'number');
+  assert.equal(columnKind(['core', 'leads', '3']), 'text');
+  assert.deepEqual(valueCounts(['b', 'a', 'a', '—', '10', '9']), [{ v: '9', n: 1 }, { v: '10', n: 1 }, { v: 'a', n: 2 }, { v: 'b', n: 1 }, { v: '', n: 1 }]);
+});
+test('arrange takes list and range filters', async () => {
+  const { arrange } = await import('../src/table.js');
+  const rows = [{ cells: ['a', '5'] }, { cells: ['b', '50'] }, { cells: ['a', '500'] }];
+  assert.deepEqual(arrange(rows, { filters: { 0: { keep: ['a'] }, 1: { max: 100 } } }).filter((x) => x.keep).map((x) => x.i), [0]);
+});

@@ -23,6 +23,8 @@ import { MODES, MODE_SAID, DAYS, DAY_SAID, daysSaid, timeSaid, addressList } fro
 import { note } from './header.js';
 import { appPages, appPageHref } from './app-settings.js';
 import { face } from './src/face.js';
+import { passes, isOn, valueCounts } from './src/table.js';
+import { headCell, colButton, openColMenu } from './colmenu.js';
 
 export const SHARED = Object.freeze({ people: 'People', email: 'Email', reps: 'Reps', repmap: 'Rep mapping', outbox: 'Outbox', viewers: 'Viewer stats', activity: 'Activity', health: 'Data health' });
 // the shared pages umbrella draws, opened in umbrella from any app: Reps and Rep mapping are umbrella's own (one list for
@@ -254,7 +256,7 @@ ${s.apps.map((a) => this.appHtml(a)).join('')}
 
 /* ---------- People: one list, a role per app ---------- */
 class People extends HTMLElement {
-  constructor() { super(); this.s = { people: [], requests: [], apps: [], roles: {}, canEdit: false, filter: { name: '', apps: {} }, sort: { by: 'name', dir: 1 } }; }
+  constructor() { super(); this.s = { people: [], requests: [], apps: [], roles: {}, canEdit: false, filter: {}, sort: { by: 'name', dir: 1 } }; }
   get app() { return this.getAttribute('app') || ''; }
   // React 19 sets a custom element's props as properties: app={...} lands here rather than throwing on a getter alone
   set app(v) { if (v != null && v !== this.getAttribute('app')) this.setAttribute('app', String(v)); }
@@ -267,18 +269,21 @@ class People extends HTMLElement {
     // this app's column first
     if (this.app && this.s.apps.includes(this.app)) this.s.apps = [this.app, ...this.s.apps.filter((a) => a !== this.app)];
     this.draw();
-    this.addEventListener('input', (e) => { if (e.target.dataset.filter === 'name') { this.s.filter.name = e.target.value; this.redrawRows(false); } });
     this.addEventListener('change', (e) => this.onChange(e));
     this.addEventListener('click', (e) => this.onClick(e));
   }
   offIn(p, app) { return !!p.off?.[app]; }
+  // a person as one value in a column's filter list (the header's menu): name, their role in an app, Sales Ops, on
+  colValue(p, k) {
+    if (k === 'name') return p.name || p.email;
+    if (k === 'owner') return p.owner ? 'Yes' : 'No';
+    if (k === 'on') return p.active ? 'Yes' : 'No';
+    const app = k.slice(4), r = p.roles[app];
+    return r ? `${r.replace('_', ' ')}${this.offIn(p, app) ? ' (switched off)' : ''}` : 'No access';
+  }
   filtered() {
-    const f = this.s.filter, q = f.name.trim().toLowerCase();
-    let xs = this.s.people.filter((p) => !q || (p.name || '').toLowerCase().includes(q) || p.email.includes(q));
-    for (const [app, v] of Object.entries(f.apps)) {
-      if (!v) continue;
-      xs = xs.filter((p) => (v === 'any' ? !!p.roles[app] : v === 'none' ? !p.roles[app] : v === 'off' ? this.offIn(p, app) : p.roles[app] === v));
-    }
+    const fs = Object.entries(this.s.filter).filter(([, f]) => isOn(f));
+    let xs = this.s.people.filter((p) => fs.every(([k, f]) => passes(this.colValue(p, k), f)));
     const { by, dir } = this.s.sort;
     return xs.sort((a, b) => (by === 'seen' ? dir * ((Date.parse(b.seen_at || 0) || 0) - (Date.parse(a.seen_at || 0) || 0)) : dir * (a.name || a.email).localeCompare(b.name || b.email)));
   }
@@ -300,15 +305,23 @@ class People extends HTMLElement {
   }
   head() {
     const f = this.s.filter, s = this.s.sort;
-    const arrow = (k) => (s.by === k ? icon('sort', { size: 11 }) : '');
+    const dir = (k) => (s.by === k ? (s.dir < 0 ? 'desc' : 'asc') : null);
+    const only = (k, label, extra = '') => `<div class="th m-colhead">${extra}<span>${esc(label)}</span>${colButton({ key: k, label, on: isOn(f[k]) })}</div>`;
     return `<tr>
-    <th><div class="th"><button class="sortbtn" data-sort="name">Person ${arrow('name')}</button></div><input type="search" placeholder="Filter" data-filter="name" value="${esc(f.name)}" aria-label="Filter people"></th>
-    ${this.s.apps.map((a) => `<th><div class="th">${mark(a, { size: 14, label: false })}${a}</div><select data-filter-app="${a}" aria-label="Filter by ${a}">
-      <option value="">All</option><option value="any"${f.apps[a] === 'any' ? ' selected' : ''}>In ${a}</option><option value="none"${f.apps[a] === 'none' ? ' selected' : ''}>Not in ${a}</option><option value="off"${f.apps[a] === 'off' ? ' selected' : ''}>Off for ${a}</option>
-      ${this.s.roles[a].map((r) => `<option value="${r}"${f.apps[a] === r ? ' selected' : ''}>${esc(r.replace('_', ' '))}</option>`).join('')}</select></th>`).join('')}
-    <th><div class="th">Sales Ops</div><div class="thpad"></div></th>
-    <th><div class="th"><button class="sortbtn" data-sort="seen">Last in ${arrow('seen')}</button></div><div class="thpad"></div></th>
-    <th><div class="th">On</div><div class="thpad"></div></th></tr>`;
+    <th>${headCell({ key: 'name', label: 'Person', sort: dir('name'), on: isOn(f.name) })}</th>
+    ${this.s.apps.map((a) => `<th>${only(`app:${a}`, a, mark(a, { size: 14, label: false }))}</th>`).join('')}
+    <th>${only('owner', 'Sales Ops')}</th>
+    <th>${headCell({ key: 'seen', label: 'Last in', sort: dir('seen'), menu: false })}</th>
+    <th>${only('on', 'On')}</th></tr>`;
+  }
+  openMenu(btn) {
+    const k = btn.dataset.colmenu, label = k.startsWith('app:') ? k.slice(4) : k === 'name' ? 'Person' : k === 'owner' ? 'Sales Ops' : 'On';
+    openColMenu(btn, {
+      label, values: valueCounts(this.s.people.map((p) => this.colValue(p, k))), filter: this.s.filter[k], sortable: k === 'name',
+      sort: k === 'name' && this.s.sort.by === 'name' ? (this.s.sort.dir < 0 ? 'desc' : 'asc') : null,
+      onSort: (d) => { this.s.sort = { by: 'name', dir: d === 'desc' ? -1 : 1 }; this.redrawRows(); },
+      onFilter: (fv) => { if (fv) this.s.filter[k] = fv; else delete this.s.filter[k]; this.redrawRows(); this.querySelector(`[data-colmenu="${CSS.escape(k)}"]`)?.focus(); },
+    });
   }
   requestsHtml() {
     if (!this.s.canEdit || !this.s.requests.length) return '';
@@ -353,7 +366,6 @@ class People extends HTMLElement {
   }
   onChange(e) {
     const t = e.target;
-    if (t.dataset.filterApp) { this.s.filter.apps[t.dataset.filterApp] = t.value; this.redrawRows(false); return; }
     if (t.classList.contains('role') && this.s.canEdit) {
       const p = this.s.people.find((x) => x.email === t.dataset.email), app = t.dataset.app;
       const roles = { ...p.roles, [app]: t.value || undefined };
@@ -365,6 +377,7 @@ class People extends HTMLElement {
     const t = e.target.closest('button');
     if (!t || !this.contains(t)) return;
     const S = this.s, find = (email) => S.people.find((x) => x.email === email);
+    if (t.dataset.colmenu) { this.openMenu(t); return; }
     if (t.dataset.sort) { S.sort = { by: t.dataset.sort, dir: S.sort.by === t.dataset.sort ? -S.sort.dir : 1 }; this.redrawRows(); return; }
     if (!S.canEdit) return;
     if (t.dataset.owner) { const p = find(t.dataset.owner); this.save(p.email, { owner: !p.owner }, { say: `${p.name || p.email} ${p.owner ? 'is no longer Sales Ops' : 'is Sales Ops'}.`, undoTo: (b) => ({ owner: b.owner }) }); return; }
@@ -412,7 +425,7 @@ class Changes extends HTMLElement {
   async connectedCallback() {
     if (this.started) return;
     this.started = true;
-    this.f = { who: '', what: '', app: '' };
+    this.f = {};
     this.innerHTML = '<div class="m-skeleton" style="height:18px;width:40%"></div>';
     try {
       // an owner sees every app's changes; anyone else, this app's (umbrella says which)
@@ -421,27 +434,33 @@ class Changes extends HTMLElement {
       catch (e) { if (e.status !== 403 || !this.app) throw e; r = await call('GET', `/api/activity?app=${encodeURIComponent(this.app)}&limit=500`); this.all = false; }
       this.items = r.items || [];
     } catch (e) { this.innerHTML = `<div class="m-band" role="alert">${esc(e.message)}</div>`; return; }
-    if (this.all && this.app) this.f.app = this.app;
+    if (this.all && this.app) this.f.app = { keep: [this.app] };
     this.draw();
-    this.addEventListener('input', (e) => { const k = e.target.dataset.f; if (k) { this.f[k] = e.target.value; this.querySelector('tbody').innerHTML = this.rows(); } });
-    this.addEventListener('change', (e) => { const k = e.target.dataset.f; if (k) { this.f[k] = e.target.value; this.querySelector('tbody').innerHTML = this.rows(); } });
+    this.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-colmenu]');
+      if (!b) return;
+      const k = b.dataset.colmenu;
+      openColMenu(b, { label: CHANGE_COLS[k], sortable: false, values: valueCounts(this.items.map((i) => changeValue(i, k))), filter: this.f[k],
+        onFilter: (fv) => { if (fv) this.f[k] = fv; else delete this.f[k]; this.draw(); this.querySelector(`[data-colmenu="${k}"]`)?.focus(); } });
+    });
   }
   rows() {
-    const f = this.f, w = f.who.toLowerCase(), q = f.what.toLowerCase();
-    const xs = this.items.filter((i) => (!f.app || i.app === f.app) && (!w || String(i.by).toLowerCase().includes(w)) && (!q || `${i.what} ${i.target || ''}`.toLowerCase().includes(q)));
+    const fs = Object.entries(this.f).filter(([, f]) => isOn(f));
+    const xs = this.items.filter((i) => fs.every(([k, f]) => passes(changeValue(i, k), f)));
     if (!xs.length) return `<tr><td colspan="4"><div class="m-empty"><div class="m-empty__title">Nothing yet</div>Changes show here as they're made.</div></td></tr>`;
     return xs.map((i) => `<tr><td class="when" title="${esc(day(i.at, { weekday: true }))}">${esc(ago(i.at))}</td><td>${esc(i.by)}</td><td><span class="m-set__app">${mark(i.app, { size: 14, label: false })}${esc(i.app)}</span></td>
       <td>${esc(i.what)} ${i.target ? (i.href ? `<a href="${esc(i.href)}"><b>${esc(i.target)}</b></a>` : `<b>${esc(i.target)}</b>`) : ''}${diff(i)}</td></tr>`).join('');
   }
   draw() {
-    const apps = [...new Set(this.items.map((i) => i.app))].sort();
-    const appHead = this.all ? `<select data-f="app" aria-label="Filter by app"><option value="">Every app</option>${apps.map((a) => `<option value="${esc(a)}"${a === this.f.app ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>` : '<div class="thpad"></div>';
+    const col = (k) => `<th><div class="th m-colhead"><span>${CHANGE_COLS[k]}</span>${colButton({ key: k, label: CHANGE_COLS[k], on: isOn(this.f[k]) })}</div></th>`;
     this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">changes</h2></div>
     <p class="m-set__lede">${this.all ? 'Every change in every app, newest first.' : `Every change in ${esc(this.app)}, newest first.`}</p>
-    <div class="m-set__scroll"><table class="m-grid"><thead><tr><th><div class="th">When</div><div class="thpad"></div></th><th><div class="th">Who</div><input type="search" placeholder="Filter" data-f="who" aria-label="Filter by who"></th>
-      <th><div class="th">App</div>${appHead}</th><th><div class="th">What</div><input type="search" placeholder="Filter" data-f="what" aria-label="Filter by what"></th></tr></thead><tbody>${this.rows()}</tbody></table></div>`;
+    <div class="m-set__scroll"><table class="m-grid"><thead><tr><th><div class="th">When</div></th>${col('who')}${this.all ? col('app') : '<th><div class="th">App</div></th>'}${col('what')}</tr></thead><tbody>${this.rows()}</tbody></table></div>`;
   }
 }
+// the columns of the log a header's menu filters, and a change as one value in each
+const CHANGE_COLS = { who: 'Who', app: 'App', what: 'What' };
+const changeValue = (i, k) => (k === 'who' ? String(i.by ?? '') : k === 'app' ? String(i.app ?? '') : String(i.what ?? ''));
 // what a change to the people list changed: roles, switched on or off, Sales Ops
 function diff(i) {
   const rolesOf = (x) => (!x?.roles ? {} : Array.isArray(x.roles) ? Object.fromEntries(x.roles.map((r) => [r.app, r.role])) : x.roles);

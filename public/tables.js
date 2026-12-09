@@ -2,9 +2,9 @@
 // the headers, not in buttons beside the table). One script, loaded with the header (/kit/v1/tables.js), for the table
 // every app draws from the design system: .tbl > .tr.th > .c, then .tr rows with the same cells.
 //
-// A header with words in it sorts: once up, twice down, a third time back to the table's own order. Its funnel opens
-// a filter under it (the rows whose cell contains what is typed, the column's values offered as you type). A filtered
-// table says how many rows match. Rows are put in order with CSS (order) and hidden with an attribute, never moved or
+// A header with words in it sorts: once up, twice down, a third time back to the table's own order. The icon beside
+// its name opens the column's menu (colmenu.js, a spreadsheet's: sort, then the column's values to tick, or a min and
+// max for figures). A filtered table says how many rows match. Rows are put in order with CSS (order) and hidden with an attribute, never moved or
 // removed, so the app that drew them (React or its own code) goes on owning them; when the app draws a table again its
 // sort and filter are put back.
 //
@@ -13,28 +13,23 @@
 // tree of brands, lines and SKUs), and any table or header cell marked data-plain. window.mammothTables may add
 // { skip: 'selectors', band: 'selectors of section rows, hidden while sorted', follow: 'rows that travel with the
 // row above' }.
-import { sortValue, compareValues, matches, distinctValues, nextSort } from './src/table.js';
+import { sortValue, compareValues, passes, isOn, columnKind, valueCounts, nextSort } from './src/table.js';
+import { colButton, openColMenu, closeColMenu } from './colmenu.js';
 
 const CSS = `
 .tbl[data-mt-on] { display: flex; flex-direction: column; }
 .tbl[data-mt-on] > [data-mt-out] { display: none !important; }
 .tbl > .tr.th > .c[data-mt] { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; cursor: pointer; user-select: none; }
 .tbl > .tr.th > .c.n[data-mt] { justify-content: flex-end; }
-/* a column of figures keeps its label flush right, over the figures: its arrow and funnel sit before the label */
-.tbl > .tr.th > .c.n[data-mt] > .mt-arrow, .tbl > .tr.th > .c.n[data-mt] > .mt-funnel { order: -1; }
+/* a column of figures keeps its label flush right, over the figures: its arrow and icon sit before the label */
+.tbl > .tr.th > .c.n[data-mt] > .mt-arrow, .tbl > .tr.th > .c.n[data-mt] > .m-colbtn { order: -1; }
 .tbl > .tr.th > .c[data-mt]:hover, .tbl > .tr.th > .c[data-mt][data-mt-dir] { color: var(--m-ink, #000); }
-.mt-arrow { font-size: 8px; display: none; }
+.mt-arrow { font-size: 8px; display: none; color: var(--m-navy, #24337a); }
 .c[data-mt][data-mt-dir] > .mt-arrow { display: inline; }
-.mt-funnel { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 16px; cursor: pointer; color: var(--m-grey, #9a9da4); opacity: 0; transition: opacity .12s; }
-.tr.th:hover .mt-funnel, .mt-funnel[aria-expanded="true"], .mt-funnel:focus-visible { opacity: 1; }
-.mt-funnel:hover, .mt-funnel[aria-expanded="true"] { color: var(--m-navy, #24337a); }
-.mt-in { flex: 1 0 100%; width: 100%; min-width: 64px; box-sizing: border-box; padding: 3px 6px; border: 1px solid var(--m-line, #d9dbdf); background: var(--m-card, #fff); color: var(--m-ink, #000); font: 400 12px/1.3 var(--m-sans, 'Public Sans', sans-serif); letter-spacing: 0; text-transform: none; cursor: text; }
-.mt-in:focus { outline: none; box-shadow: var(--m-focus, 0 0 0 2px #fff, 0 0 0 4px #24337a); }
 .mt-count { flex: 1 0 100%; font-size: 10px; letter-spacing: .08em; color: var(--m-navy, #24337a); }
 .c.n > .mt-count { text-align: right; }
-@media (hover: none) { .mt-funnel { opacity: 1; } }
+
 `;
-const FUNNEL = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 3.5h11l-4.2 5v4l-2.6 1.2V8.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const OWN = 'button, input, select, textarea, a[href], [role="switch"], .thc';
 const MORE = /\b(show|see|load) (all|\d[\d,]*) ?(more|of)?\b|\bmore of\b/i;
 
@@ -61,9 +56,9 @@ function sortText(cell) {
 // a header cell's own words, without what this script put in it
 const labelOf = (cell) => squash([...cell.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains('mt'))).map((n) => n.textContent).join(''));
 
-const states = new Map();   // table key -> { sort, filters: { col: text }, open: Set<col> }
-const stateOf = (key) => { let s = states.get(key); if (!s) states.set(key, (s = { sort: null, filters: {}, open: new Set() })); return s; };
-const filtering = (s) => Object.values(s.filters).some((v) => String(v).trim());
+const states = new Map();   // table key -> { sort, filters: { col: filter } }
+const stateOf = (key) => { let s = states.get(key); if (!s) states.set(key, (s = { sort: null, filters: {} })); return s; };
+const filtering = (s) => Object.values(s.filters).some(isOn);
 const tooled = (s) => !!s.sort || filtering(s);
 
 // The table as this script reads it, or null where it is left alone.
@@ -110,14 +105,12 @@ function keyOf(tbl, heads) {
 
 // a header cell with words in it and nothing of the app's own to press (a select-all box, an info button)
 const usable = (h) => !!labelOf(h) && !h.hasAttribute('data-plain') && ![...h.querySelectorAll(OWN)].some((x) => !x.classList.contains('mt'));
-let serial = 0;
 function dress(tbl, t, s) {
   const first = t.heads.findIndex(usable);
   t.heads.forEach((h, i) => {
     const label = labelOf(h);
     if (!usable(h)) return;
-    const dir = s.sort?.col === i ? s.sort.dir : null;
-    const q = s.filters[i] ?? '', open = s.open.has(i) || !!q;
+    const dir = s.sort?.col === i ? s.sort.dir : null, on = isOn(s.filters[i]);
     if (!h.hasAttribute('data-mt')) { h.setAttribute('data-mt', ''); h.tabIndex = 0; }
     h.dataset.mtCol = String(i);
     if (dir) h.dataset.mtDir = dir; else delete h.dataset.mtDir;
@@ -127,21 +120,17 @@ function dress(tbl, t, s) {
     if (!arrow) { arrow = Object.assign(document.createElement('span'), { className: 'mt mt-arrow' }); arrow.setAttribute('aria-hidden', 'true'); h.appendChild(arrow); }
     const mark = dir === 'desc' ? '▼' : '▲';
     if (arrow.textContent !== mark) arrow.textContent = mark;
-    let funnel = h.querySelector(':scope > .mt-funnel');
-    if (!funnel) { funnel = Object.assign(document.createElement('button'), { type: 'button', className: 'mt mt-funnel', innerHTML: FUNNEL }); h.appendChild(funnel); }
-    funnel.setAttribute('aria-label', open ? `Stop filtering by ${label}` : `Filter by ${label}`);
-    funnel.setAttribute('aria-expanded', String(open));
-    let input = h.querySelector(':scope > .mt-in'), list = h.querySelector(':scope > datalist.mt');
-    if (open && !input) {
-      const id = `mt-values-${serial += 1}`;
-      input = Object.assign(document.createElement('input'), { className: 'mt mt-in', placeholder: 'contains', value: q });
-      input.setAttribute('aria-label', `${label} contains`);
-      input.setAttribute('list', id);
-      list = Object.assign(document.createElement('datalist'), { className: 'mt', id });
-      list.innerHTML = distinctValues(t.groups.map((g) => sortText(cellsOf(g.lead)[i]))).map((v) => `<option value="${v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></option>`).join('');
-      h.append(input, list);
-    } else if (!open && input) { input.remove(); list?.remove(); }
-    else if (input && input.value !== q && document.activeElement !== input) input.value = q;
+    // the menu's icon, drawn again only when what it shows changes (so an open menu keeps its anchor)
+    const sig = `${on ? 'f' : ''}${dir || ''}`;
+    let btn = h.querySelector(':scope > .m-colbtn');
+    if (!btn || btn.dataset.mtSig !== sig) {
+      const tmp = document.createElement('span');
+      tmp.innerHTML = colButton({ key: String(i), label, sort: dir, on });
+      const fresh = tmp.firstElementChild;
+      fresh.classList.add('mt');
+      fresh.dataset.mtSig = sig;
+      if (btn) btn.replaceWith(fresh); else h.appendChild(fresh);
+    }
     let count = h.querySelector(':scope > .mt-count');
     const said = i === first && filtering(s) ? `${t.shown.toLocaleString('en-US')} of ${t.groups.length.toLocaleString('en-US')}` : '';
     if (said && !count) { count = Object.assign(document.createElement('span'), { className: 'mt mt-count' }); h.appendChild(count); }
@@ -165,8 +154,9 @@ function arrangeRows(tbl, t, s) {
     if (out !== el.hasAttribute('data-mt-out')) el.toggleAttribute('data-mt-out', out);
   };
   if (!on) { for (const el of tbl.children) put(el, '', false); t.shown = t.groups.length; return; }
-  const fs = Object.entries(s.filters).filter(([, q]) => String(q).trim()).map(([c, q]) => [Number(c), q]);
-  let list = t.groups.map((g, i) => ({ g, i, cells: cellsOf(g.lead) })).map((x) => ({ ...x, keep: fs.every(([c, q]) => matches(cellText(x.cells[c]), q)) }));
+  const fs = Object.entries(s.filters).filter(([, q]) => isOn(q)).map(([c, q]) => [Number(c), q]);
+  // a list filter matches what the column's values were read as (sortText); a typed one (older states) the whole cell
+  let list = t.groups.map((g, i) => ({ g, i, cells: cellsOf(g.lead) })).map((x) => ({ ...x, keep: fs.every(([c, q]) => passes(typeof q === 'string' ? cellText(x.cells[c]) : sortText(x.cells[c]), q)) }));
   if (s.sort) {
     const { col, dir } = s.sort;
     list = list.map((x) => ({ ...x, k: sortValue(sortText(x.cells[col])) })).sort((a, b) => compareValues(a.k, b.k, dir) || a.i - b.i);
@@ -185,6 +175,7 @@ function tend(tbl) {
   const s = stateOf(key);
   arrangeRows(tbl, t, s);
   dress(tbl, t, s);
+  tbl._mt = t;
 }
 
 export function tendAll(root = document) { for (const tbl of root.querySelectorAll('.tbl')) { try { tend(tbl); } catch (e) { console.error('tables:', e); } } }
@@ -205,31 +196,31 @@ export function start() {
     const target = e.target instanceof Element ? e.target : null;
     const x = target && colOf(target);
     if (!x || !x.tbl) return;
-    if (target.closest('.mt-in')) return;
-    if (target.closest('.mt-funnel')) {
+    if (target.closest('.m-colbtn')) {
       e.preventDefault(); e.stopPropagation();
-      act(x.tbl, (s) => { if (s.open.has(x.col) || s.filters[x.col]) { s.open.delete(x.col); delete s.filters[x.col]; } else s.open.add(x.col); });
-      x.h.querySelector(':scope > .mt-in')?.focus();
+      const t = x.tbl._mt || read(x.tbl);
+      if (!t) return;
+      const key = x.tbl.dataset.mtKey, s = stateOf(key), texts = t.groups.map((g) => sortText(cellsOf(g.lead)[x.col]));
+      openColMenu(target.closest('.m-colbtn'), {
+        label: labelOf(x.h), kind: columnKind(texts), values: valueCounts(texts),
+        sort: s.sort?.col === x.col ? s.sort.dir : null, filter: s.filters[x.col],
+        onSort: (dir) => act(x.tbl, (st) => { st.sort = dir ? { col: x.col, dir } : null; }),
+        onFilter: (f) => act(x.tbl, (st) => { if (f) st.filters[x.col] = f; else delete st.filters[x.col]; }),
+      });
       return;
     }
+    closeColMenu();
     act(x.tbl, (s) => { s.sort = nextSort(s.sort, x.col); });
   });
   document.addEventListener('keydown', (e) => {
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
-    if (target.classList.contains('mt-in') && e.key === 'Escape') { const x = colOf(target); if (x?.tbl) { act(x.tbl, (s) => { s.open.delete(x.col); delete s.filters[x.col]; }); x.h.focus(); } return; }
     if (target.matches('.c[data-mt]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const x = colOf(target); if (x?.tbl) act(x.tbl, (s) => { s.sort = nextSort(s.sort, x.col); }); }
-  });
-  document.addEventListener('input', (e) => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (!target?.classList.contains('mt-in')) return;
-    const x = colOf(target);
-    if (x?.tbl) act(x.tbl, (s) => { s.filters[x.col] = target.value; });
   });
   // tables the app draws, or draws again: looked over a moment after the page stops changing
   let timer = 0;
   const soon = () => { if (!timer) timer = setTimeout(() => { timer = 0; tendAll(); }, 120); };
-  const ours = (n) => n.nodeType === 1 && n.classList.contains('mt');
+  const ours = (n) => n.nodeType === 1 && (n.classList.contains('mt') || n.classList.contains('m-colmenu'));
   new MutationObserver((ms) => { if (ms.some((m) => !(m.target instanceof Element && m.target.closest('.mt')) && [...m.addedNodes, ...m.removedNodes].some((n) => !ours(n)))) soon(); })
     .observe(document.body, { childList: true, subtree: true });
   tendAll();
