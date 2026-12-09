@@ -148,10 +148,15 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .dark { position: absolute; inset: 0; background: #000; display: none; align-items: center; gap: 16px; padding: 0 20px; z-index: 20; }
 .dark .word { color: #fff; } .dark .word i { color: var(--m-blue); }
 .dark .anim { margin-left: auto; width: 230px; }
-:host(.switching) .dark { display: flex; animation: hdrDark 7.5s ease-in-out 1 both; }
-:host(.switching) .live { animation: hdrNew 7.5s ease-in-out 1 both; }
-@keyframes hdrNew { 0%, 83% { opacity: 0 } 90%, 100% { opacity: 1 } }
-@keyframes hdrDark { 0%, 2% { opacity: 1 } 77% { opacity: 1 } 84%, 100% { opacity: 0 } }
+:host(.switching) .dark { display: flex; animation: mSwDark 7.5s ease-in-out 1 both; }
+:host(.switching) .live { animation: mSwNew 7.5s ease-in-out 1 both; }
+/* the new header fades in under the dark one (z-index 20) before the dark fades, so the bar is never blank (Dec 9) */
+/* own names: SWITCH_CSS (the switcher's demo loop) also defines hdrNew and hdrDark, and comes later in the sheet */
+@keyframes mSwNew { 0%, 74% { opacity: 0 } 78%, 100% { opacity: 1 } }
+@keyframes mSwDark { 0%, 80% { opacity: 1 } 88%, 100% { opacity: 0 } }
+/* leaving through the switcher: the bar goes dark at once while the page fades out */
+:host(.leaving) .dark { display: flex; animation: none; opacity: 1; }
+:host(.leaving) .dark > :not(.logo) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { :host(.switching) .dark { display: none; } :host(.switching) .live { animation: none; } }
 /* what changes (the name, tabs, icons, menus) is drawn inside .live; the dark switch beside it is drawn once and never
    again, so a redraw mid-switch (umbrella answering, the app setting its Settings address) can't start the switch over */
@@ -198,11 +203,16 @@ class MammothHeader extends HTMLElement {
   <div class="live"></div>
 </div>
 <div class="foot"></div>`;
+    document.documentElement.classList.add('m-header');   // the page's stand-in bar (before the header is here) can go
     this.live = this.shadowRoot.querySelector('.live');
     this.foot = this.shadowRoot.querySelector('.foot');
     this.shadowRoot.addEventListener('click', (e) => {
       // a link in a menu or the search (Settings, a notification, an app, a result) closes it once the click has gone
       // through: in an app that changes screen without loading a page, it would otherwise stay open over the new screen
+      const go = e.target.closest?.('.switcher a.app-row, .switcher a.set');
+      if (go && go.getAttribute('href') !== '#' && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && !go.querySelector('.here')) {
+        e.preventDefault(); this.leave(go.href); return;
+      }
       if (e.target.closest?.('.menu a, .panel a')) { setTimeout(() => this.close(), 0); return; }
       // only the header's own buttons: an app's tabs placed in it (core's Leadership and Team, data-act="nav") are the
       // app's, and their click must go on to the app (stopped here, Team did nothing, Dec 8)
@@ -242,12 +252,27 @@ class MammothHeader extends HTMLElement {
     } catch { this.themeUnsaved = true; }   // kept on this computer all the same (the cookie); sent again at the next refresh
   }
 
+  // the switch out: the bar goes dark and the page fades (html.m-leaving, kit.css), then the next app loads; the page comes
+  // back as it was if the browser brings it back from its cache (Back)
+  leave(href) {
+    this.close();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.href = href; return; }
+    document.documentElement.classList.add('m-leaving');
+    this.classList.add('leaving');
+    setTimeout(() => { location.href = href; }, 220);
+    addEventListener('pageshow', (e) => { if (e.persisted) { document.documentElement.classList.remove('m-leaving'); this.classList.remove('leaving'); } }, { once: true });
+  }
+
   playSwitch() {
     // the switcher's links carry ?from=<app> (each app is its own site, so nothing else is shared between them)
     const u = new URL(location.href), from = u.searchParams.get('from');
     if (from) { u.searchParams.delete('from'); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); }
-    if (!from || from === this.app || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const root = document.documentElement;
+    if (!from || from === this.app || matchMedia('(prefers-reduced-motion: reduce)').matches) { root.classList.remove('m-arriving'); return; }
+    root.classList.add('m-arriving');
     this.classList.add('switching');
+    // the page's content fades in with the new header (mSwNew, at 74% of 7.5 s), not before it
+    setTimeout(() => root.classList.remove('m-arriving'), 5550);
     setTimeout(() => this.classList.remove('switching'), 7600);
   }
 

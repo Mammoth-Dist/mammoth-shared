@@ -487,3 +487,13 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
   .m-mail__whobox { padding: 4px 12px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .m-mail__open svg { transition: none; } }
+
+/* App switches (Dec 9): leaving, the page fades out under a dark bar; arriving, the page's content waits until the new
+   header builds in, then fades in. html.m-arriving is set by each app's page before it first paints (when the address
+   has ?from=), so the content never flashes; the header takes it off. */
+html body > :not(mammoth-header) { transition: opacity .45s ease-out; }
+html.m-arriving body > :not(mammoth-header) { opacity: 0; }
+html.m-leaving body > :not(mammoth-header) { opacity: 0; transition-duration: .2s; }
+mammoth-header:not(:defined) { display: block; height: 56px; border-bottom: 1px solid var(--m-line); background: var(--m-card); }
+html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #000; }
+@media (prefers-reduced-motion: reduce) { html body > :not(mammoth-header) { transition: none; } }
