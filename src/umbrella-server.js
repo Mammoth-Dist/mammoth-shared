@@ -199,6 +199,30 @@ export async function answerSettings({ method, header, body, secret, app, person
 }
 
 /**
+ * The morning email (Dec 9): umbrella asks each app, with the app's key, for its cards today, POST { op: 'cards', day },
+ * and tells it afterwards how each went, POST { op: 'sent', results }. The app makes its cards after its own mode, days
+ * and invites (morning.js has a card's shape) and keeps its own outbox; nothing here sends.
+ * @param {{ method: string, header: (name: string) => string | null, body: unknown, secret: string, app: string,
+ *   cards: (day: string) => Promise<any[]>, sent?: (results: any[], day: string) => Promise<void> }} o
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+export async function answerMorning({ method, header, body, secret, app, cards, sent }) {
+  if (!checkAppKey(header('x-umbrella-key'), secret, app)) return { status: 401, body: { error: 'This request is not from umbrella.' } };
+  if (method !== 'POST') return { status: 405, body: { error: 'Cards or results only.' } };
+  const b = body && typeof body === 'object' ? body : {};
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(b.day || '')) ? String(b.day) : null;
+  if (!day) return { status: 400, body: { error: 'Which day: YYYY-MM-DD.' } };
+  try {
+    if (b.op === 'cards') return { status: 200, body: { cards: (await cards(day)) || [] } };
+    if (b.op === 'sent') { if (sent) await sent(Array.isArray(b.results) ? b.results : [], day); return { status: 200, body: { ok: true } }; }
+    return { status: 400, body: { error: 'cards or sent.' } };
+  } catch (e) {
+    const status = Number(e?.status) || 500;
+    return { status, body: { error: e instanceof Error ? e.message : `${app} couldn’t make its cards.` } };
+  }
+}
+
+/**
  * An app's reps as it has them, for umbrella's Settings > Reps, "Bring in from the apps" (Dec 8): umbrella asks with
  * the app's key, and the app answers { reps: [{ email, name, market?, branch?, title?, territory?, reports_to?, active }],
  * names: [{ raw_name, source, maps_to, reps: [email or name], team_name?, confirmed?, note? }] }. Read only.

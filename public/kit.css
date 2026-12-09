@@ -356,3 +356,26 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-app__mini td.n { font-family: var(--m-mono); font-size: 12px; }
 .m-app__detailpart .m-app__hint { margin-top: 6px; }
 .m-app__mini td:first-child { white-space: nowrap; }
+
+/* the morning email's rollout on the Email page, and every person's email to look at before it goes */
+.m-mail__mrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-basis: 100%; }
+.m-mail__acts { display: flex; gap: 8px; margin-left: auto; }
+.m-mail__last { font-size: 12px; color: var(--m-muted); }
+.m-mail__last--bad { color: var(--m-bad); }
+.m-morning { width: min(1040px, 96vw); height: min(820px, 92vh); }
+.m-morning[open] { display: flex; flex-direction: column; }
+.m-morning__head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--m-line); }
+.m-morning__head h2 { margin: 0; font: 600 20px/1.1 var(--m-display); color: var(--m-ink); }
+.m-morning__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px 1fr; }
+.m-morning__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; border-right: 1px solid var(--m-line); }
+.m-morning__list button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 10px 16px; cursor: pointer; border-bottom: 1px solid var(--m-line); }
+.m-morning__list button b { font-weight: 600; color: var(--m-ink); font-size: 13.5px; }
+.m-morning__list button span { font-size: 12px; color: var(--m-muted); }
+.m-morning__list button:hover { background: var(--m-sunken); }
+.m-morning__list button[aria-pressed="true"] { background: var(--m-sunken); box-shadow: inset 3px 0 0 var(--m-navy); }
+.m-morning__list button:focus-visible { box-shadow: var(--m-focus); }
+.m-morning__view { display: flex; flex-direction: column; min-height: 0; }
+.m-morning__subj { padding: 10px 16px; font-size: 12.5px; color: var(--m-muted); border-bottom: 1px solid var(--m-line); }
+.m-morning__view iframe { flex: 1; width: 100%; border: 0; background: #eceef1; }
+.m-morning__problems { grid-column: 1 / -1; }
+@media (max-width: 720px) { .m-morning__body { grid-template-columns: 1fr; } .m-morning__list { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--m-line); } }

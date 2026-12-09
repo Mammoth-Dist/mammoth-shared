@@ -161,9 +161,84 @@ class Email extends HTMLElement {
       : `<span class="m-mail__time">Sends at <b>${esc(timeSaid(s.time))}</b> Pacific</span>`;
     this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">email</h2></div>
 <p class="m-set__lede">Every email the apps send, by app: the app's mode, then each of its emails. Nobody gets an app's emails until they've been sent its invite. Open the list of who gets an email to switch someone on or off.</p>
-<div class="m-mail__morning">${umb()}<div><b>The morning email</b><span>Each app's scheduled emails go out together, under one header, on the days set below.</span></div>${time}</div>
+<div class="m-mail__morning" data-morning>${this.morningHtml(time)}</div>
 ${s.apps.map((a) => this.appHtml(a)).join('')}
 <mammoth-shared-page kind="email" bare></mammoth-shared-page>`;
+  }
+  // The morning email (Dec 9): one email a person gets from umbrella, each app's scheduled emails as cards in it. Sales
+  // Ops roll it out: Dry run (made, sent to no one), Redirect (everyone's to these addresses), Live (everyone, or only
+  // the people listed); Look at today's shows every person's before it goes, and Send now runs it by hand.
+  morningHtml(time) {
+    const m = this.s.morning || { mode: 'dry_run', redirect: [], only: [] }, own = this.s.canTime;
+    const said = { dry_run: 'Made each morning and sent to no one, so you can look first.', redirect: 'Everyone’s goes to these addresses, each subject naming whom it was for.', live: m.only?.length ? 'Only the people listed get theirs; everyone else’s is held.' : 'Everyone gets their own.' }[m.mode];
+    const last = m.last && !m.last.running ? `Last: ${esc(day(m.last.day))}, ${esc(m.last.mode?.replace('_', ' ') || '')} · ${m.last.sent} sent, ${m.last.held} held${m.last.failed ? `, ${m.last.failed} failed` : ''}${(m.last.problems || []).length ? ` · ${esc(m.last.problems[0])}` : ''}` : '';
+    const mode = own
+      ? `<label class="m-mail__field">Mode <select class="m-input" data-mmode aria-label="Morning email mode">${['dry_run', 'redirect', 'live'].map((x) => `<option value="${x}"${x === m.mode ? ' selected' : ''}>${MODE_SAID[x]}</option>`).join('')}</select></label>`
+        + (m.mode === 'redirect' ? `<label class="m-mail__field m-mail__field--grow">Send all to <input class="m-input" data-mredirect value="${esc((m.redirect || []).join(', '))}" placeholder="name@mammoth.org" aria-label="Morning email redirect addresses"></label>` : '')
+        + (m.mode === 'live' ? `<label class="m-mail__field m-mail__field--grow">Only to <input class="m-input" data-monly value="${esc((m.only || []).join(', '))}" placeholder="everyone" aria-label="Send the morning email only to these addresses"></label>` : '')
+      : `<span class="m-mail__said">${esc(MODE_SAID[m.mode])}</span>`;
+    const buttons = own ? `<span class="m-mail__acts"><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-mlook>Look at today’s</button><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-msend${m.canSend || m.mode === 'dry_run' ? '' : ' disabled'} title="${esc(m.sendProblem || 'Run today’s morning email now, as the mode says')}">Send now</button></span>` : '';
+    return `${umb()}<div><b>The morning email</b><span>${esc(said)} Each app's scheduled emails go in it as cards, on the days set below.</span>${last ? `<span class="m-mail__last">${last}</span>` : ''}${m.sendProblem && m.mode !== 'dry_run' ? `<span class="m-mail__last m-mail__last--bad">${esc(m.sendProblem)}</span>` : ''}</div>
+${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
+  }
+  redrawMorning() {
+    const el = this.querySelector('[data-morning]');
+    if (!el) return;
+    const s = this.s;
+    const time = s.canTime
+      ? `<label class="m-mail__time">Sends at <input class="m-input" type="time" step="900" value="${esc(s.time)}" data-time aria-label="Morning email time"> Pacific</label>`
+      : `<span class="m-mail__time">Sends at <b>${esc(timeSaid(s.time))}</b> Pacific</span>`;
+    el.innerHTML = this.morningHtml(time);
+  }
+  async morningChange(change, said) {
+    try {
+      const r = await call('PUT', '/api/email', { app: 'umbrella', ...change });
+      this.s.morning = { ...this.s.morning, ...r };
+      this.redrawMorning();
+      if (said) note(said, { tone: 'ok' });
+    } catch (e) { note(e.message, { tone: 'bad' }); this.redrawMorning(); }
+  }
+  // every person's morning email as they'd get it today: a list down the side, the email beside it
+  async morningLook() {
+    let d = this.querySelector('dialog.m-morning');
+    if (!d) {
+      this.insertAdjacentHTML('beforeend', '<dialog class="m-dialog m-morning"><div class="m-morning__head"><h2>today’s morning email</h2><button type="button" class="m-btn m-btn--quiet m-btn--sm" data-mclose>Close</button></div><div class="m-morning__body"><div class="m-skeleton" style="height:18px;width:40%"></div></div></dialog>');
+      d = this.querySelector('dialog.m-morning');
+      d.addEventListener('click', (e) => {
+        if (e.target === d || e.target.closest('[data-mclose]')) d.close();
+        const b = e.target.closest('[data-mwho]');
+        if (b) this.morningShow(Number(b.dataset.mwho));
+      });
+    }
+    d.showModal();
+    try {
+      this.look = await call('GET', '/api/morning/preview');
+      const L = this.look;
+      const body = d.querySelector('.m-morning__body');
+      if (!L.emails.length) { body.innerHTML = `<div class="m-empty"><div class="m-empty__title">Nobody gets one today</div>No app has a card for anyone ${esc(day(L.day))}.${L.problems.length ? ` ${esc(L.problems.join(' '))}` : ''}</div>`; return; }
+      body.innerHTML = `<ul class="m-morning__list">${L.emails.map((e, i) => `<li><button type="button" data-mwho="${i}" aria-pressed="${i === 0}"><b>${esc(e.name)}</b><span>${esc(e.apps.join(', '))}${e.dry ? ' · Dry run' : ''}${e.held ? ` · held: ${esc(e.held)}` : ''}</span></button></li>`).join('')}</ul>
+<div class="m-morning__view"><div class="m-morning__subj"></div><iframe title="The email" sandbox=""></iframe></div>${L.problems.length ? `<div class="m-band m-morning__problems" role="alert">${esc(L.problems.join(' '))}</div>` : ''}`;
+      this.morningShow(0);
+    } catch (e) { d.querySelector('.m-morning__body').innerHTML = `<div class="m-band" role="alert">${esc(e.message)}</div>`; }
+  }
+  morningShow(i) {
+    const d = this.querySelector('dialog.m-morning'), e = this.look?.emails?.[i];
+    if (!d || !e) return;
+    for (const b of d.querySelectorAll('[data-mwho]')) b.setAttribute('aria-pressed', String(Number(b.dataset.mwho) === i));
+    d.querySelector('.m-morning__subj').textContent = `To ${e.to} · ${e.subject}`;
+    d.querySelector('iframe').srcdoc = e.html;
+  }
+  async morningSend(btn) {
+    const m = this.s.morning || {};
+    const what = { dry_run: 'Run today’s morning email now? It’s on Dry run, so nothing is sent: each card is recorded as held.', redirect: `Send today’s morning email now? Everyone’s goes to ${(m.redirect || []).join(', ')}.`, live: m.only?.length ? `Send today’s morning email now, to the ${m.only.length} people listed?` : 'Send today’s morning email now, to everyone?' }[m.mode];
+    if (!window.confirm(what)) return;
+    btn.disabled = true;
+    try {
+      const r = await call('POST', '/api/morning/send', {});
+      this.s.morning = { ...this.s.morning, last: r };
+      this.redrawMorning();
+      note(`Morning email: ${r.sent} sent, ${r.held} held${r.failed ? `, ${r.failed} failed` : ''}.`, { tone: r.failed ? 'bad' : 'ok' });
+    } catch (e) { note(e.message, { tone: 'bad' }); btn.disabled = false; }
   }
   appHtml(a) {
     const head = `${mark(a.app, { size: 18, label: false })}<span class="m-mail__name">${esc(a.app)}</span>`;
@@ -214,6 +289,8 @@ ${s.apps.map((a) => this.appHtml(a)).join('')}
   onClick(e) {
     const t = e.target.closest('button');
     if (!t || !this.contains(t)) return;
+    if (t.hasAttribute('data-mlook')) { this.morningLook(); return; }
+    if (t.hasAttribute('data-msend')) { this.morningSend(t); return; }
     const app = this.appOf(t), st = this.s.apps.find((a) => a.app === app)?.state;
     const key = t.closest('[data-key]')?.dataset.key, em = st?.emails?.find((x) => x.key === key);
     if (t.hasAttribute('data-who')) { const id = `${app}:${key}`; this.open.has(id) ? this.open.delete(id) : this.open.add(id); this.redrawApp(app); return; }
@@ -236,6 +313,23 @@ ${s.apps.map((a) => this.appHtml(a)).join('')}
       call('PUT', '/api/email', { app: 'umbrella', time: t.value })
         .then((r) => { this.s.time = r.time; note(`The morning email goes at ${timeSaid(r.time)}.`, { tone: 'ok' }); })
         .catch((err) => { t.value = this.s.time; note(err.message, { tone: 'bad' }); });
+      return;
+    }
+    if (t.matches('[data-mmode]')) {
+      const m = this.s.morning || {};
+      if (t.value === 'redirect' && !(m.redirect || []).length) { m.mode = 'redirect'; this.redrawMorning(); this.querySelector('[data-mredirect]')?.focus(); return; }
+      this.morningChange({ mode: t.value }, `The morning email is on ${MODE_SAID[t.value]}.`);
+      return;
+    }
+    if (t.matches('[data-mredirect]')) {
+      const list = addressList(t.value);
+      if (!list.length) { note('Give at least one address to send to.', { tone: 'bad' }); return; }
+      this.morningChange({ redirect: t.value, mode: 'redirect' }, `The morning email goes to ${list.join(', ')}.`);
+      return;
+    }
+    if (t.matches('[data-monly]')) {
+      const list = addressList(t.value);
+      this.morningChange({ only: t.value }, list.length ? `The morning email goes to ${list.length} ${list.length === 1 ? 'person' : 'people'} only.` : 'The morning email goes to everyone.');
       return;
     }
     const app = this.appOf(t);
