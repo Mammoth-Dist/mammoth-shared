@@ -84,7 +84,7 @@ a { color: inherit; text-decoration: none; }
 .ic { width: 40px; height: 40px; }
 .count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; background: var(--m-navy); color: #fff; font: 600 10px/16px var(--m-sans); text-align: center; }
 .me { width: 34px; height: 34px; background: var(--m-ink); color: var(--m-page); font: 600 12px/1 var(--m-sans); margin-left: 4px; }
-.me .m-face { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: inline-flex; } .me .m-face img { width: 100%; height: 100%; object-fit: cover; display: block; } .me:has(.m-face) { padding: 0; overflow: hidden; }
+.me .m-face { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: inline-flex; } .me .m-face img { width: 100%; height: 100%; object-fit: cover; display: block; } .me:has(.m-face) { padding: 0; border: 0; background: transparent; }
 .tip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #000; color: #fff; font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s .4s; z-index: 30; }
 .tip::before { content: ""; position: absolute; bottom: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-bottom-color: #000; }
 .tip kbd { margin-left: 8px; padding: 0 4px; border: 1px solid #5b6170; color: #c3c6cc; font: inherit; font-size: 10.5px; }
