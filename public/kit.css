@@ -501,3 +501,9 @@ html.m-leaving body > :not(mammoth-header) { opacity: 0; transition-duration: .2
 mammoth-header:not(:defined) { display: block; height: 56px; border-bottom: 1px solid var(--m-line); background: var(--m-card); }
 html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #000; }
 @media (prefers-reduced-motion: reduce) { html body > :not(mammoth-header) { transition: none; } }
+
+/* just made: a row, card or item the person has just added or saved is lit for a moment where it now sits, in every app
+   (Jared, Dec 10). Add the class m-just-added; it fades by itself. */
+@keyframes mJustAdded { 0%, 35% { background-color: color-mix(in srgb, var(--m-navy, #2b3cd8) 16%, transparent); box-shadow: inset 3px 0 0 var(--m-navy, #2b3cd8); } 100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
+.m-just-added, .m-just-added > td { animation: mJustAdded 1.8s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .m-just-added, .m-just-added > td { animation-duration: 3s; animation-timing-function: steps(1, end); } }

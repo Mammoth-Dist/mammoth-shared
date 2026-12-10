@@ -125,6 +125,8 @@ const valText = (r, c) => {
   return Array.isArray(v) ? v.join(', ') : String(v);
 };
 const rowKey = (r, i) => `${r._app || ''}|${r.id ?? i}`;
+// bring the row just lit into view, if the page has scrolled it away
+const litScroll = (root) => requestAnimationFrame(() => root.querySelector('.m-just-added')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 const blank = (v) => v === null || v === undefined || v === '';
 // a column's width as a share of the table, from the app's fr widths
 function widthOf(w, cols) {
@@ -308,7 +310,7 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
       const i = t.rows.indexOf(r), k = rowKey(r, i), exp = !edit && Array.isArray(r._detail) && r._detail.length > 0, isOpen = exp && open.has(k);
       const btns = acts.filter((a) => !a.when || r[a.when]).map((a) => `<button class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-row-act="${esc(a.key)}" data-at="${i}" data-t="${esc(t.key)}"${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('');
       const caret = exp ? `<span class="m-app__exp" aria-hidden="true">${icon('caret', { size: 12 })}</span>` : '';
-      const tr = `<tr class="${r._warn ? 'is-warn ' : ''}${edit ? 'is-link' : ''}${exp ? ' is-exp' : ''}${isOpen ? ' is-open' : ''}"${edit ? ` data-row="${i}" tabindex="0"` : ''}${exp ? ` data-exp="${esc(k)}" tabindex="0" aria-expanded="${isOpen}"` : ''}>${t.columns.map((c, n) => `<td data-label="${esc(c.label)}">${n === 0 ? `<div class="m-app__first">${caret}<div>${cell(r, c)}</div></div>` : cell(r, c)}</td>`).join('')}${acts.length ? `<td class="m-app__actcol">${btns}</td>` : ''}</tr>`;
+      const tr = `<tr class="${this.lit && this.lit(r) ? 'm-just-added ' : ''}${r._warn ? 'is-warn ' : ''}${edit ? 'is-link' : ''}${exp ? ' is-exp' : ''}${isOpen ? ' is-open' : ''}"${edit ? ` data-row="${i}" tabindex="0"` : ''}${exp ? ` data-exp="${esc(k)}" tabindex="0" aria-expanded="${isOpen}"` : ''}>${t.columns.map((c, n) => `<td data-label="${esc(c.label)}">${n === 0 ? `<div class="m-app__first">${caret}<div>${cell(r, c)}</div></div>` : cell(r, c)}</td>`).join('')}${acts.length ? `<td class="m-app__actcol">${btns}</td>` : ''}</tr>`;
       return isOpen ? tr + `<tr class="m-app__detail"><td colspan="${span}">${this.detailHtml(r._detail)}</td></tr>` : tr;
     }).join('');
   }
@@ -424,9 +426,14 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
     const row = await this.values(this.spec.fields, this.editing.id ? { id: this.editing.id } : {});
     if (!row) return;
     try {
+      // the row just added or changed is lit for a moment where it now sits (Jared, Dec 10: show what was just made)
+      const before = new Set((this.rows || []).map((r, i) => JSON.stringify(r)));
       await this.api({ op: 'save', row });
       this.querySelector('dialog').close();
+      this.lit = row.id != null ? (r) => r.id === row.id : (r) => !before.has(JSON.stringify(r));
       await this.reload();
+      litScroll(this);
+      setTimeout(() => { this.lit = null; }, 2000);
       note('Saved.', { tone: 'ok' });
     } catch (e) { err.textContent = e.message; err.hidden = false; }
   }

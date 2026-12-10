@@ -513,7 +513,7 @@ class People extends HTMLElement {
   rows() {
     const xs = this.filtered(), dis = this.s.canEdit ? '' : ' disabled';
     if (!xs.length) return `<tr><td colspan="${this.s.apps.length + 4}"><div class="m-empty"><div class="m-empty__title">No one matches</div>Clear a filter to see everyone.</div></td></tr>`;
-    return xs.map((p) => `<tr class="${p.active ? '' : 'off'}">
+    return xs.map((p) => `<tr class="${p.active ? '' : 'off'}${this.lit && p.email === this.lit ? ' m-just-added' : ''}">
     <td class="who"><div class="m-who">${face(p, { size: 28 })}<div><b>${esc(p.name || p.email)}</b><span>${esc(p.email)}</span></div></div></td>
     ${this.s.apps.map((a) => `<td data-app="${a}">${this.roleCell(p, a)}</td>`).join('')}
     <td data-label="Owner"><button class="m-switch" role="switch" aria-checked="${!!p.owner}" data-owner="${esc(p.email)}" aria-label="${esc(p.name || p.email)} is Sales Ops"${dis}></button></td>
@@ -627,7 +627,8 @@ class People extends HTMLElement {
         const { person } = await call('POST', '/api/people', { email, name: this.querySelector('#mp-name').value, owner: this.querySelector('#mp-owner').checked, roles });
         S.people.push(person);
         this.querySelector('dialog').close();
-        this.draw();
+        this.lit = person.email; this.draw(); setTimeout(() => { this.lit = null; }, 2000);
+        requestAnimationFrame(() => this.querySelector('.m-just-added')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
         note(`${person.name || person.email} added.`, { tone: 'ok' });
       } catch (x) { err.textContent = x.message; err.hidden = false; this.querySelector('#mp-email').setAttribute('aria-invalid', 'true'); }
     }
