@@ -6,6 +6,10 @@
 // icon, the bell with its count, and the account menu. On a phone the tabs move to a bar along the bottom.
 // Arriving from another app through the switcher, the header plays the switch: dark, the app's animation builds,
 // holds, plays out, and the header builds back in. Off with reduced motion.
+// Search (Ctrl K, Dec 10) finds anything in every app the person can open: orders, customers, products, lines, Settings,
+// pages, people, licences and addresses (umbrella's /api/search asks each app, src/search.js). It asks as they type
+// (from two characters, once typing pauses), groups what comes back by kind with each app's mark, and moves with the
+// arrow keys; Enter opens, Esc closes.
 // Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:tour, mammoth:save, mammoth:me {me},
 // mammoth:viewas, mammoth:lang {lang}.
 // An app's own pieces go in as light children: slot="tabs" (its screens, in the middle of the bar) and slot="presence"
@@ -24,6 +28,7 @@ import { face, hasPicture, watchFaces } from './src/face.js';
 import { dataSaid } from './src/info.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
 import { install as infoTips } from './info.js';   // the "i" tooltip, in every app the header is in (Dec 9), and in the header (the data chip)
+import { DEBOUNCE_MS, RECENT_KEY, asks, groupsFrom, moved, remembered } from './src/search.js';
 
 // one line about each app, under its name in the switcher
 export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
@@ -93,7 +98,7 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .menu .role { color: var(--m-muted); font-size: 12px; }
 .menu .ask { margin-left: auto; color: var(--m-navy); font-size: 12px; }
 .menu .push { margin-left: auto; }
-.menu .lab { padding: 8px 14px 4px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); background: var(--m-sunken); border-top: 1px solid var(--m-line); }
+.menu .lab, .res .lab { padding: 8px 14px 4px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); background: var(--m-sunken); border-top: 1px solid var(--m-line); }
 .menu .seg { display: inline-flex; border: 1px solid var(--m-line); margin-left: auto; }
 .menu .seg button { padding: 4px 8px; font-size: 11.5px; }
 .menu .seg button[aria-pressed="true"] { background: var(--m-ink); color: var(--m-page); }
@@ -106,6 +111,19 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .box .res { max-height: 50vh; overflow: auto; }
 .box .hint { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--m-line); font-size: 11px; color: var(--m-muted); }
 .box .empty { padding: 18px 14px; color: var(--m-muted); font-size: 13px; }
+/* search's results: the bell's group labels and rows (each kind a group, each row the app's mark), the row the arrow keys
+   are on shaded; a number (an order's total, a customer number) on the right in the kit's figure font */
+.res .row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--m-line); font-size: 13px; color: var(--m-ink); }
+.res .lab + .row { border-top: 0; }
+.res .row:hover, .res .row.on { background: var(--m-sunken); }
+.res .row svg { flex: none; }
+.res .nm { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.res .nm b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res .nm span { font-size: 11.5px; color: var(--m-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res .fig { flex: none; font-size: 12px; color: var(--m-muted); }
+.m-figure { font-family: var(--m-mono); font-variant-numeric: tabular-nums; }
+.res .quiet { padding: 8px 14px; border-top: 1px solid var(--m-line); font-size: 11.5px; color: var(--m-muted); }
+.res .recent { display: inline; color: var(--m-navy); }
 .unread { width: 6px; height: 6px; background: var(--m-navy); flex: none; }
 /* an app's own tabs (light children with slot="tabs") sit in the middle */
 .tabslot { display: flex; align-items: stretch; height: 100%; margin: 0 auto; }
@@ -232,6 +250,10 @@ class MammothHeader extends HTMLElement {
     });
     this.shadowRoot.addEventListener('change', (e) => { if (e.target.dataset.act === 'lang') this.setLang(e.target.value); });
     this.shadowRoot.addEventListener('input', (e) => { if (e.target.matches?.('.panel input')) this.search(e.target.value); });
+    // the arrow keys move through the results, Enter opens the one they're on (or the first)
+    this.shadowRoot.addEventListener('keydown', (e) => { if (e.target.matches?.('.panel input')) this.searchKey(e); });
+    // a result opened: kept among the recent searches
+    this.shadowRoot.addEventListener('click', (e) => { const a = e.target.closest?.('.res a.row'); if (a) this.remember(); });
   }
 
   async loadMe() {
@@ -407,22 +429,78 @@ ${this.langHtml()}
     return [role && String(role).replace('_', ' '), this.app].filter(Boolean).join(' · ');
   }
   searchHtml() {
-    return `<div class="panel" ${this.open === 'search' ? '' : 'hidden'} data-act="panel"><div class="box" role="dialog" aria-label="Search"><div class="top">${icon('search', { size: 16 })}<input type="search" placeholder="Search stores, products, people, leads, settings" aria-label="Search"></div><div class="res"><div class="empty">${this.recentHtml()}</div></div><div class="hint"><span>↑↓ to move</span><span>Enter to open</span><span>Esc to close</span></div></div></div>`;
+    return `<div class="panel" ${this.open === 'search' ? '' : 'hidden'} data-act="panel"><div class="box" role="dialog" aria-label="Search"><div class="top">${icon('search', { size: 16 })}<input type="search" placeholder="Search orders, stores, products, people, settings" aria-label="Search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="m-search-res" autocomplete="off" spellcheck="false"></div><div class="res" id="m-search-res" role="listbox" aria-label="Results"><div class="empty">${this.recentHtml()}</div></div><div class="hint"><span>↑↓ to move</span><span>Enter to open</span><span>Esc to close</span></div></div></div>`;
   }
+  recent() { try { return remembered(JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'), ''); } catch { return []; } }
   recentHtml() {
-    const r = JSON.parse(localStorage.getItem('mammoth-recent-search') || '[]');
-    return r.length ? 'Recent: ' + r.map(esc).join(' · ') : 'Type to search every app you’re in.';
+    const r = this.recent();
+    return r.length ? 'Recent: ' + r.map((x) => `<button class="recent" data-act="recent" data-q="${esc(x)}">${esc(x)}</button>`).join(' · ') : 'Type to search every app you’re in.';
   }
+  remember() { try { localStorage.setItem(RECENT_KEY, JSON.stringify(remembered(this.recent(), this.query))); } catch { /* private window: not kept */ } }
 
-  async search(q) {
+  // As they type: nothing under two characters; otherwise asked once typing pauses (DEBOUNCE_MS), an earlier question
+  // still on its way called off, and an answer that comes back after a newer one never drawn over it
+  search(q) {
     this.dispatchEvent(new CustomEvent('mammoth:search', { detail: { q }, bubbles: true }));
-    const res = this.shadowRoot.querySelector('.res');
-    if (!q.trim()) { res.innerHTML = `<div class="empty">${this.recentHtml()}</div>`; return; }
+    this.query = q;
+    clearTimeout(this.typing);
+    this.asking?.abort();
+    if (!asks(q)) { this.hits = []; this.at = -1; this.drawResults(`<div class="empty">${q.trim() ? 'Keep typing: two letters or more.' : this.recentHtml()}</div>`); return; }
+    this.typing = setTimeout(() => this.ask(q), DEBOUNCE_MS);
+  }
+  async ask(q) {
+    const seq = (this.seq = (this.seq || 0) + 1), ctl = new AbortController();
+    this.asking = ctl;
+    if (!this.hits?.length) this.drawResults('<div class="empty">Searching…</div>');
     try {
-      const r = await fetch(`${this.umbrella}/api/search?q=${encodeURIComponent(q)}`, { credentials: 'include' });
-      const { groups = [] } = r.ok ? await r.json() : {};
-      res.innerHTML = groups.length ? groups.map((g) => `<div class="lab" style="padding:8px 14px 4px;font:600 10px/1 var(--m-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--m-muted)">${esc(g.kind)}</div>` + g.rows.map((x) => `<a class="row" href="${esc(x.href)}" style="display:flex;gap:8px;align-items:center;padding:7px 14px;font-size:13px">${mark(x.app, { size: 15, dark: isDark(), label: false })}<span style="flex:1"><b>${esc(x.name)}</b><span style="display:block;font-size:11px;color:var(--m-muted)">${esc(x.sub || '')}</span></span><span style="font-size:11px;color:var(--m-muted)">${esc(x.app)}</span></a>`).join('')).join('') : '<div class="empty">Nothing found.</div>';
-    } catch { res.innerHTML = '<div class="empty">Search isn’t answering. Try again.</div>'; }
+      const r = await fetch(`${this.umbrella}/api/search?q=${encodeURIComponent(q.trim())}`, { credentials: 'include', signal: ctl.signal });
+      const answer = r.ok ? await r.json() : null;
+      if (seq !== this.seq) return;
+      if (!answer) throw new Error(String(r.status));
+      this.showResults(groupsFrom(answer), answer.skipped || []);
+    } catch (e) {
+      if (e?.name === 'AbortError' || seq !== this.seq) return;
+      this.hits = []; this.at = -1;
+      this.drawResults('<div class="empty">Search isn’t answering. Try again.</div>');
+    }
+  }
+  showResults(groups, skipped = []) {
+    let i = 0;
+    this.hits = [];
+    const html = groups.map((g) => `<div class="lab" role="presentation">${esc(g.label)}</div>` + g.rows.map((x) => {
+      const n = i++;
+      this.hits.push(x);
+      return `<a class="row" id="m-hit-${n}" role="option" aria-selected="false" href="${esc(x.href)}">${mark(x.app, { size: 16, dark: isDark(), label: false })}<span class="nm"><b>${esc(x.title)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</span>${x.figure ? `<span class="fig m-figure">${esc(x.figure)}</span>` : ''}</a>`;
+    }).join('')).join('');
+    const late = skipped.length ? `<div class="quiet">${esc(skipped.join(', '))} didn’t answer in time.</div>` : '';
+    this.at = -1;
+    this.drawResults(html ? html + late : `<div class="empty">Nothing found.</div>${late}`);
+  }
+  drawResults(html) {
+    const res = this.shadowRoot.querySelector('.res'), input = this.shadowRoot.querySelector('.panel input');
+    if (res) res.innerHTML = html;
+    input?.setAttribute('aria-expanded', String(!!this.hits?.length));
+    input?.removeAttribute('aria-activedescendant');
+  }
+  searchKey(e) {
+    const n = this.hits?.length || 0;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!n) return;
+      this.at = moved(this.at ?? -1, e.key === 'ArrowDown' ? 1 : -1, n);
+      const rows = this.shadowRoot.querySelectorAll('.res a.row');
+      rows.forEach((r, k) => { r.classList.toggle('on', k === this.at); r.setAttribute('aria-selected', String(k === this.at)); });
+      rows[this.at]?.scrollIntoView({ block: 'nearest' });
+      e.target.setAttribute('aria-activedescendant', `m-hit-${this.at}`);
+      return;
+    }
+    if (e.key === 'Enter' && n) {
+      e.preventDefault();
+      const hit = this.hits[this.at >= 0 ? this.at : 0];
+      this.remember();
+      this.close();
+      location.href = hit.href;
+    }
   }
 
   // Opening the switcher warms the person's other apps (once a visit each): their page is fetched ahead (prefetch, so the
@@ -445,6 +523,7 @@ ${this.langHtml()}
     e.stopPropagation();
     if (['switcher', 'bell', 'account'].includes(what)) { this.open = this.open === what ? null : what; if (what === 'bell' && this.open) await this.loadNotes(); if (what === 'switcher' && this.open) this.warm(); this.render(); return; }
     if (what === 'search') { this.openSearch(); return; }
+    if (what === 'recent') { const input = this.shadowRoot.querySelector('.panel input'); if (input) { input.value = el.dataset.q; input.focus(); this.search(el.dataset.q); } return; }
     if (what === 'link') { await navigator.clipboard?.writeText(location.href); note('Link copied', { tone: 'navy' }); return; }
     if (what === 'theme') { saveTheme(el.dataset.theme, this.umbrella); this.render(); this.putTheme(el.dataset.theme); return; }
     if (what === 'tour') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:tour', { bubbles: true })); return; }
@@ -461,8 +540,8 @@ ${this.langHtml()}
   async loadNotes() {
     try { const r = await fetch(`${this.umbrella}/api/notifications`, { credentials: 'include' }); this.notes = r.ok ? (await r.json()).items : []; } catch { this.notes = []; }
   }
-  openSearch() { this.open = 'search'; this.render(); this.shadowRoot.querySelector('.panel input')?.focus(); }
-  close() { if (this.open) { this.open = null; this.render(); } }
+  openSearch() { if (this.open !== 'search') { this.hits = []; this.at = -1; this.query = ''; } this.open = 'search'; this.render(); this.shadowRoot.querySelector('.panel input')?.focus(); }
+  close() { if (this.open === 'search') { clearTimeout(this.typing); this.asking?.abort(); this.seq = (this.seq || 0) + 1; } if (this.open) { this.open = null; this.render(); } }
 
   onKey(e) {
     const k = e.key.toLowerCase();

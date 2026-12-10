@@ -1,6 +1,6 @@
 {
   "name": "@mammoth/shared",
-  "version": "1.0.27",
+  "version": "1.0.28",
   "description": "What every Mammoth app shares: the one sign-in, marks and icons, colours and scales, number and date rules, the email kit, and the header (served from umbrella).",
   "type": "module",
   "private": true,
@@ -19,6 +19,7 @@
     "./umbrella": "./src/umbrella.js",
     "./umbrella-server": "./src/umbrella-server.js",
     "./parts": "./src/parts.js",
+    "./search": "./src/search.js",
     "./table": "./src/table.js",
     "./morning": "./src/morning.js",
     "./relay": "./src/relay.js",
