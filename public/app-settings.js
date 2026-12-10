@@ -659,7 +659,7 @@ const TILES = {
   viewers: ({ app, s }, now = Date.now()) => {
     const ps = s.people || [], week = ps.filter((p) => p.last_seen && now - Date.parse(p.last_seen) < 7 * DAY_MS);
     const visits = ps.reduce((t, p) => t + (Number(p.visits) || 0), 0);
-    const faces = week.slice(0, 5).map((p) => face({ name: p.name, email: p.email, picture: FACES.get(p.email)?.picture }, { size: 22 })).join('');
+    const faces = week.slice(0, 5).map((p) => face({ name: p.name, email: p.email, picture: FACES.get(String(p.email || '').toLowerCase())?.picture }, { size: 22 })).join('');
     return `${tileHead(app, `${week.length} this week`, week.length ? 'ok' : '')}
 <div class="m-tile__faces">${faces || '<span class="m-app__hint">No one this week</span>'}${week.length > 5 ? `<span class="m-tile__more">+${week.length - 5}</span>` : ''}</div>
 <div class="m-stats">${tileFig(week.length, 'week')}${tileFig(ps.length, '30 days')}${tileFig(visits, 'visits')}</div>`;

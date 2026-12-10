@@ -18,7 +18,7 @@ import { mark, favicon, APPS } from './src/marks.js';
 import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
 import { tabTitle, time, ago } from './src/format.js';
-import { face } from './src/face.js';
+import { face, hasPicture, watchFaces } from './src/face.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
 import './info.js';   // the "i" tooltip, in every app the header is in (Dec 9)
 
@@ -209,6 +209,10 @@ class MammothHeader extends HTMLElement {
     document.documentElement.classList.add('m-header');   // the page's stand-in bar (before the header is here) can go
     this.live = this.shadowRoot.querySelector('.live');
     this.foot = this.shadowRoot.querySelector('.foot');
+    // the account button's picture: a picture that can't be loaded turns into the initials (src/face.js; an image's
+    // error stays inside the shadow root, so it's watched here), and the button is drawn again as it is without one
+    watchFaces(this.shadowRoot);
+    this.shadowRoot.addEventListener('mammoth:face', () => this.render());
     this.shadowRoot.addEventListener('click', (e) => {
       // a link in a menu or the search (Settings, a notification, an app, a result) closes it once the click has gone
       // through: in an app that changes screen without loading a page, it would otherwise stay open over the new screen
@@ -300,7 +304,7 @@ class MammothHeader extends HTMLElement {
     <button class="ic" data-act="search" aria-label="Search">${icon('search')}<span class="tip">Search<kbd>Ctrl K</kbd></span></button>
     <button class="ic lk" data-act="link" aria-label="Copy a link to this view">${icon('link')}<span class="tip">Copy a link to this view</span></button>
     <button class="ic" data-act="bell" aria-label="Notifications${bell ? `, ${bell} new` : ''}" aria-haspopup="menu">${icon('bell')}${bell ? `<span class="count">${bell}</span>` : ''}<span class="tip">Notifications</span></button>
-    <button class="me" data-act="account" aria-label="Account${Number(this.getAttribute('settings-count')) > 0 ? ', Settings needs a look' : ''}" aria-haspopup="menu">${me?.person?.picture ? face(me.person, { size: 34 }) : esc(initials(me?.person?.name, me?.person?.email))}${Number(this.getAttribute('settings-count')) > 0 ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>
+    <button class="me" data-act="account" aria-label="Account${Number(this.getAttribute('settings-count')) > 0 ? ', Settings needs a look' : ''}" aria-haspopup="menu">${hasPicture(me?.person) ? face(me.person, { size: 34 }) : esc(initials(me?.person?.name, me?.person?.email))}${Number(this.getAttribute('settings-count')) > 0 ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>
   </div>
   ${this.switcherHtml()}${this.bellHtml()}${this.accountHtml()}`;
     // the phone's tab bar is redrawn with the rest; the search panel only as it opens or closes, so a redraw while

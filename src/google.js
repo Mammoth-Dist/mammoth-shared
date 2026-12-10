@@ -62,5 +62,7 @@ export async function verifyIdToken(credential, { clientId, nonce, domains, outs
   // a Workspace address signs in only from that Workspace, never from a personal Google account made on it
   if (inside && claims.hd !== domain) throw new Refused(`Sign in with your ${'@' + domain} Google account.`, 403, 'domain');
   if (claims.email_verified !== true) throw new Refused('Google has not verified that address.', 403, 'unverified');
-  return { email, name: typeof claims.name === 'string' ? claims.name : '', sub: claims.sub, outside: !inside };
+  // picture: the address of the account's picture, as Google sends it (with the profile scope), for the face beside a
+  // name; whoever keeps it checks it's Google's. Left out until Dec 9, so umbrella never kept anyone's picture.
+  return { email, name: typeof claims.name === 'string' ? claims.name : '', sub: claims.sub, outside: !inside, picture: typeof claims.picture === 'string' ? claims.picture : null };
 }
