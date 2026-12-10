@@ -6,12 +6,14 @@
 // icon, the bell with its count, and the account menu. On a phone the tabs move to a bar along the bottom.
 // Arriving from another app through the switcher, the header plays the switch: dark, the app's animation builds,
 // holds, plays out, and the header builds back in. Off with reduced motion.
-// Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:data, mammoth:tour, mammoth:save, mammoth:me {me},
+// Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:tour, mammoth:save, mammoth:me {me},
 // mammoth:viewas, mammoth:lang {lang}.
 // An app's own pieces go in as light children: slot="tabs" (its screens, in the middle of the bar) and slot="presence"
 // (who's here, beside the icons). The account menu is the same in every app (Settings, Email settings, View as,
-// Language, theme, tour, sign out) and takes nothing of an app's own: settings="<address>" is the app's Settings page,
-// which the account menu's Settings opens (settings-count puts a count beside it; the switcher's last row is umbrella's app chooser), and view-as
+// Language, theme, tour, sign out) and takes nothing of an app's own: its Settings opens umbrella's Settings at the
+// app's part (/settings/core; settings="rules" opens that page of it, /settings/core/rules), and settings-count puts a
+// count beside it. The data chip (data-loaded, data-state) shows the kit's tooltip on hover, focus or a tap, and a
+// click opens umbrella's Data health with the app picked (/settings/health?app=core). The switcher's last row is umbrella's app chooser. view-as
 // says the app does View as itself (the menu row sends mammoth:viewas). The Mammoth logo goes to the app's home screen:
 // its root, or home="<address>"; in umbrella, the app chooser.
 import { mark, favicon, APPS } from './src/marks.js';
@@ -19,8 +21,9 @@ import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
 import { tabTitle, time, ago } from './src/format.js';
 import { face, hasPicture, watchFaces } from './src/face.js';
+import { dataSaid } from './src/info.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
-import './info.js';   // the "i" tooltip, in every app the header is in (Dec 9)
+import { install as infoTips } from './info.js';   // the "i" tooltip, in every app the header is in (Dec 9), and in the header (the data chip)
 
 // one line about each app, under its name in the switcher
 export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
@@ -56,7 +59,7 @@ const CSS = `
 :host { display: block; font-family: var(--m-sans); color: var(--m-ink); --h: 56px; }
 * { box-sizing: border-box; }
 button { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; position: relative; }
-button:focus-visible, a:focus-visible { box-shadow: var(--m-focus); }
+button:focus-visible, a:focus-visible, .chip:focus-visible { box-shadow: var(--m-focus); outline: none; }
 a { color: inherit; text-decoration: none; }
 .bar { position: relative; height: var(--h); display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--m-card); border-bottom: 1px solid var(--m-line); }
 .logo { height: 20px; display: block; }
@@ -70,7 +73,7 @@ a { color: inherit; text-decoration: none; }
 .tab[aria-current="page"] { color: var(--m-ink); border-bottom-color: var(--m-navy); }
 .right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .tabs + .right { margin-left: 0; }
-.chip { gap: 8px; padding: 0 8px; height: 32px; font: 600 11.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px; height: 32px; font: 600 11.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; }
 .sq { width: 8px; height: 8px; background: var(--m-ok); }
 .sq.late { background: var(--m-late); } .sq.failed { background: var(--m-bad); }
 .ic { width: 40px; height: 40px; }
@@ -213,6 +216,7 @@ class MammothHeader extends HTMLElement {
     // error stays inside the shadow root, so it's watched here), and the button is drawn again as it is without one
     watchFaces(this.shadowRoot);
     this.shadowRoot.addEventListener('mammoth:face', () => this.render());
+    infoTips(this.shadowRoot);
     this.shadowRoot.addEventListener('click', (e) => {
       // a link in a menu or the search (Settings, a notification, an app, a result) closes it once the click has gone
       // through: in an app that changes screen without loading a page, it would otherwise stay open over the new screen
@@ -289,7 +293,12 @@ class MammothHeader extends HTMLElement {
     document.title = tabTitle(app, this.getAttribute('page') || '', waiting);
     this.setFavicon(app);
     const loaded = this.dataset.loaded, state = this.dataset.state || 'fresh';
-    const chip = loaded ? `<button class="chip" data-act="data" aria-label="Data: ${esc(state)}, ${esc(time(loaded, { tz: me?.tz }))}"><span class="sq ${esc(state)}"></span>${state === 'failed' ? 'Failed' : esc(time(loaded, { tz: me?.tz }))}<span class="tip">When the data last loaded</span></button>` : '';
+    // the data chip: the kit's tooltip says where the data stands; a click opens umbrella's Data health with this app picked
+    const health = this.settingsHref() && app !== 'umbrella' ? `${this.umbrella}/settings/health?app=${encodeURIComponent(app)}` : '';
+    const said = loaded ? dataSaid({ state, loaded, tz: me?.tz || undefined, open: !!health }) : '';
+    const chipIn = `<span class="sq ${esc(state)}"></span>${state === 'failed' ? 'Failed' : esc(time(loaded, { tz: me?.tz || undefined }))}`;
+    const chip = !loaded ? '' : health ? `<a class="chip" href="${esc(health)}" data-m-info="${esc(said)}" aria-label="Data: ${esc(said)}">${chipIn}</a>`
+      : `<span class="chip" tabindex="0" data-m-info="${esc(said)}" aria-label="Data: ${esc(said)}">${chipIn}</span>`;
     const tabHtml = (cls) => tabs.map((t) => `<a class="${cls}" href="${esc(t.href)}"${(t.active ?? here === new URL(t.href, location.href).pathname) ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`).join('');
     const bell = me?.bell || 0;
     const logo = `${KIT}img/${isDark() ? 'logo-primary-white-blue' : 'logo-primary-black'}.png`;
@@ -363,11 +372,13 @@ ${this.langHtml()}
 <button class="row" data-act="tour">${icon('info', { size: 16 })}Take the tour</button>
 <button class="row" data-act="signout">${icon('back', { size: 16 })}Sign out</button></div>`;
   }
-  // Settings: the app's own page (every app has one, with the seven groups), or umbrella's for an owner on umbrella's pages
+  // Settings: umbrella's, open at this app's part (Dec 9: no app has a Settings screen of its own), in every app's menu
+  // alike, whether or not the app sets settings; settings="<page>" opens that page of it. An address an app still gives
+  // (#settings, /admin) opens the part. On umbrella's own pages, umbrella's Settings for an owner.
   settingsHref() {
-    const own = this.getAttribute('settings');
-    if (own) return own;
-    return this.me?.canSettings && (this.app === 'umbrella' || !this.app) ? `${this.umbrella}/settings` : '';
+    if (this.app === 'umbrella' || !this.app) return this.me?.canSettings ? `${this.umbrella}/settings` : '';
+    const page = this.getAttribute('settings') || '';
+    return `${this.umbrella}/settings/${encodeURIComponent(this.app)}${/^[a-z0-9-]+$/.test(page) ? `/${page}` : ''}`;
   }
   settingsCount() { const n = Number(this.getAttribute('settings-count')) || 0; return n > 0 ? `<span class="m-count">${n}</span>` : ''; }
   // one language for every app, for people in an app that's translated (ecomm today)
@@ -435,7 +446,6 @@ ${this.langHtml()}
     if (['switcher', 'bell', 'account'].includes(what)) { this.open = this.open === what ? null : what; if (what === 'bell' && this.open) await this.loadNotes(); if (what === 'switcher' && this.open) this.warm(); this.render(); return; }
     if (what === 'search') { this.openSearch(); return; }
     if (what === 'link') { await navigator.clipboard?.writeText(location.href); note('Link copied', { tone: 'navy' }); return; }
-    if (what === 'data') { this.dispatchEvent(new CustomEvent('mammoth:data', { bubbles: true })); return; }
     if (what === 'theme') { saveTheme(el.dataset.theme, this.umbrella); this.render(); this.putTheme(el.dataset.theme); return; }
     if (what === 'tour') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:tour', { bubbles: true })); return; }
     if (what === 'viewas') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:viewas', { bubbles: true })); return; }

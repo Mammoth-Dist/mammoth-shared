@@ -1,8 +1,9 @@
 // Settings, the same in every app (/kit/v1/settings.js, with kit.css): one menu down the side. What every app shares
 // sits at the top (People, Email, Activity, Data health); under it, "Your apps": the app you’re in, open, with its own
-// pages, and each other app you can manage, folded, a link to its Settings (Dec 8: folded, the current app open).
+// pages, and each other app you can manage, folded (Dec 8: folded, the current app open).
 // An app that describes its pages to umbrella (app-settings.js) folds open to them, and they open in umbrella's Settings,
-// not on the app's site (Dec 8, "rebuild in umbrella"); one that doesn't yet is still a link to its own Settings.
+// not on the app's site (Dec 8, "rebuild in umbrella"). No app keeps a Settings screen of its own (Dec 9): one that
+// can't say what its pages are is a link to its part of umbrella's Settings, which says why.
 //
 //   <mammoth-settings-nav app="core" current="points"></mammoth-settings-nav>
 //     nav.pages = [{ key, label, count? }]   this app's own pages
@@ -31,7 +32,7 @@ export const SHARED = Object.freeze({ people: 'People', email: 'Email', reps: 'R
 // every app); Outbox, Viewer stats and Data health gather each app's part (an app's page marked share: <key>)
 export const GATHERED = Object.freeze(['reps', 'repmap', 'outbox', 'viewers', 'health']);
 export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
-// where each app keeps its Settings, from its own address
+// where each app kept its Settings, from its own address (Dec 9: each now sends its old address on to umbrella's Settings)
 export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/#config' });
 // whose role in an app gives them its Settings (Sales Ops, umbrella's owners, have every app they're in)
 export const SETTINGS_ROLES = Object.freeze({ build: ['admin'], core: ['admin', 'leadership'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'] });
@@ -97,7 +98,9 @@ class SettingsNav extends HTMLElement {
   otherApps() {
     const me = headerMe(), app = this.getAttribute('app') || '';
     if (!me?.apps) return [];
-    return me.apps.filter((a) => a.app !== app && a.role && (me.owner || (SETTINGS_ROLES[a.app] || []).includes(a.role)));
+    // and the app whose page is open: someone its header sent here (its Settings is the app's to give)
+    const cur = this.getAttribute('current') || '';
+    return me.apps.filter((a) => a.app !== app && a.role && (me.owner || (SETTINGS_ROLES[a.app] || []).includes(a.role) || cur.startsWith(`${a.app}/`)));
   }
   render() {
     const app = this.getAttribute('app') || '', cur = this.getAttribute('current') || '';
@@ -122,7 +125,7 @@ class SettingsNav extends HTMLElement {
         this.described[a.app] = null;
         appPages(a.app).then((r) => { this.described[a.app] = r.here && r.pages.length ? r.pages : false; this.render(); }, () => { this.described[a.app] = false; this.render(); });
       }
-      if (!d) return `<a class="m-side__app" href="${esc(new URL(SETTINGS_PATH[a.app] || '/', a.url).href)}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('next', { size: 12 })}</a>`;
+      if (!d) return `<a class="m-side__app" href="${esc(`${UMBRELLA}/settings/${encodeURIComponent(a.app)}`)}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('next', { size: 12 })}</a>`;
       const open = this.open.has(a.app) || cur.startsWith(`${a.app}/`);
       return `<button type="button" class="m-side__app m-side__fold" data-fold="${esc(a.app)}" aria-expanded="${open}">${mark(a.app, { size: 16, label: false })}<span>${esc(a.app)}</span>${icon('caret', { size: 12 })}</button>
         ${open ? grouped(d.filter((p) => !p.share), (p) => `<a class="m-side__item m-side__item--sub" href="${esc(p.kind === 'link' ? p.href : appPageHref(a.app, p.key))}" ${p.kind === 'link' ? '' : `data-app-page="${esc(a.app)}/${esc(p.key)}"`}${cur === `${a.app}/${p.key}` ? ' aria-current="page"' : ''}>${esc(p.label)}${p.kind === 'link' ? icon('next', { size: 11 }) : ''}</a>`) : ''}`;

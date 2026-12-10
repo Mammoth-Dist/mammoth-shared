@@ -50,10 +50,10 @@ One header row and one account menu, the same in every app. An app puts its own 
 
 - `slot="tabs"`: the app's own screens, in the middle of the bar (instead of the `tabs` attribute). On a phone they become the bar along the bottom.
 - `slot="presence"`: what sits beside the icons, such as who else has the page open.
-- `settings="<address>"`: the app's Settings page. The menu's Settings and the switcher's Settings row open it; `settings-count` puts a count beside both.
+- Settings is in every app's account menu and opens umbrella's Settings at the app's part (`/settings/core`). No app keeps a Settings screen of its own. `settings="rules"` opens that page of it (`/settings/core/rules`); `settings-count` puts a count beside Settings.
 - `view-as`: the app does View as itself; the menu's View as sends `mammoth:viewas`.
 - Language shows for people in a translated app (ecomm). A pick is kept by umbrella for every app and sends `mammoth:lang` `{ lang }`; the person's language is `me.lang` in `mammoth:me`.
-- `data-loaded` (an ISO time) and `data-state` (`fresh`, `late` or `failed`) draw the data chip; a click sends `mammoth:data`. The menu's Take the tour sends `mammoth:tour`.
+- `data-loaded` (an ISO time) and `data-state` (`fresh`, `late` or `failed`) draw the data chip. Hover, focus or a tap shows the kit's info tooltip (current, late or failed, and when it loaded, in the person's time zone). A click opens umbrella's Data health with the app picked (`/settings/health?app=core`). The menu's Take the tour sends `mammoth:tour`.
 
 Set attributes whenever suits the app: changes made together are drawn once, and the switch between apps (the dark header with the app's animation) is drawn once and plays through, however often the header is redrawn under it. A link in a menu closes the menu once it's followed, so an app that changes screen without loading a page doesn't leave it open.
 

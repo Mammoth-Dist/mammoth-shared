@@ -620,6 +620,8 @@ document.addEventListener('keydown', (e) => {
 //                 time; an app with none is left out
 // An app that has no part, or doesn't describe its pages yet, is said under it.
 //   <mammoth-shared-page kind="health"></mammoth-shared-page>
+// app="core": opens with that app picked, its tile pressed and the App column of each table filtered to it (the data
+// chip in core's header opens Data health so, Dec 9); pressing the tile again shows every app.
 // bare: just the apps' parts, each named, under a page that has its own head (Email's lists, under its table);
 // an app with no part is left out without a word.
 //   <mammoth-shared-page kind="email" bare></mammoth-shared-page>
@@ -683,7 +685,7 @@ class MergedPage extends AppPage {
 }
 
 class SharedPage extends HTMLElement {
-  static get observedAttributes() { return ['kind']; }
+  static get observedAttributes() { return ['kind', 'app']; }
   connectedCallback() {
     if (!this.onMe) { this.onMe = () => this.load(); document.addEventListener('mammoth:me', this.onMe); }
     if (!this.wired) {
@@ -706,6 +708,8 @@ class SharedPage extends HTMLElement {
   attributeChangedCallback(_n, a, b) { if (this.isConnected && a !== b) this.load(); }
   async load() {
     const kind = this.getAttribute('kind') || '', [title, lede] = GATHERED_SAID[kind] || [kind, ''], bare = this.hasAttribute('bare');
+    // the app it was opened for, picked until someone presses a tile
+    if (this.getAttribute('app') !== this.picked) { this.picked = this.getAttribute('app'); this.filtered = this.picked || ''; }
     const me = document.querySelector('mammoth-header')?.me;
     this.innerHTML = bare ? '<div data-parts></div>'
       : `<div class="m-set__head"><h2 class="m-set__title">${esc(title)}</h2></div><p class="m-set__lede">${esc(lede)}</p><div data-parts><div class="m-skeleton" style="height:18px;width:40%"></div></div>`;
