@@ -145,7 +145,10 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
   .tabslot + .right { margin-left: auto; }   /* the tabs have moved to the bottom bar: the icons keep to the right */
 }
 /* the switch: the header goes dark with the app's mark, name and animation, then builds back in */
-.dark { position: absolute; inset: 0; background: #000; display: none; align-items: center; gap: 16px; padding: 0 20px; z-index: 20; }
+/* the dark switch lays out as the bar does (its gap, the app button's mark size, gap and padding), so the mark and name
+   land where the header draws them when it fades in (Dec 9) */
+.dark { position: absolute; inset: 0; background: #000; display: none; align-items: center; gap: 14px; padding: 0 20px; z-index: 20; }
+.dark .app { display: inline-flex; align-items: center; pointer-events: none; }
 .dark .word { color: #fff; } .dark .word i { color: var(--m-blue); }
 .dark .anim { margin-left: auto; width: 230px; }
 :host(.switching) .dark { display: flex; animation: mSwDark 7.5s ease-in-out 1 both; }
@@ -199,7 +202,7 @@ class MammothHeader extends HTMLElement {
     const app = this.app, anim = animation(app, 'header');
     this.shadowRoot.innerHTML = `<style>${CSS}${BASE_CSS}${SWITCH_CSS}${anim.css}</style>
 <div class="bar">
-  <div class="dark" aria-hidden="true"><img class="logo" src="${KIT}img/logo-primary-white-blue.png" alt=""><span class="div" style="background:#34373e"></span>${mark(app, { size: 26, dark: true, label: false })}<span class="word">${esc(app)}<i>.</i></span><span class="anim">${anim.svg}</span></div>
+  <div class="dark" aria-hidden="true"><img class="logo" src="${KIT}img/logo-primary-white-blue.png" alt=""><span class="div" style="background:#34373e"></span><span class="app">${mark(app, { size: 24, dark: true, label: false })}<span class="word">${esc(app)}<i>.</i></span></span><span class="anim">${anim.svg}</span></div>
   <div class="live"></div>
 </div>
 <div class="foot"></div>`;
