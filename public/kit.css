@@ -435,13 +435,17 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-scroll:hover::-webkit-scrollbar-thumb, .m-scrollbar:hover::-webkit-scrollbar-thumb { background-color: var(--m-grey); }
 .m-scroll::-webkit-scrollbar-button, .m-scrollbar::-webkit-scrollbar-button { display: none; height: 0; }
 
-/* the "i" every app uses (src/info.js, public/info.js; Dec 9): the circled i of build, ecomm and leads (.info__i) beside
+/* the "i" every app uses (src/info.js, public/info.js; Dec 9): a slight italic i (Dec 9 night; it was the circled i of build, ecomm and leads) beside
    what it explains, its words in the black tooltip, wrapped when long. Only where nothing else opens more: a row that
    opens an order says it there, and a tag can carry data-m-info itself */
-.m-info { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; vertical-align: -3px; margin-left: 4px;
-  border: 1.5px solid var(--m-grey); border-radius: 50%; color: var(--m-muted); cursor: help;
-  font: 700 10px/1 var(--m-display); text-transform: none; letter-spacing: 0; }
-.m-info:hover, .m-info:focus-visible, .m-info[data-on] { border-color: var(--m-navy); color: var(--m-navy); }
+.m-info { display: inline-block; flex: none; margin-left: 3px; padding: 0 2px; vertical-align: baseline; border: 0; border-radius: 0;
+  background: none; color: var(--m-muted); opacity: 0.8; cursor: help;
+  font: italic 400 13px/1 Georgia, 'Times New Roman', serif; text-transform: none; letter-spacing: 0; }
+.m-info:hover, .m-info:focus-visible, .m-info[data-on] { color: var(--m-navy); opacity: 1; }
+/* the same slight italic i where an app still draws its own (build, ecomm and leads' .info__i), not their status dots */
+:root .info__i:not(.dstat__dot) { width: auto; height: auto; padding: 0 2px; border: 0; border-radius: 0; background: none;
+  color: var(--m-muted, var(--gray-600)); opacity: 0.8; font: italic 400 13px/1 Georgia, 'Times New Roman', serif; }
+:root .info__i:not(.dstat__dot):hover, :root .info[data-open] .info__i:not(.dstat__dot), :root .info[data-pinned] .info__i:not(.dstat__dot) { background: none; color: var(--m-navy, var(--blue)); opacity: 1; }
 .m-info:focus-visible { outline: none; box-shadow: var(--m-focus); }
 [data-m-info]:not(.m-info) { cursor: help; }
 [data-m-info]:not(.m-info):focus-visible { outline: none; box-shadow: var(--m-focus); }
