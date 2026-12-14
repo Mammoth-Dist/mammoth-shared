@@ -1,0 +1,1 @@
+Run this repo's typecheck and tests (the commands are in CONTEXT.md). Report in a few lines what passed and what failed. For a failure, say whether this session's changes caused it or it was already failing. Don't fix anything yet.
