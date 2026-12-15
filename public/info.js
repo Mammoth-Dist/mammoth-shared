@@ -48,7 +48,7 @@ function listen(root) {
     } else if (on && !e.composedPath().includes(on)) hide();
   }, true);
   root.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hide();
+    if (e.key === 'Escape' && on) { hide(); e.preventDefault(); }   // closing a tip is all Escape does then: a row page under it stays
     const el = target(e);
     if (el && !isLink(el) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); if (on === el) hide(); else show(el); }
   }, true);

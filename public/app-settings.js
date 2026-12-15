@@ -669,6 +669,8 @@ ${this.settingsTable(rows)}</section>`).join('');
 // Enter on a focused row opens it, as a click does
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
+  // not from a control in the row: Enter on a row's name (m-rowlink) opens its page, not the row's dialog (review, Dec 15)
+  if (e.target.closest?.('button, a, input, select, textarea, [role="button"]')) return;
   const tr = e.target.closest?.('mammoth-app-page tr[data-row], mammoth-merged-page tr[data-exp], mammoth-app-page tr[data-exp]');
   if (tr) tr.click();
 });
