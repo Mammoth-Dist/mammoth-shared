@@ -35,7 +35,7 @@ export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHAR
 // where each app kept its Settings, from its own address (Dec 9: each now sends its old address on to umbrella's Settings)
 export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/#config' });
 // whose role in an app gives them its Settings (Sales Ops, umbrella's owners, have every app they're in)
-export const SETTINGS_ROLES = Object.freeze({ build: ['admin'], core: ['admin', 'leadership'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'] });
+export const SETTINGS_ROLES = Object.freeze({ build: ['admin'], core: ['admin', 'leadership'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'], survey: ['sales_ops'] });
 
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
