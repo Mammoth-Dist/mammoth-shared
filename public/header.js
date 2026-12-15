@@ -386,7 +386,7 @@ ${items.length ? group('Today', t) + group('Earlier', e) : '<div class="row" sty
     const seg = ['system', 'light', 'dark'].map((t) => `<button data-act="theme" data-theme="${t}" aria-pressed="${t === theme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
     return `<div class="menu acct" role="menu" ${this.open === 'account' ? '' : 'hidden'}>
 <div class="row who"><b>${esc(me?.person?.name || '')}</b><span class="role">${esc(this.roleLine())}</span></div>
-${this.settingsHref() ? `<a class="row" href="${esc(this.settingsHref())}">${icon('sliders', { size: 16 })}Settings${this.settingsCount()}</a>` : ''}
+${this.settingsShown() ? `<a class="row" href="${esc(this.settingsHref())}">${icon('sliders', { size: 16 })}Settings${this.settingsCount()}</a>` : ''}
 <a class="row" href="${this.umbrella}/email-settings">${icon('bell', { size: 16 })}Email settings</a>
 ${this.hasAttribute('view-as') ? `<button class="row" data-act="viewas">${icon('eye', { size: 16 })}View as</button>` : me?.canViewAs ? `<a class="row" href="${this.umbrella}/view-as?app=${esc(this.app)}">${icon('eye', { size: 16 })}View as</a>` : ''}
 ${this.langHtml()}
@@ -401,6 +401,13 @@ ${this.langHtml()}
     if (this.app === 'umbrella' || !this.app) return this.me?.canSettings ? `${this.umbrella}/settings` : '';
     const page = this.getAttribute('settings') || '';
     return `${this.umbrella}/settings/${encodeURIComponent(this.app)}${/^[a-z0-9-]+$/.test(page) ? `/${page}` : ''}`;
+  }
+  // the account menu's Settings row: hidden in an app where umbrella says this person has no Settings pages (its /api/me
+  // apps[].settings false, Dec 15: a rep's core, say); an umbrella that doesn't say (no flag) shows it, as before
+  settingsShown() {
+    if (!this.settingsHref()) return false;
+    if (this.app === 'umbrella' || !this.app) return true;
+    return this.me?.apps?.find((a) => a.app === this.app)?.settings !== false;
   }
   settingsCount() { const n = Number(this.getAttribute('settings-count')) || 0; return n > 0 ? `<span class="m-count">${n}</span>` : ''; }
   // one language for every app, for people in an app that's translated (ecomm today)
