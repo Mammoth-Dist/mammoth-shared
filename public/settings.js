@@ -514,7 +514,7 @@ class People extends HTMLElement {
     const xs = this.filtered(), dis = this.s.canEdit ? '' : ' disabled';
     if (!xs.length) return `<tr><td colspan="${this.s.apps.length + 4}"><div class="m-empty"><div class="m-empty__title">No one matches</div>Clear a filter to see everyone.</div></td></tr>`;
     return xs.map((p) => `<tr class="${p.active ? '' : 'off'}${this.lit && p.email === this.lit ? ' m-just-added' : ''}">
-    <td class="who"><div class="m-who">${face(p, { size: 28 })}<div><b>${esc(p.name || p.email)}</b><span>${esc(p.email)}</span></div></div></td>
+    <td class="who"><div class="m-who">${face(p, { size: 28 })}<div><b>${esc(p.name || p.email)}</b><span>${esc(p.email).replace('@', '@<wbr>')}</span></div></div></td>
     ${this.s.apps.map((a) => `<td data-app="${a}">${this.roleCell(p, a)}</td>`).join('')}
     <td data-label="Owner"><button class="m-switch" role="switch" aria-checked="${!!p.owner}" data-owner="${esc(p.email)}" aria-label="${esc(p.name || p.email)} is Sales Ops"${dis}></button></td>
     <td class="when" data-label="Last in" title="${p.seen_at ? esc(day(p.seen_at, { weekday: true })) : ''}">${p.seen_at ? esc(ago(p.seen_at)) : '<span class="m-tag m-tag--state">not yet</span>'}</td>
@@ -558,7 +558,7 @@ class People extends HTMLElement {
     ${this.s.canEdit ? '<p class="m-set__lede">Everyone on the list and their role in each app. Switch an app off to keep someone’s role there without letting them in.</p>'
       : `<p class="m-set__ro">${umb()}Set by Sales Ops. You can see these, not change them.</p>`}
     ${this.requestsHtml()}
-    <div class="m-set__scroll"><table class="m-grid"><thead>${this.head()}</thead><tbody>${this.rows()}</tbody></table></div>
+    <div class="m-set__scroll m-people__fit"><table class="m-grid m-people"><thead>${this.head()}</thead><tbody>${this.rows()}</tbody></table></div>
     ${this.s.canEdit ? this.dialogHtml() : ''}`;
   }
   redrawRows(head = true) { this.querySelector('tbody').innerHTML = this.rows(); if (head) this.querySelector('thead').innerHTML = this.head(); }

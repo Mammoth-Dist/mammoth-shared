@@ -123,6 +123,26 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
 .m-grid select.role.none { color: var(--m-grey); }
 .m-grid .cell { display: inline-flex; align-items: center; gap: 6px; }
 .m-grid .cell--off select.role { color: var(--m-grey); text-decoration: line-through; }
+/* the people list (Jared, Dec 15): each app's on/off switch sits under its role, so the app columns stay narrow and
+   the list fits its box at 1440 */
+.m-people td[data-app] { padding-left: 8px; padding-right: 8px; }
+.m-people .cell { flex-direction: column; align-items: flex-start; gap: 4px; }
+.m-people select.role { padding: 4px; }
+.m-people td.who span { overflow-wrap: anywhere; }   /* a long email wraps at its dots rather than widening the list */
+.m-people th .th { white-space: normal; line-height: 1.2; }   /* "Sales Ops" over a switch: two short lines, not one wide one */
+/* where its box is narrower than every column (920 px: an iPad, beside the Settings menu), each person stacks into a
+   card, as every .m-grid does on a phone (below), so nothing scrolls sideways and every switch stays in reach */
+.m-people__fit { container: m-people / inline-size; }
+@container m-people (width < 920px) {
+  .m-people thead { display: none; }
+  .m-people, .m-people tbody, .m-people tr, .m-people td { display: block; width: 100%; box-sizing: border-box; }
+  .m-people tr { border-top: 1px solid var(--m-line); padding: 8px 0; }
+  .m-people td { border: 0; padding: 4px 12px; }
+  .m-people td[data-app], .m-people td[data-label] { display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
+  .m-people td[data-app]::before { content: attr(data-app); width: 70px; flex: none; font-weight: 600; color: var(--m-muted); }
+  .m-people td[data-label]::before { content: attr(data-label); width: 70px; flex: none; font: 600 10.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+  .m-people .cell { flex-direction: row; align-items: center; gap: 8px; }
+}
 .m-grid tr.off td { color: var(--m-grey); }
 .m-grid .when { font-size: 12px; color: var(--m-muted); white-space: nowrap; }
 .m-grid a { color: var(--m-navy-ink); text-decoration: none; }
