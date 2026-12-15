@@ -17,6 +17,30 @@ export const pageTooWide = (docWidth, winWidth) => docWidth > winWidth + 2;
 // A tap target is too small when it is shown and under TAP in either direction.
 export const tooSmall = (e) => !e.hidden && e.tappable && e.width > 0 && e.height > 0 && (e.width < TAP || e.height < TAP);
 
+// Which columns of an app's Settings table drop as it narrows (app-settings.js; Jared, Dec 15). An app may mark a column
+// in its spec with fit: 'wide' (shown at 840 px of table and over) or 'mid' (560 px and over); once any column is
+// marked, the kit takes the app's word and unmarked columns always show. Unmarked, a table of more than four columns
+// fits by itself: the row's name (its first strong or person column, else its first that isn't the App column), the
+// App column and the last column always show; of the rest, the narrowest (by its fr width) is mid, the others wide.
+// Four columns or fewer never drop: they stack under 720 px (.m-grid). Gives each column's mark (or null), which
+// column is the name (the row link that opens the row's page) and whether any column drops at all.
+export const FITS = ['wide', 'mid'];
+export function columnFit(cols = []) {
+  const app = (c) => c.key === '_app';
+  let name = cols.findIndex((c) => !app(c) && (c.format === 'strong' || c.format === 'person'));
+  if (name < 0) name = Math.max(0, cols.findIndex((c) => !app(c)));
+  let fit;
+  if (cols.some((c) => c.fit !== undefined)) fit = cols.map((c, i) => (i !== name && FITS.includes(c.fit) ? c.fit : null));
+  else if (cols.length <= 4) fit = cols.map(() => null);
+  else {
+    const fr = (c) => (/^[\d.]+fr$/.test(String(c.width || '')) ? parseFloat(c.width) : 1);
+    const rest = cols.map((_, i) => i).filter((i) => i !== name && i !== cols.length - 1 && !app(cols[i]));
+    const mid = rest.reduce((m, i) => (m < 0 || fr(cols[i]) < fr(cols[m]) ? i : m), -1);
+    fit = cols.map((_, i) => (!rest.includes(i) ? null : i === mid ? 'mid' : 'wide'));
+  }
+  return { fit, name, on: fit.some(Boolean) };
+}
+
 // What a page gets wrong at one width, each list with its worst first.
 export function judge({ width, docWidth, elements }) {
   const sideways = elements.filter(scrollsSideways).map((e) => ({ name: e.name, shows: e.clientWidth, needs: e.scrollWidth }))

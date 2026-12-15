@@ -25,7 +25,9 @@
 // A list page with addable: false has no Add button (rows come from elsewhere: core's stores). A field marked readonly
 // is shown and never changed; one marked fixed is set when a row is added, then shown only.
 //
-// A column is { key, label, width?, format? }: format text (the default), strong, mono, yesno, date, when (with the
+// A column is { key, label, width?, format?, fit? }: fit 'wide' or 'mid' drops it from a narrow table (src/fit.js columnFit;
+// unmarked, a table of five or more columns picks its own), and the row's name then opens the row's page with it.
+// A column's format: text (the default), strong, mono, yesno, date, when (with the
 // time), num, wrap (long text kept to its lines), tag (tone from the row's <key>_tone: ok, bad, late, navy) or person (the
 // face of the row's email, as umbrella has it, then the name). A row's
 // <key>_sub is a second line under the cell. Every column's header has the icon that opens its menu (colmenu.js: sort,
@@ -43,6 +45,7 @@ import { face, peopleByEmail } from './src/face.js';
 import { passes, isOn, columnKind, valueCounts } from './src/table.js';
 import { headCell, openColMenu, closeColMenu } from './colmenu.js';
 import { foldsIntoEmail } from './src/mail.js';
+import { columnFit } from './src/fit.js';
 
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
@@ -124,6 +127,8 @@ const valText = (r, c) => {
   if (c.format === 'date' || c.format === 'when') return day(v);
   return Array.isArray(v) ? v.join(', ') : String(v);
 };
+// a cell as a row page's title says it: a time in full
+const said = (r, c) => { const v = r[c.key]; if (blank(v)) return ''; return c.format === 'when' ? when(v) : c.format === 'moment' ? moment(v) : c.format === 'ago' ? ago(v) : valText(r, c); };
 const rowKey = (r, i) => `${r._app || ''}|${r.id ?? i}`;
 // bring the row just lit into view, if the page has scrolled it away
 const litScroll = (root) => requestAnimationFrame(() => root.querySelector('.m-just-added')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
@@ -153,6 +158,8 @@ class AppPage extends HTMLElement {
       this.addEventListener('click', (e) => this.onClick(e));
       this.addEventListener('input', (e) => this.onInput(e));
       this.addEventListener('change', (e) => this.onInput(e));
+      // Escape on a row's page goes back to the table (not while a dialog on it is open: that closes itself)
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isConnected && this.paged && !this.querySelector('dialog[open]') && !e.defaultPrevented) { e.preventDefault(); this.closeRow(); } });
     }
     this.load();
   }
@@ -169,7 +176,7 @@ class AppPage extends HTMLElement {
       this.spec = a.pages.find((p) => p.key === this.page) || a.pages[0];
       if (this.spec && this.hasAttribute('extras-only') && MERGED[this.spec.share]) this.spec = { ...this.spec, blocks: (this.spec.blocks || []).filter((b) => !MERGED[this.spec.share].includes(b.key)) };
       if (!this.spec) { this.innerHTML = `<div class="m-band" role="alert">${esc(this.app)} has no pages here yet.</div>`; return; }
-      this.f = {}; this.sort = {}; this.rows = []; this.blocks = {}; this.result = null; this.busy = false;
+      this.f = {}; this.sort = {}; this.rows = []; this.blocks = {}; this.result = null; this.busy = false; this.paged = null;
       const faces = JSON.stringify(this.spec).includes('"format":"person"') ? loadFaces() : null;
       if (this.spec.kind !== 'link') this.take(await readPart(this.app, this.spec.key));
       if (faces) await faces;
@@ -260,15 +267,58 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
   }
 
   /* ---------- tables: a list's, or a board's blocks ---------- */
+  // A table of more than four columns fits its box (Jared, Dec 15): as it narrows it drops the columns the app marks
+  // fit: 'wide' or 'mid' (or, unmarked, the ones src/fit.js columnFit picks), and the row's name becomes a link to the
+  // row's own page (.m-detail) with every column, the row's Edit (the same dialog), its buttons and what it opens.
   tableHtml(t) {
     const title = this.spec.kind === 'board' && t.title ? `<h3 class="m-app__section">${esc(t.title.toLowerCase())} <span class="m-count" data-n="${esc(t.key)}">${t.rows.length}</span></h3>` : '';
     return `<section class="m-app__group" data-table="${esc(t.key)}">${title}${t.lede ? `<p class="m-app__hint m-app__lede">${esc(t.lede)}</p>` : ''}
-<div class="m-set__scroll"><table class="m-grid m-app__list"><thead>${this.listHead(t)}</thead><tbody>${this.listRows(t)}</tbody></table></div></section>`;
+<div class="m-set__scroll${columnFit(t.columns).on ? ' m-fit' : ''}">${this.boxHtml(t)}</div></section>`;
+  }
+  // the table, or the row's own page where one is open
+  boxHtml(t) {
+    const p = this.paged?.t === t.key ? this.pagedRow(t) : null;
+    if (this.paged?.t === t.key && !p) this.paged = null;   // gone from the table
+    return p ? this.rowPageHtml(t, p.r, p.i) : `<table class="m-grid m-app__list"><thead>${this.listHead(t)}</thead><tbody>${this.listRows(t)}</tbody></table>`;
+  }
+  pagedRow(t) {
+    const i = t.rows.findIndex((r, n) => rowKey(r, n) === this.paged.k);
+    return i < 0 ? null : { r: t.rows[i], i };
+  }
+  rowPageHtml(t, r, i) {
+    const F = columnFit(t.columns), c0 = t.columns[F.name], back = t.title || this.spec.label || '';
+    const edit = this.spec.kind === 'list' && this.spec.canEdit;
+    const acts = t.rowActions.filter((a) => a.enabled !== false && (!a.when || r[a.when]));
+    const rest = t.columns.filter((c, n) => n !== F.name && c.key !== '_app'), figs = rest.filter((c) => c.format === 'num'), fields = rest.filter((c) => c.format !== 'num');
+    const sub = r[`${c0.key}_sub`];
+    const btns = `${edit ? `<button type="button" class="m-btn m-btn--primary m-btn--sm" data-row-edit="${i}">Edit</button>` : ''}${acts.map((a) => `<button type="button" class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-row-act="${esc(a.key)}" data-at="${i}" data-t="${esc(t.key)}"${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('')}`;
+    return `<div class="m-detail m-app__page" data-row-page="${esc(rowKey(r, i))}">
+<button type="button" class="m-detail__back" data-row-back>${esc(back)}</button>
+<div><div class="m-label">${r._app ? `<span class="m-who">${mark(String(r._app), { size: 14, label: false })}${esc(r._app)}</span>` : esc(back)}</div><h3 class="m-detail__title">${esc(said(r, c0) || '·')}</h3>${sub ? `<div class="m-detail__sub">${esc(sub)}</div>` : ''}</div>
+${figs.length ? `<div class="m-stats" style="--n:${Math.min(figs.length, 4)}">${figs.map((c) => tileFig(valText(r, c) || '·', c.label)).join('')}</div>` : ''}
+${fields.length ? `<div class="m-detail__fields">${fields.map((c) => `<div class="m-field"><span class="m-label">${esc(c.label)}</span><div class="m-app__val">${cell(r, c)}</div></div>`).join('')}</div>` : ''}
+${btns ? `<div class="m-app__acts">${btns}</div>` : ''}${Array.isArray(r._detail) && r._detail.length ? this.detailHtml(r._detail) : ''}</div>`;
+  }
+  openRow(key, k) {
+    this.paged = { t: key, k };
+    this.redrawTable(key);
+    const pg = this.querySelector(`section[data-table="${CSS.escape(key)}"] .m-app__page`);
+    pg?.scrollIntoView({ block: 'nearest' });
+    pg?.querySelector('[data-row-back]')?.focus({ preventScroll: true });
+  }
+  // back to the table, at the row
+  closeRow() {
+    const p = this.paged;
+    if (!p) return;
+    this.paged = null;
+    this.redrawTable(p.t);
+    const link = this.querySelector(`section[data-table="${CSS.escape(p.t)}"] [data-open-row="${CSS.escape(p.k)}"]`);
+    if (link) { link.closest('tr')?.scrollIntoView({ block: 'center' }); link.focus({ preventScroll: true }); }
   }
   listHead(t) {
-    const so = this.sort[t.key] || {}, f = this.f[t.key] || {};
+    const so = this.sort[t.key] || {}, f = this.f[t.key] || {}, F = columnFit(t.columns);
     const acts = t.rowActions.some((a) => a.enabled !== false) ? '<th class="m-app__actcol"><div class="th"></div></th>' : '';
-    return `<tr>${t.columns.map((c) => `<th style="${c.width ? `width:${esc(widthOf(c.width, t.columns))}` : ''}">${headCell({ key: c.key, label: c.label, sort: so.by === c.key ? (so.dir < 0 ? 'desc' : 'asc') : null, on: isOn(f[c.key]) })}</th>`).join('')}${acts}</tr>`;
+    return `<tr>${t.columns.map((c, n) => `<th${F.fit[n] ? ` data-fit="${F.fit[n]}"` : ''} style="${c.width ? `width:${esc(widthOf(c.width, t.columns))}` : ''}">${headCell({ key: c.key, label: c.label, sort: so.by === c.key ? (so.dir < 0 ? 'desc' : 'asc') : null, on: isOn(f[c.key]) })}</th>`).join('')}${acts}</tr>`;
   }
   // the menu a column's icon opens: its values from every row, its sort and filter as they stand
   openMenu(btn) {
@@ -305,12 +355,15 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
     const acts = t.rowActions.filter((a) => a.enabled !== false);
     const span = t.columns.length + (acts.length ? 1 : 0);
     if (!xs.length) return `<tr><td colspan="${span}"><div class="m-empty"><div class="m-empty__title">${t.rows.length ? 'Nothing matches' : 'Nothing here yet'}</div>${t.rows.length ? 'Clear a filter to see more.' : esc(t.emptyText || '')}</div></td></tr>`;
-    const open = (this.open ||= {})[t.key] || new Set();
+    const open = (this.open ||= {})[t.key] || new Set(), F = columnFit(t.columns);
+    const fitAt = (n) => (F.fit[n] ? ` data-fit="${F.fit[n]}"` : '');
+    // the row's name: as it is where every column shows, a link to the row's page where some don't
+    const named = (r, c, k) => (F.on ? `<div class="m-only-wide">${cell(r, c)}</div><button type="button" class="m-rowlink m-only-narrow" data-open-row="${esc(k)}" data-t="${esc(t.key)}">${esc(said(r, c) || '·')}</button>` : cell(r, c));
     return xs.map((r) => {
       const i = t.rows.indexOf(r), k = rowKey(r, i), exp = !edit && Array.isArray(r._detail) && r._detail.length > 0, isOpen = exp && open.has(k);
       const btns = acts.filter((a) => !a.when || r[a.when]).map((a) => `<button class="m-btn ${a.primary ? 'm-btn--primary' : 'm-btn--secondary'} m-btn--sm" data-row-act="${esc(a.key)}" data-at="${i}" data-t="${esc(t.key)}"${this.busy ? ' disabled' : ''}>${esc(a.label)}</button>`).join('');
       const caret = exp ? `<span class="m-app__exp" aria-hidden="true">${icon('caret', { size: 12 })}</span>` : '';
-      const tr = `<tr class="${this.lit && this.lit(r) ? 'm-just-added ' : ''}${r._warn ? 'is-warn ' : ''}${edit ? 'is-link' : ''}${exp ? ' is-exp' : ''}${isOpen ? ' is-open' : ''}"${edit ? ` data-row="${i}" tabindex="0"` : ''}${exp ? ` data-exp="${esc(k)}" tabindex="0" aria-expanded="${isOpen}"` : ''}>${t.columns.map((c, n) => `<td data-label="${esc(c.label)}">${n === 0 ? `<div class="m-app__first">${caret}<div>${cell(r, c)}</div></div>` : cell(r, c)}</td>`).join('')}${acts.length ? `<td class="m-app__actcol">${btns}</td>` : ''}</tr>`;
+      const tr = `<tr class="${this.lit && this.lit(r) ? 'm-just-added ' : ''}${r._warn ? 'is-warn ' : ''}${edit ? 'is-link' : ''}${exp ? ' is-exp' : ''}${isOpen ? ' is-open' : ''}"${edit ? ` data-row="${i}" tabindex="0"` : ''}${exp ? ` data-exp="${esc(k)}" tabindex="0" aria-expanded="${isOpen}"` : ''}>${t.columns.map((c, n) => { const v = n === F.name ? named(r, c, k) : cell(r, c); return `<td data-label="${esc(c.label)}"${fitAt(n)}>${n === 0 ? `<div class="m-app__first">${caret}<div>${v}</div></div>` : v}</td>`; }).join('')}${acts.length ? `<td class="m-app__actcol">${btns}</td>` : ''}</tr>`;
       return isOpen ? tr + `<tr class="m-app__detail"><td colspan="${span}">${this.detailHtml(r._detail)}</td></tr>` : tr;
     }).join('');
   }
@@ -352,8 +405,7 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
   redrawTable(key) {
     const t = this.tableOf(key), sec = this.querySelector(`section[data-table="${CSS.escape(key)}"]`);
     if (!t || !sec) return;
-    sec.querySelector('thead').innerHTML = this.listHead(t);
-    sec.querySelector('tbody').innerHTML = this.listRows(t);
+    sec.querySelector('.m-set__scroll').innerHTML = this.boxHtml(t);
     const n = sec.querySelector('[data-n]');
     if (n) n.textContent = t.rows.length;
   }
@@ -581,6 +633,9 @@ ${this.settingsTable(rows)}</section>`).join('');
       this.querySelector(`section[data-table="${CSS.escape(key)}"] [data-sort="${CSS.escape(k)}"]`)?.focus();
       return;
     }
+    if (t.matches('[data-open-row]')) { this.openRow(t.dataset.t, t.dataset.openRow); return; }
+    if (t.matches('[data-row-back]')) { this.closeRow(); return; }
+    if (t.matches('[data-row-edit]')) { this.dialog({ ...this.rows[Number(t.dataset.rowEdit)] }); return; }
     if (t.matches('[data-clear]')) { this.showResult(null); return; }
     if (t.matches('[data-add]')) { this.dialog({ ...(this.spec.newRow || {}) }); return; }
     if (t.matches('[data-act]')) { const a = (this.spec.actions || []).find((x) => x.key === t.dataset.act); if (a) this.startAction(a, null); return; }

@@ -33,13 +33,13 @@ const iso = (v) => (v === null || v === undefined || v === '' ? null : new Date(
 export const HEALTH_BLOCKS = Object.freeze([
   { key: 'sources', title: 'Sources', emptyText: 'Nothing loaded yet.',
     columns: [{ key: 'name', label: 'Source', width: '1.3fr', format: 'strong' }, { key: '_status', label: 'Status', width: '0.6fr', format: 'tag' },
-      { key: 'said', label: 'What it found', width: '2fr', format: 'wrap' }, { key: 'at', label: 'Last loaded', width: '0.8fr', format: 'when' }] },
+      { key: 'said', label: 'What it found', width: '2fr', format: 'wrap', fit: 'wide' }, { key: 'at', label: 'Last loaded', width: '0.8fr', format: 'when', fit: 'mid' }] },
   { key: 'notes', title: 'What the loads found', emptyText: 'Nothing to look at.',
-    columns: [{ key: '_severity', label: 'How serious', width: '0.6fr', format: 'tag' }, { key: 'title', label: 'What', width: '1.6fr', format: 'strong' }, { key: 'source', label: 'Source', width: '0.8fr' },
-      { key: 'affected', label: 'Affected', width: '0.5fr', format: 'num' }, { key: 'detail', label: 'Detail', width: '2fr', format: 'wrap' }] },
+    columns: [{ key: '_severity', label: 'How serious', width: '0.6fr', format: 'tag' }, { key: 'title', label: 'What', width: '1.6fr', format: 'strong' }, { key: 'source', label: 'Source', width: '0.8fr', fit: 'wide' },
+      { key: 'affected', label: 'Affected', width: '0.5fr', format: 'num', fit: 'mid' }, { key: 'detail', label: 'Detail', width: '2fr', format: 'wrap', fit: 'wide' }] },
   { key: 'runs', title: 'Nightly runs', emptyText: 'No nightly has run yet.',
-    columns: [{ key: 'started_at', label: 'Started', width: '0.9fr', format: 'when' }, { key: '_run', label: 'Run', width: '0.7fr' }, { key: '_status', label: 'Status', width: '0.6fr', format: 'tag' },
-      { key: '_steps', label: 'Steps', width: '3fr', format: 'wrap' }] },
+    columns: [{ key: 'started_at', label: 'Started', width: '0.9fr', format: 'when' }, { key: '_run', label: 'Run', width: '0.7fr', fit: 'wide' }, { key: '_status', label: 'Status', width: '0.6fr', format: 'tag' },
+      { key: '_steps', label: 'Steps', width: '3fr', format: 'wrap', fit: 'mid' }] },
 ]);
 
 /**
@@ -123,8 +123,8 @@ export function healthRead({ sources = [], notes = [], runs = [], now = new Date
 
 export const OUTBOX_BLOCK = Object.freeze({
   key: 'outbox', title: 'The outbox', emptyText: 'Nothing sent yet.',
-  columns: [{ key: 'created_at', label: 'When', width: '0.8fr', format: 'when' }, { key: '_type', label: 'What', width: '0.8fr' }, { key: '_to', label: 'To', width: '1.3fr' },
-    { key: 'subject', label: 'Subject', width: '2fr', format: 'wrap' }, { key: '_status', label: 'How it went', width: '0.6fr', format: 'tag' }, { key: 'opened_at', label: 'Opened', width: '0.7fr', format: 'when' }],
+  columns: [{ key: 'created_at', label: 'When', width: '0.8fr', format: 'when' }, { key: '_type', label: 'What', width: '0.8fr', fit: 'wide' }, { key: '_to', label: 'To', width: '1.3fr', fit: 'mid' },
+    { key: 'subject', label: 'Subject', width: '2fr', format: 'wrap', fit: 'wide' }, { key: '_status', label: 'How it went', width: '0.6fr', format: 'tag' }, { key: 'opened_at', label: 'Opened', width: '0.7fr', format: 'when', fit: 'wide' }],
 });
 export const TEST_ACTION = Object.freeze({ key: 'test', label: 'Send me a test' });
 
@@ -167,9 +167,9 @@ export function outboxRead(rows, { now = new Date(), extra = {} } = {}) {
 
 export const VIEWERS_BLOCK = Object.freeze({
   key: 'people', emptyText: 'No one yet.',
-  columns: [{ key: 'name', label: 'Person', width: '1.1fr', format: 'person' }, { key: 'last_seen', label: 'Last seen', width: '0.9fr', format: 'when' }, { key: 'visits', label: 'Visits', width: '0.4fr', format: 'num' },
-    { key: 'days', label: 'Days', width: '0.4fr', format: 'num' }, { key: '_time', label: 'Time', width: '0.5fr' }, { key: '_where', label: 'Where the time went', width: '1.6fr' },
-    { key: '_changes', label: 'Changes', width: '0.5fr', format: 'num' }],
+  columns: [{ key: 'name', label: 'Person', width: '1.1fr', format: 'person' }, { key: 'last_seen', label: 'Last seen', width: '0.9fr', format: 'when' }, { key: 'visits', label: 'Visits', width: '0.4fr', format: 'num', fit: 'mid' },
+    { key: 'days', label: 'Days', width: '0.4fr', format: 'num', fit: 'wide' }, { key: '_time', label: 'Time', width: '0.5fr', fit: 'wide' }, { key: '_where', label: 'Where the time went', width: '1.6fr', fit: 'wide' },
+    { key: '_changes', label: 'Changes', width: '0.5fr', format: 'num', fit: 'wide' }],
 });
 
 export function viewersPage({ key = 'viewers', app, canEdit }) {
