@@ -204,6 +204,7 @@ class MammothHeader extends HTMLElement {
     addEventListener('keydown', this.keys);
     addEventListener('click', this.clicks);
     this.playSwitch();
+    this.loadSettingsFlags();   // in the background, not waited on: Settings is drawn now and goes if umbrella says there is none
     await this.loadMe();
     this.refresh = setInterval(() => this.loadMe(), 5 * 60 * 1000);   // keeps counts current and the session fresh
   }
@@ -267,6 +268,25 @@ class MammothHeader extends HTMLElement {
       this.render();
       this.dispatchEvent(new CustomEvent('mammoth:me', { detail: { me: this.me }, bubbles: true }));
     } catch { /* offline or umbrella down: keep the header as it is */ }
+  }
+
+  // The Settings flags (Dec 15): umbrella's GET /api/me/settings says per app whether this person has Settings pages of
+  // that app's own. Asked once a page load, after the header has drawn and apart from /api/me (umbrella may ask every
+  // app for it, up to 1.5 s, and the header's first draw waits on /api/me): the Settings row is drawn at first and goes
+  // when the answer says false. An older umbrella (no such address: 404), an error, a timeout or an answer of another
+  // shape: nothing changes. Kept in this.flags, so the five-minute /api/me refresh leaves them be.
+  async loadSettingsFlags() {
+    if (this.flagsAsked || !this.app || this.app === 'umbrella') return;
+    this.flagsAsked = true;
+    try {
+      const res = await fetch(`${this.umbrella}/api/me/settings`, { credentials: 'include', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(10000) });
+      if (!res.ok) return;
+      const apps = (await res.json())?.apps;
+      if (!apps || typeof apps !== 'object') return;
+      const was = this.settingsShown();
+      this.flags = apps;
+      if (this.settingsShown() !== was) this.render();   // only a change redraws (an open menu is left alone otherwise)
+    } catch { /* offline, umbrella down or older, not JSON, too slow: the header stays as it is */ }
   }
 
   // the theme umbrella keeps for this person: a pick made on another computer comes here; a pick umbrella hasn't had
@@ -402,12 +422,14 @@ ${this.langHtml()}
     const page = this.getAttribute('settings') || '';
     return `${this.umbrella}/settings/${encodeURIComponent(this.app)}${/^[a-z0-9-]+$/.test(page) ? `/${page}` : ''}`;
   }
-  // the account menu's Settings row: hidden in an app where umbrella says this person has no Settings pages (its /api/me
-  // apps[].settings false, Dec 15: a rep's core, say); an umbrella that doesn't say (no flag) shows it, as before
+  // the account menu's Settings row: hidden in an app where umbrella says this person has no Settings pages (Dec 15: a
+  // rep's core, say). The answer is the background ask's (loadSettingsFlags), else /api/me's apps[].settings where umbrella
+  // had it kept; an umbrella that doesn't say (no flag, no such address) shows it, as before
   settingsShown() {
     if (!this.settingsHref()) return false;
     if (this.app === 'umbrella' || !this.app) return true;
-    return this.me?.apps?.find((a) => a.app === this.app)?.settings !== false;
+    const said = this.flags?.[this.app], kept = this.me?.apps?.find((a) => a.app === this.app)?.settings;
+    return (typeof said === 'boolean' ? said : kept) !== false;
   }
   settingsCount() { const n = Number(this.getAttribute('settings-count')) || 0; return n > 0 ? `<span class="m-count">${n}</span>` : ''; }
   // one language for every app, for people in an app that's translated (ecomm today)
