@@ -223,7 +223,7 @@ class Email extends HTMLElement {
   }
   draw() {
     this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">email</h2></div>
-<p class="m-set__lede">Every email the apps send, in one table. Press an app’s card to see only its emails. Open who an email goes to, to switch a person on or off: nobody gets an app’s emails until they’ve been sent its invite.</p>
+<p class="m-set__lede">Every email the apps send, in one table. Press an app’s card to see only its emails. Open an email’s list to switch someone on or off; no one gets an app’s emails until they’ve had its invite.</p>
 <div class="m-mail__morning" data-morning>${this.morningHtml(this.timeHtml())}</div>
 <section class="m-tiles" data-tiles aria-label="Every app at a glance">${this.tilesHtml()}</section>
 <div class="m-set__scroll m-fit" data-mailbox>${this.boxHtml()}</div>
@@ -330,7 +330,7 @@ ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state'
   withPicture(p) { return { ...p, picture: p.picture || this.faces.get(String(p.email || '').toLowerCase())?.picture }; }
   whoHtml(r, who) {
     const gets = who.filter((p) => p.gets).length, cant = who.filter((p) => p.can === false).length, off = who.length - gets - cant;
-    const said = `${gets} ${gets === 1 ? 'gets' : 'get'} it${off ? ` · ${off} ${r.perPerson ? 'switched off' : 'don’t (not invited, or off by hand)'}` : ''}${cant ? ` · ${cant} can’t (their role)` : ''}`;
+    const said = `${gets} ${gets === 1 ? 'gets' : 'get'} it${off ? ` · ${off} ${r.perPerson ? 'switched off' : 'don’t (no invite yet, or switched off)'}` : ''}${cant ? ` · ${cant} can’t (their role)` : ''}`;
     const chip = (p) => {
       const sw = r.perPerson
         ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!!p.gets}" data-cell="${esc(p.id)}" aria-label="${esc(`${p.name} gets ${r.label}`)}"${p.can === false ? ' disabled' : ''}></button>`
@@ -369,7 +369,7 @@ ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state'
         + (m.mode === 'redirect' ? `<label class="m-mail__field m-mail__field--grow">Send all to <input class="m-input" data-mredirect value="${esc((m.redirect || []).join(', '))}" placeholder="name@mammoth.org" aria-label="Morning email redirect addresses"></label>` : '')
         + (m.mode === 'live' ? `<label class="m-mail__field m-mail__field--grow">Only to <input class="m-input" data-monly value="${esc((m.only || []).join(', '))}" placeholder="everyone" aria-label="Send the morning email only to these addresses"></label>` : '')
       : `<span class="m-mail__said">${esc(MODE_SAID[m.mode])}</span>`;
-    const buttons = own ? `<span class="m-mail__acts"><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-mlook>Look at today’s</button><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-msend${m.canSend || m.mode === 'dry_run' ? '' : ' disabled'} title="${esc(m.sendProblem || 'Run today’s morning email now, as the mode says')}">Send now</button></span>` : '';
+    const buttons = own ? `<span class="m-mail__acts"><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-mlook>Look at today’s</button><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-msend${m.canSend || m.mode === 'dry_run' ? '' : ' disabled'} title="${esc(m.sendProblem || 'Send today’s morning email now, in the current mode')}">Send now</button></span>` : '';
     return `${umb()}<div><b>The morning email</b><span>${esc(said)} Each app's scheduled emails go in it as cards, on the days set below.</span>${last ? `<span class="m-mail__last">${last}</span>` : ''}${m.sendProblem && m.mode !== 'dry_run' ? `<span class="m-mail__last m-mail__last--bad">${esc(m.sendProblem)}</span>` : ''}</div>
 ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
   }
@@ -578,7 +578,7 @@ class People extends HTMLElement {
     const dis = this.s.canEdit ? '' : ' disabled';
     const off = this.offIn(p, app);
     return `<span class="cell${off ? ' cell--off' : ''}"><select class="role${field ? ' m-input' : ''}${p.roles[app] ? '' : ' none'}" data-email="${esc(p.email)}" data-app="${app}" aria-label="${esc(p.name || p.email)} in ${app}"${dis}>
-  <option value="">·</option>${this.s.roles[app].map((r) => `<option value="${r}"${p.roles[app] === r ? ' selected' : ''}>${esc(r.replace('_', ' '))}</option>`).join('')}</select>${p.roles[app] ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!off}" data-app-on="${esc(p.email)}|${app}" aria-label="${esc(p.name || p.email)} can open ${app}" title="${off ? `Off for ${app}: on the list, can't open it` : `On for ${app}`}"${dis}></button>` : ''}</span>`;
+  <option value="">·</option>${this.s.roles[app].map((r) => `<option value="${r}"${p.roles[app] === r ? ' selected' : ''}>${esc(r.replace('_', ' '))}</option>`).join('')}</select>${p.roles[app] ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!off}" data-app-on="${esc(p.email)}|${app}" aria-label="${esc(p.name || p.email)} can open ${app}" title="${off ? `Off for ${app}: they can’t open it` : `On for ${app}`}"${dis}></button>` : ''}</span>`;
   }
   rows() {
     const xs = this.filtered(), dis = this.s.canEdit ? '' : ' disabled';

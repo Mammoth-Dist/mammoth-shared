@@ -28,6 +28,7 @@
     "./theme": "./src/theme.js",
     "./info": "./src/info.js",
     "./info-tip": "./public/info.js",
+    "./tour": "./public/tour.js",
     "./tokens.css": "./public/tokens.css"
   },
   "files": [

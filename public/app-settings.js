@@ -809,8 +809,8 @@ ${none.length ? `<p class="m-app__hint">${esc(none.join(', '))}: not here yet.</
     const tiles = this.querySelector('[data-tiles]');
     if (tiles) {
       tiles.innerHTML = got.map((g) => (g.err || !g.r?.summary
-        ? `<div class="m-card m-card--tight m-card--sunken m-tile">${tileHead(g.app)}<p class="m-app__hint">${esc(g.err || 'Doesn’t sum itself up yet.')}</p></div>`
-        : `<button type="button" class="m-card m-card--tight m-tile" data-tile="${esc(g.app)}" aria-pressed="${this.filtered === g.app}" title="Show just ${esc(g.app)} in the tables">${TILES[kind]({ app: g.app, s: g.r.summary })}</button>`)).join('');
+        ? `<div class="m-card m-card--tight m-card--sunken m-tile">${tileHead(g.app)}<p class="m-app__hint">${esc(g.err || 'No summary yet.')}</p></div>`
+        : `<button type="button" class="m-card m-card--tight m-tile" data-tile="${esc(g.app)}" aria-pressed="${this.filtered === g.app}" title="Show only ${esc(g.app)} in the tables">${TILES[kind]({ app: g.app, s: g.r.summary })}</button>`)).join('');
     }
     // the standard tables, from the first app that describes each, every app's rows in it
     const blocks = {}, specBlocks = [];

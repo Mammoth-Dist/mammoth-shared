@@ -59,6 +59,19 @@ Search (the magnifier, or Ctrl K) finds anything in every app the person can ope
 
 Set attributes whenever suits the app: changes made together are drawn once, and the switch between apps (the dark header with the app's animation) is drawn once and plays through, however often the header is redrawn under it. A link in a menu closes the menu once it's followed, so an app that changes screen without loading a page doesn't leave it open.
 
+## The tour
+
+`/kit/v1/tour.js` is the tour every app uses: the page dimmed except for what a step shows, and a black card beside it with Back, Next and Skip tour. An app keeps its steps as data and opens it from the menu's Take the tour (`mammoth:tour`), and once on its own:
+
+```js
+const { startTour, autoTour } = await import(`${umbrella}/kit/v1/tour.js`);
+const tour = { app: 'spiff', id: 'rep-1', steps: [{ title: 'welcome to spiff', body: 'Your spiff this month.' }, { at: '.hero', title: 'your orders', body: 'Orders this month.' }] };
+header.addEventListener('mammoth:tour', () => startTour({ ...tour, from: 'menu' }));
+autoTour(tour);   // once per person, app and tour
+```
+
+A step: `at` (a selector, a list, or a function; `'mammoth-header >>> [data-act="account"]'` reaches into the header), `title`, `body` (one or two short sentences), and optionally `before` (switch screens first), `leave`, `optional` and `when(ctx)`. `words` translates the buttons. An app that keeps who has seen it on its own server passes `seen` to `autoTour` and saves in `onEnd(outcome, step)`.
+
 ## Tests
 
 ```
