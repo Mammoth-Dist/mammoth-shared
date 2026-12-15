@@ -37,8 +37,10 @@ export const GATHERED = Object.freeze(['reps', 'repmap', 'outbox', 'viewers', 'h
 export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
 // where each app kept its Settings, from its own address (Dec 9: each now sends its old address on to umbrella's Settings)
 export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/#config' });
-// whose role in an app gives them its Settings (Sales Ops, umbrella's owners, have every app they're in)
-export const SETTINGS_ROLES = Object.freeze({ build: ['admin'], core: ['admin', 'leadership'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'] });
+// whose role in an app gives them its Settings (Sales Ops, umbrella's owners, have every app they're in). It decides
+// only which other apps the Settings menu lists under "Your apps"; the app itself still decides which pages each role
+// opens. Dec 15: leads sales_ops and build planner added (both have Settings pages in their app).
+export const SETTINGS_ROLES = Object.freeze({ build: ['admin', 'planner'], core: ['admin', 'leadership'], ecomm: ['admin'], leads: ['admin', 'sales_ops'], spiff: ['admin'] });
 
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
