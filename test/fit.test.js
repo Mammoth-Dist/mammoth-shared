@@ -135,3 +135,10 @@ test('the Settings menu lists umbrella\'s own pages only where umbrella allows t
   assert.match(js, /const umbOwn = GATHERED\.filter\(\(k\) => !this\.shared\.includes\(k\) && \(!this\._allowed \|\| this\._allowed\.includes\(k\)\)\);/);
   assert.doesNotMatch(js, /\.\.\.GATHERED\.filter/, 'both lists come from the one allowed set');
 });
+
+test('Enter on a row\'s name opens its page, not the row (review, Dec 15); an open tip eats Escape', () => {
+  const app = readFileSync(new URL('../public/app-settings.js', import.meta.url), 'utf8');
+  const info = readFileSync(new URL('../public/info.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(e\.key !== 'Enter'\) return;\s*\/\/[^\n]*\n\s*if \(e\.target\.closest\?\.\('button, a, input/);
+  assert.match(info, /e\.key === 'Escape' && on\) \{ hide\(\); e\.preventDefault\(\); \}/);
+});
