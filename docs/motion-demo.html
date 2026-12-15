@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motion demo - the kit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../public/kit.css">
+<style>
+/* the demo's own layout only: kit classes and --m- variables, no colour of its own */
+body { margin: 0; background: var(--m-page); color: var(--m-body); font: 400 14px/1.45 var(--m-sans); }
+[hidden] { display: none !important; }
+main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 20px; padding: 10px 14px; border: 1px solid var(--m-line); background: var(--m-sunken); }
+.demo-bar label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.demo-bar .grow { flex: 1; }
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
+.demo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+.demo-head h2 { margin: 0; }
+.demo-what { margin: 0 0 14px; color: var(--m-muted); font-size: 13px; }
+.demo-what b { color: var(--m-ink); font-weight: 600; }
+.demo-stage { min-height: 120px; }
+.demo-pad { padding-top: 14px; }
+.demo-top { display: flex; align-items: center; gap: 12px; }
+.demo-top .m-stat__value { margin-left: auto; }
+.demo-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.demo-rows li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--m-line); }
+.demo-anchor { position: relative; display: inline-block; }
+.demo-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; min-width: 200px; background: var(--m-card); border: 1px solid var(--m-line); box-shadow: 0 10px 28px rgba(0, 0, 0, .14); }
+.demo-menu button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 14px; border-top: 1px solid var(--m-line); cursor: pointer; color: var(--m-ink); }
+.demo-menu button:first-child { border-top: 0; }
+.demo-menu button:hover { background: var(--m-sunken); }
+.demo-menu button:focus-visible { box-shadow: var(--m-focus); }
+.demo-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.demo-drawer { display: flex; flex-direction: column; gap: 14px; padding: 22px; }
+.demo-drawer h2 { margin: 0; font: 600 20px/1.1 var(--m-display); color: var(--m-ink); }
+.demo-tabs { display: flex; gap: 6px; margin: 0 0 12px; }
+.demo-big { font: 700 40px/1 var(--m-display); letter-spacing: -.02em; color: var(--m-ink); font-variant-numeric: tabular-nums; }
+.demo-tokens td:last-child { color: var(--m-muted); }
+.demo-tokens td:first-child, .demo-tokens td:nth-child(2) { white-space: nowrap; }
+.demo-note { margin: 18px 0 0; color: var(--m-muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<mammoth-header app="core" page="motion demo" umbrella="http://127.0.0.1:1/no-umbrella-here"></mammoth-header>
+<main>
+  <div class="m-set__head"><h1 class="m-set__title">motion</h1><span class="m-tag m-tag--navy">for review</span></div>
+  <p class="m-set__lede">Eight moments, three durations, one curve. Press Play on each. Nothing else in the kit moves.</p>
+
+  <div class="demo-bar" role="group" aria-label="Demo settings">
+    <label><button type="button" class="m-switch" id="rm" role="switch" aria-checked="false" aria-label="Simulate reduced motion"></button> Simulate reduced motion</label>
+    <span class="m-levels" role="group" aria-label="Theme"><button type="button" data-theme-set="light" aria-pressed="true">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></span>
+    <span class="grow"></span>
+    <span id="rm-state" class="m-tag m-tag--state">Motion on</span>
+  </div>
+
+  <div class="demo-grid">
+
+    <section class="m-card" aria-labelledby="h-tokens" style="grid-column: 1 / -1">
+      <div class="demo-head"><h2 class="m-label" id="h-tokens">Tokens</h2></div>
+      <p class="demo-what">Read live from the page. With reduced motion they all go to <b>0ms</b>, which is how every moment becomes instant.</p>
+      <table class="m-grid demo-tokens"><thead><tr><th><div class="th">Token</div></th><th><div class="th">Now</div></th><th><div class="th">For</div></th></tr></thead><tbody id="tokens"></tbody></table>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-added">
+      <div class="demo-head"><h2 class="m-label" id="h-added">1 Just added</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="added">Play</button></div>
+      <p class="demo-what"><b>1.8 s.</b> A new or saved row is tinted with a navy bar, then fades. With reduced motion it stays lit, still, for 3 s.</p>
+      <table class="m-grid" id="added"><tbody>
+        <tr><td data-label="Store">Green Leaf, Ventura</td><td data-label="Rep">Dana</td></tr>
+        <tr><td data-label="Store">Sunset Dispensary</td><td data-label="Rep">Marcus</td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-grow">
+      <div class="demo-head"><h2 class="m-label" id="h-grow">2 Card grows</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="grow">Play</button></div>
+      <p class="demo-what"><b>200 ms</b> both ways. Top line, then standard, then everything: the card grows to fit and the content fades in. Chevron turns in 120 ms.</p>
+      <div class="m-levels" role="group" aria-label="Level of detail" id="levels"><button type="button" data-level="0" aria-pressed="true">Top line</button><button type="button" data-level="1" aria-pressed="false">Standard</button><button type="button" data-level="2" aria-pressed="false">Everything</button></div>
+      <div class="m-card m-card--tight" style="margin-top: 12px">
+        <div class="demo-top"><span class="m-caret" id="grow-caret" aria-hidden="true">&#8250;</span><b>core retail goal</b><span class="m-stat__value m-figure">69%</span></div>
+        <div class="m-grow" id="g1"><div><div class="demo-pad">
+          <div class="m-tile__meter"><span style="width: 69%"></span></div>
+          <div class="m-stats" style="--n: 3; margin-top: 12px"><div class="m-stat"><div class="m-stat__value">$412k</div><div class="m-stat__label">Sold</div></div><div class="m-stat"><div class="m-stat__value">$600k</div><div class="m-stat__label">Goal</div></div><div class="m-stat"><div class="m-stat__value is-late">9</div><div class="m-stat__label">Open</div></div></div>
+        </div></div></div>
+        <div class="m-grow" id="g2"><div><div class="demo-pad">
+          <ul class="demo-rows"><li><span>Green Leaf, Ventura</span><span class="m-figure">$58,200</span></li><li><span>Sunset Dispensary</span><span class="m-figure">$44,950</span></li><li><span>High Tide, Oxnard</span><span class="m-figure">$39,100</span></li><li><span>Canopy Collective</span><span class="m-figure">$31,775</span></li><li><span>The Grove</span><span class="m-figure">$27,300</span></li></ul>
+        </div></div></div>
+      </div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-menu">
+      <div class="demo-head"><h2 class="m-label" id="h-menu">3 Menu or tooltip</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="menu">Play</button></div>
+      <p class="demo-what"><b>120 ms.</b> Fades in and settles 4 px. Closing is instant. The tooltip's hover delay is a delay, not motion.</p>
+      <div class="demo-stage demo-line">
+        <div class="demo-anchor">
+          <button type="button" class="m-btn m-btn--secondary" id="menu-btn" aria-haspopup="menu" aria-expanded="false">Account <span class="m-caret" aria-hidden="true">&#8250;</span></button>
+          <div class="demo-menu m-pop" id="menu" role="menu" hidden><button type="button" role="menuitem">Settings</button><button type="button" role="menuitem">Email settings</button><button type="button" role="menuitem">Sign out</button></div>
+        </div>
+        <div class="demo-anchor" style="margin-top: 28px">
+          <button type="button" class="m-btn m-btn--secondary" id="tip-btn" aria-describedby="tip">Search</button>
+          <span class="m-tip" id="tip" role="tooltip" hidden>Search every app <kbd>Ctrl K</kbd></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-dialog">
+      <div class="demo-head"><h2 class="m-label" id="h-dialog">4 Dialog or drawer</h2><span><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="dialog">Dialog</button> <button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="drawer">Drawer</button></span></div>
+      <p class="demo-what"><b>200 ms.</b> A dialog fades and rises 8 px, a drawer slides in 24 px from the right, the dim fades. Closing is instant.</p>
+      <div class="demo-stage"><p class="muted" style="margin: 0">Press Dialog or Drawer, then Cancel or Esc to close.</p></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-row">
+      <div class="demo-head"><h2 class="m-label" id="h-row">5 A row's own page</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="row">Play</button></div>
+      <p class="demo-what"><b>200 ms.</b> The page slides in 24 px from the right; Back slides the list in from the left. Play opens it, then goes back.</p>
+      <div class="demo-stage" id="rowstage">
+        <ul class="demo-rows" id="rowlist"><li><button type="button" class="m-rowlink" data-open-row="Green Leaf, Ventura">Green Leaf, Ventura</button><span class="m-figure">$58,200</span></li><li><button type="button" class="m-rowlink" data-open-row="Sunset Dispensary">Sunset Dispensary</button><span class="m-figure">$44,950</span></li><li><button type="button" class="m-rowlink" data-open-row="High Tide, Oxnard">High Tide, Oxnard</button><span class="m-figure">$39,100</span></li></ul>
+        <div class="m-detail" id="rowpage" hidden>
+          <button type="button" class="m-detail__back" data-row-back>Stores</button>
+          <div><div class="m-detail__title" id="rowtitle">Green Leaf, Ventura</div><div class="m-detail__sub">Ventura, CA. Rep: Dana</div></div>
+          <div class="m-stats" style="--n: 3"><div class="m-stat"><div class="m-stat__value">$58k</div><div class="m-stat__label">Sold</div></div><div class="m-stat"><div class="m-stat__value">14</div><div class="m-stat__label">Orders</div></div><div class="m-stat"><div class="m-stat__value is-late">2</div><div class="m-stat__label">Open</div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-swap">
+      <div class="demo-head"><h2 class="m-label" id="h-swap">6 View or tab swap</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="swap">Play</button></div>
+      <p class="demo-what"><b>120 ms</b>, opacity only, everything at once: no rise, no stagger.</p>
+      <div class="demo-tabs"><div class="m-levels" role="group" aria-label="View"><button type="button" data-tab="0" aria-pressed="true">Reps</button><button type="button" data-tab="1" aria-pressed="false">Stores</button><button type="button" data-tab="2" aria-pressed="false">Orders</button></div></div>
+      <div class="demo-stage m-swap" id="panel"></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-toast">
+      <div class="demo-head"><h2 class="m-label" id="h-toast">7 Toast</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="toast">Play</button></div>
+      <p class="demo-what"><b>200 ms</b> in (rises 8 px), <b>120 ms</b> out. It is the kit's own <code>note()</code>. Press Undo to see it leave. It appears bottom left.</p>
+      <div class="demo-stage"></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-busy">
+      <div class="demo-head"><h2 class="m-label" id="h-busy">8 Busy</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="busy">Play</button></div>
+      <p class="demo-what">A ring that turns (<b>800 ms</b>) and a bar whose lit part slides (<b>1.2 s</b>), only while something loads. With reduced motion: a still ring and a still 40% bar. Buttons, links and switches change colour in 120 ms; nothing lifts or casts a shadow.</p>
+      <div class="demo-stage demo-line" id="busy-stage"><span class="demo-line"><span class="m-spin" aria-hidden="true"></span><span class="m-label" id="busy-text">Loading</span></span><div class="m-bar m-bar--busy" id="busy-bar" style="flex: 1 1 160px" role="progressbar" aria-label="Loading"></div></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-count">
+      <div class="demo-head"><h2 class="m-label" id="h-count">Kept: figures count up</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="count">Play</button></div>
+      <p class="demo-what"><b>700 ms</b> (<code>--m-dur-count</code>) on the kit's curve, once, when a screen draws. Reduced motion shows the end at once.</p>
+      <div class="demo-stage demo-line"><div><div class="demo-big m-figure" id="count">12,480</div><div class="m-label">pts available</div></div><div><div class="demo-big m-figure" id="count2">$412,300</div><div class="m-label">sold this quarter</div></div></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-switch">
+      <div class="demo-head"><h2 class="m-label" id="h-switch">Kept: the app switch</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="switch">Play</button></div>
+      <p class="demo-what"><b>About 3 s</b> (<code>--m-dur-brand</code>), was 7.5 s. The header goes dark and builds the app's animation; the page's content shows from about 1 s in. Press Play: the page dims under the bar, then comes back. Same for the loop and sign-in intro.</p>
+      <div class="demo-stage"><div class="demo-line"><span class="m-tag m-tag--navy">from build</span><span class="muted">Plays in the header above.</span></div></div>
+    </section>
+
+  </div>
+
+  <dialog class="m-dialog" id="dlg"><form method="dialog"><h2>Move 3 stores?</h2><p style="margin: 0">They go to Dana's list. You can move them back.</p><div class="m-dialog__actions"><button class="m-btn m-btn--quiet" value="cancel">Cancel</button><button class="m-btn m-btn--primary" value="ok">Move</button></div></form></dialog>
+  <dialog class="m-drawer" id="drw"><div class="demo-drawer"><h2>Talk to us</h2><p style="margin: 0">A drawer holds something you open from a page and close again: help, a thread, a filter.</p><div><button type="button" class="m-btn m-btn--secondary" data-close-drawer>Close</button></div></div></dialog>
+
+  <p class="demo-note">Open from the kit's folder with <code>node scripts/serve.mjs</code>, then <code>http://localhost:5177/docs/motion-demo.html</code>. Add <code>?theme=dark</code> or <code>?motion=reduce</code> to start that way.</p>
+</main>
+
+<script type="module">
+import '../public/header.js';
+import { note } from '../public/header.js';
+import { mReduced, mDur, mJustAdded, mGrow, mSwap, mCountUp } from '../public/motion.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const timers = {};
+const later = (key, ms, fn) => { clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); };
+
+// the demo's two settings: simulated reduced motion, and the theme
+const q = new URLSearchParams(location.search);
+function setReduce(on) {
+  if (on) root.dataset.motion = 'reduce'; else delete root.dataset.motion;
+  $('#rm').setAttribute('aria-checked', String(on));
+  $('#rm-state').textContent = mReduced() ? 'Reduced motion' : 'Motion on';
+  $('#rm-state').className = `m-tag ${mReduced() ? 'm-tag--late' : 'm-tag--state'}`;
+  tokens();
+}
+function setTheme(t) { root.dataset.theme = t; $$('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === t))); }
+$('#rm').addEventListener('click', () => setReduce(root.dataset.motion !== 'reduce'));
+$$('[data-theme-set]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.themeSet)));
+
+// the tokens, read live
+const TOKENS = [['--m-dur-fast', 'state change, menu, tab swap, toast out'], ['--m-dur', 'grow, dialog, drawer, row page, toast in'], ['--m-dur-glow', 'just added'], ['--m-ease', 'the one curve'],
+  ['--m-dur-count', 'a figure counting up'], ['--m-dur-morph', 'build forecast chart'], ['--m-dur-glide', 'the tour moving on'], ['--m-dur-intro', 'a sign-in intro'], ['--m-dur-brand', 'header animation, app switch']];
+function tokens() {
+  const cs = getComputedStyle(root);
+  $('#tokens').innerHTML = TOKENS.map(([k, what]) => `<tr><td data-label="Token" class="m-figure">${k}</td><td data-label="Now" class="m-figure">${cs.getPropertyValue(k).trim().replace(/cubic-bezier\(.*\)/, 'cubic-bezier(.2, 0, 0, 1)')}</td><td data-label="For">${what}</td></tr>`).join('');
+}
+
+// 1 just added
+let n = 0;
+const names = ['High Tide, Oxnard', 'Canopy Collective', 'The Grove', 'Harbor Green', 'Palm Leaf'];
+function play_added() {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td data-label="Store">${names[n % names.length]}</td><td data-label="Rep">${['Dana', 'Marcus', 'Priya'][n % 3]}</td>`;
+  n += 1;
+  const body = $('#added tbody');
+  body.prepend(tr);
+  if (body.children.length > 5) body.lastElementChild.remove();
+  mJustAdded(tr, { scroll: false });
+}
+
+// 2 grow
+function level(k) {
+  mGrow($('#g1'), k >= 1); mGrow($('#g2'), k >= 2);
+  $('#grow-caret').classList.toggle('m-caret--open', k > 0);
+  $$('#levels button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.level) === k)));
+}
+level(0);
+$$('#levels button').forEach((b) => b.addEventListener('click', () => level(Number(b.dataset.level))));
+async function play_grow() { level(0); await wait(500); level(1); await wait(1500); level(2); await wait(1800); level(0); }
+
+// 3 menu and tooltip
+function menu(on) { $('#menu').hidden = !on; $('#menu-btn').setAttribute('aria-expanded', String(on)); }
+$('#menu-btn').addEventListener('click', () => menu($('#menu').hidden));
+$('#tip-btn').addEventListener('mouseenter', () => { $('#tip').hidden = false; });
+$('#tip-btn').addEventListener('mouseleave', () => { $('#tip').hidden = true; });
+async function play_menu() { menu(false); $('#tip').hidden = true; await wait(300); menu(true); await wait(1500); menu(false); await wait(300); $('#tip').hidden = false; await wait(1600); $('#tip').hidden = true; }
+
+// 4 dialog and drawer
+const play_dialog = () => $('#dlg').showModal();
+const play_drawer = () => $('#drw').showModal();
+$('[data-close-drawer]').addEventListener('click', () => $('#drw').close());
+$$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+
+// 5 a row's own page
+function openRow(name) { $('#rowtitle').textContent = name; $('#rowlist').hidden = true; const p = $('#rowpage'); p.hidden = false; p.classList.remove('m-detail--in'); void p.offsetWidth; p.classList.add('m-detail--in'); $('[data-row-back]').focus({ preventScroll: true }); }
+function backRow() { $('#rowpage').hidden = true; $('#rowpage').classList.remove('m-detail--in'); const l = $('#rowlist'); l.hidden = false; l.classList.remove('m-detail--back'); void l.offsetWidth; l.classList.add('m-detail--back'); }
+$$('[data-open-row]').forEach((b) => b.addEventListener('click', () => openRow(b.dataset.openRow)));
+$('[data-row-back]').addEventListener('click', backRow);
+async function play_row() { if (!$('#rowpage').hidden) backRow(); await wait(300); openRow('Sunset Dispensary'); await wait(2200); backRow(); }
+
+// 6 tab swap
+const PANELS = [
+  '<ul class="demo-rows"><li><span>Dana</span><span class="m-figure">112%</span></li><li><span>Marcus</span><span class="m-figure">94%</span></li><li><span>Priya</span><span class="m-figure">71%</span></li></ul>',
+  '<ul class="demo-rows"><li><span>Green Leaf, Ventura</span><span class="m-figure">$58,200</span></li><li><span>Sunset Dispensary</span><span class="m-figure">$44,950</span></li><li><span>High Tide, Oxnard</span><span class="m-figure">$39,100</span></li></ul>',
+  '<ul class="demo-rows"><li><span>SO 40213</span><span class="m-tag m-tag--ok">Shipped</span></li><li><span>SO 40218</span><span class="m-tag m-tag--late">Open</span></li><li><span>SO 40222</span><span class="m-tag m-tag--navy">New</span></li></ul>'];
+let tab = 0;
+function showTab(k, animate = true) {
+  tab = k;
+  $$('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.tab) === k)));
+  const panel = $('#panel');
+  if (animate) { panel.innerHTML = PANELS[k]; } else panel.innerHTML = PANELS[k];   // .m-swap fades what is drawn into it
+}
+showTab(0, false);
+$$('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(Number(b.dataset.tab))));
+async function play_swap() { showTab(0); await wait(900); showTab(1); await wait(900); showTab(2); await wait(900); showTab(0); }
+
+// 7 toast
+function play_toast() { note('Moved 3 stores to Dana', { tone: 'ok', undo: () => {} }); }
+
+// 8 busy
+function play_busy() {
+  const stage = $('#busy-stage'); stage.hidden = false;
+  $('#busy-text').textContent = 'Loading';
+  $('#busy-bar').classList.add('m-bar--busy'); $('.m-spin', stage).hidden = false;
+  later('busy', 3000, () => { $('#busy-text').textContent = 'Loaded'; $('#busy-bar').classList.remove('m-bar--busy'); $('.m-spin', stage).hidden = true; });
+}
+
+// count-ups
+function play_count() { mCountUp($('#count'), 12480); mCountUp($('#count2'), 412300, { format: (v) => `$${Math.round(v).toLocaleString('en-US')}` }); }
+
+// the app switch
+function play_switch() { $('mammoth-header').playSwitch('build'); }
+
+const plays = { added: play_added, grow: play_grow, menu: play_menu, dialog: play_dialog, drawer: play_drawer, row: play_row, swap: play_swap, toast: play_toast, busy: play_busy, count: play_count, switch: play_switch };
+$$('[data-play]').forEach((b) => b.addEventListener('click', () => plays[b.dataset.play]()));
+
+if (q.get('theme')) setTheme(q.get('theme'));
+setReduce(q.get('motion') === 'reduce');
+// for the screenshots: ?open=menu shows what a Play would
+if (q.get('open') === 'grow') level(2);
+</script>
+</body>
+</html>

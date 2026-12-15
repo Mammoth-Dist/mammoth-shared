@@ -8,6 +8,18 @@
   --m-ok-ink: #14532d; --m-late-ink: #5d3b00; --m-bad-ink: #6d1a1a; --m-navy-ink: #24337a;
   --m-display: Poppins, 'Public Sans', Arial, sans-serif; --m-sans: 'Public Sans', Arial, Helvetica, sans-serif; --m-mono: 'JetBrains Mono', ui-monospace, monospace;
   --m-focus: 0 0 0 2px var(--m-page), 0 0 0 4px var(--m-navy);
+  /* motion (Jared, Dec 15; docs/motion.md): three durations, one curve. Reduced motion sets the durations to 0ms (below). */
+  --m-dur-fast: 120ms;   /* state change, menus, tooltips, tab swap, toast out */
+  --m-dur: 200ms;        /* card grow, dialog, drawer, row page, toast in, page content arriving */
+  --m-dur-glow: 1800ms;  /* just added only */
+  --m-ease: cubic-bezier(.2, 0, 0, 1);
+  /* the kept extras, on the same rule */
+  --m-dur-count: 700ms;  /* a figure counting up */
+  --m-dur-morph: 500ms;  /* build's forecast chart changing item */
+  --m-dur-glide: 450ms;  /* the tour moving from one stop to the next */
+  --m-dur-intro: 2500ms; /* an app's sign-in intro, from the first piece to the card */
+  --m-dur-brand: 3000ms; /* the header's brand animation, one cycle, and the app switch that plays it */
+  --m-dur-spin: 800ms; --m-dur-busy: 1200ms;   /* loops, only while something is loading */
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark;
@@ -101,7 +113,18 @@
 .m-switch[aria-checked="true"] { background: var(--m-navy); }
 .m-switch[aria-checked="true"]::after { left: auto; right: 2px; }
 
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* Reduced motion: every duration is 0ms, so each moment below is instant. The blanket rule stays for what the apps
+   have not moved onto the tokens yet. m-just-added is the one thing kept: a still highlight for 3 s (the blanket rule
+   used to beat its own fallback, so the "just saved" cue vanished). data-motion="reduce" on <html> does the same, to
+   try it (docs/motion-demo.html) or to test. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --m-dur-fast: 0ms; --m-dur: 0ms; --m-dur-count: 0ms; --m-dur-morph: 0ms; --m-dur-glide: 0ms; --m-dur-intro: 0ms; --m-dur-brand: 0ms; }
+  * { animation: none !important; transition: none !important; }
+  .m-just-added, .m-just-added > td { animation: mJustAdded 3s steps(1, end) 1 !important; }
+}
+:root[data-motion="reduce"] { --m-dur-fast: 0ms; --m-dur: 0ms; --m-dur-count: 0ms; --m-dur-morph: 0ms; --m-dur-glide: 0ms; --m-dur-intro: 0ms; --m-dur-brand: 0ms; }
+:root[data-motion="reduce"] * { animation: none !important; transition: none !important; }
+:root[data-motion="reduce"] .m-just-added, :root[data-motion="reduce"] .m-just-added > td { animation: mJustAdded 3s steps(1, end) 1 !important; }
 /* Settings (settings.js): a shared page's name, its lede and its table (the menu down the side is .m-setting, below).
    A shared page has the small umbrella mark beside its name. */
 .m-set__shared { display: inline-flex; opacity: .8; }
@@ -205,7 +228,7 @@ a.m-side__app:hover { background: var(--m-sunken); color: var(--m-ink); }
   .m-side { position: static; border-right: 0; border-bottom: 1px solid var(--m-line); padding: 0; }
   .m-side__now { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; cursor: pointer; font: 400 14px/1.2 var(--m-sans); color: var(--m-ink); }
   .m-side__now b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
-  .m-side__now svg { flex: none; color: var(--m-muted); transition: transform .12s; }
+  .m-side__now svg { flex: none; color: var(--m-muted); transition: transform var(--m-dur-fast) var(--m-ease); }
   .m-side__now[aria-expanded="true"] svg { transform: rotate(180deg); }
   .m-side__now:hover { background: var(--m-sunken); }
   .m-side__now:focus-visible { box-shadow: var(--m-focus); }
@@ -255,7 +278,7 @@ a.m-side__app:hover { background: var(--m-sunken); color: var(--m-ink); }
 .m-side__fold:hover { background: var(--m-sunken); color: var(--m-ink); }
 .m-side__fold:focus-visible { box-shadow: var(--m-focus); }
 .m-side__fold[aria-expanded="true"] { color: var(--m-ink); font-weight: 600; }
-.m-side__fold svg:last-child { transition: transform .15s; transform: rotate(-90deg); }
+.m-side__fold svg:last-child { transition: transform var(--m-dur-fast) var(--m-ease); transform: rotate(-90deg); }
 .m-side__fold[aria-expanded="true"] svg:last-child { transform: none; }
 a.m-side__item { text-decoration: none; }
 .m-app__list tr.is-link { cursor: pointer; }
@@ -291,9 +314,7 @@ a.m-side__item { text-decoration: none; }
 .m-app__result b { color: var(--m-ink); font-weight: 600; }
 .m-app__result ul { margin: 6px 0 0; padding-left: 18px; }
 .m-app__result .m-link { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
-.m-app__spin { flex: none; width: 14px; height: 14px; margin-top: 2px; border: 2px solid var(--m-line); border-top-color: var(--m-navy); border-radius: 50%; animation: m-app-spin .8s linear infinite; }
-@keyframes m-app-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .m-app__spin { animation: none; } }
+.m-app__spin { flex: none; width: 14px; height: 14px; margin-top: 2px; border: 2px solid var(--m-line); border-top-color: var(--m-navy); border-radius: 50%; animation: mSpin var(--m-dur-spin) linear infinite; }
 .m-app__sub { font-size: 12px; line-height: 1.35; color: var(--m-muted); margin-top: 2px; }
 .m-app__wrap { white-space: pre-line; overflow-wrap: anywhere; }
 .m-app__lede { margin: -2px 0 8px; }
@@ -333,11 +354,10 @@ a.m-side__item svg { flex: none; }
 .m-app__sum tr.is-warn td { background: var(--m-sunken); }
 .m-app__sumopen { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: var(--m-ink); cursor: pointer; text-align: left; }
 .m-app__sumopen:focus-visible { outline: 2px solid var(--m-focus); outline-offset: 2px; }
-.m-app__sumcaret { display: inline-block; width: 10px; color: var(--m-muted); transition: transform .15s ease-out; }
+.m-app__sumcaret { display: inline-block; width: 10px; color: var(--m-muted); transition: transform var(--m-dur-fast) var(--m-ease); }
 .m-app__sumopen[aria-expanded="true"] .m-app__sumcaret { transform: rotate(90deg); }
 .m-app__sumdetail > td { background: var(--m-sunken); padding: 8px 12px 12px; }
 .m-app__sumin { width: 100%; }
-@media (prefers-reduced-motion: reduce) { .m-app__sumcaret { transition: none; } }
 /* an app's part under a page with its own head (Email's lists, Reps' routing roles): set off from what is above */
 mammoth-shared-page[bare] .m-app__part:first-child { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--m-line); }
 
@@ -345,7 +365,7 @@ mammoth-shared-page[bare] .m-app__part:first-child { margin-top: 28px; padding-t
    a flat, square-cornered surface, hierarchy by border and contrast, never a shadow or a radius; the brand's blue
    corner mark top right where it's asked for; a proof-point number with a rule on top and a mono uppercase label. */
 .m-card { position: relative; display: block; box-sizing: border-box; min-width: 0; padding: 20px; background: var(--m-card); border: 1px solid var(--m-line); border-radius: 0; color: var(--m-body);
-  transition: border-color .15s ease-out; }
+  transition: border-color var(--m-dur-fast) var(--m-ease); }
 .m-card--tight { padding: 14px; }
 .m-card--sunken { background: var(--m-sunken); border-color: transparent; }
 .m-card--rule { border-top: 2px solid var(--m-ink); }
@@ -372,7 +392,6 @@ button.m-card:focus-visible, a.m-card:focus-visible { outline: none; box-shadow:
 .m-tile__faces { display: flex; align-items: center; min-height: 24px; } .m-tile__faces .m-face { margin-right: -6px; box-shadow: 0 0 0 2px var(--m-card); }
 .m-tile__more { margin-left: 12px; font-size: 12px; color: var(--m-muted); }
 .m-app__byapp { margin-top: 32px; }
-@media (prefers-reduced-motion: reduce) { .m-card { transition: none; } }
 /* a person cell: the second line under the name, not the face */
 td:has(> .m-who) .m-app__sub { padding-left: 32px; }
 .m-tile__line b.is-bad { color: var(--m-bad); }
@@ -382,7 +401,7 @@ td:has(> .m-who) .m-app__sub { padding-left: 32px; }
 .m-grid th .th.m-colhead .sortbtn { gap: 0; }
 /* a row that opens under itself (Viewer stats: a person's screens, visits and changes) */
 .m-app__first { display: flex; align-items: center; gap: 8px; }
-.m-app__exp { display: inline-flex; flex: none; color: var(--m-grey); transform: rotate(-90deg); transition: transform .12s; }
+.m-app__exp { display: inline-flex; flex: none; color: var(--m-grey); transform: rotate(-90deg); transition: transform var(--m-dur-fast) var(--m-ease); }
 tr.is-exp { cursor: pointer; }
 tr.is-exp:hover > td { background: var(--m-sunken); }
 tr.is-exp:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--m-navy); }
@@ -516,7 +535,7 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-mail__stack .m-face { margin-right: -6px; box-shadow: 0 0 0 2px var(--m-card); }
 .m-mail__open { all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; color: var(--m-navy-ink); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .m-mail__open b { font: 500 12px/1 var(--m-mono); }
-.m-mail__open svg { transform: rotate(-90deg); transition: transform .12s; }
+.m-mail__open svg { transform: rotate(-90deg); transition: transform var(--m-dur-fast) var(--m-ease); }
 .m-mail__open[aria-expanded="true"] svg { transform: none; }
 .m-mail__open:hover { text-decoration: underline; }
 .m-mail__open:focus-visible { box-shadow: var(--m-focus); }
@@ -533,23 +552,66 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
   .m-mail__table td.m-mail__on { width: auto; text-align: left; }
   .m-mail__whobox { padding: 4px 12px 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .m-mail__open svg { transition: none; } }
 
-/* App switches (Dec 9): leaving, the page fades out under a dark bar; arriving, the page's content waits until the new
-   header builds in, then fades in. html.m-arriving is set by each app's page before it first paints (when the address
+/* App switches (Dec 9, shortened Dec 15 to about 3 s): leaving, the page fades out under a dark bar; arriving, the page's
+   content waits about a second under the dark bar, then fades in while the header finishes building. html.m-arriving is set by each app's page before it first paints (when the address
    has ?from=), so the content never flashes; the header takes it off. */
-html body > :not(mammoth-header) { transition: opacity .45s ease-out; }
+html body > :not(mammoth-header) { transition: opacity var(--m-dur) var(--m-ease); }
 html.m-arriving body > :not(mammoth-header) { opacity: 0; }
-html.m-leaving body > :not(mammoth-header) { opacity: 0; transition-duration: .2s; }
+html.m-leaving body > :not(mammoth-header) { opacity: 0; }
 mammoth-header:not(:defined) { display: block; height: 56px; border-bottom: 1px solid var(--m-line); background: var(--m-card); }
 html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #000; }
-@media (prefers-reduced-motion: reduce) { html body > :not(mammoth-header) { transition: none; } }
 
 /* just made: a row, card or item the person has just added or saved is lit for a moment where it now sits, in every app
    (Jared, Dec 10). Add the class m-just-added; it fades by itself. */
 @keyframes mJustAdded { 0%, 35% { background-color: color-mix(in srgb, var(--m-navy, #2b3cd8) 16%, transparent); box-shadow: inset 3px 0 0 var(--m-navy, #2b3cd8); } 100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
-.m-just-added, .m-just-added > td { animation: mJustAdded 1.8s ease-out 1; }
-@media (prefers-reduced-motion: reduce) { .m-just-added, .m-just-added > td { animation-duration: 3s; animation-timing-function: steps(1, end); } }
+.m-just-added, .m-just-added > td { animation: mJustAdded var(--m-dur-glow) ease-out 1; }
+/* (reduced motion: a still highlight, set with the other reduced-motion rules near the top) */
+
+/* ---------- Motion (Jared, Dec 15; docs/motion.md, demo in docs/motion-demo.html) ----------
+   The eight moments, nothing else moves: just added (above), a card growing (.m-grow, .m-caret), a menu or tooltip
+   (.m-pop), a dialog or drawer (.m-dialog, .m-drawer), a row's own page (.m-detail--in, --back), a view or tab swap
+   (.m-swap), a toast (.m-note), busy (.m-spin, .m-bar--busy). Three durations and one curve (the tokens in :root);
+   no overshoot, no stagger, no delay. Reduced motion zeroes the durations, so everything is instant.
+   translate (not transform) moves things, so it never undoes a transform the element already has. */
+@keyframes mFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mPop { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: none; } }
+@keyframes mRise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: none; } }
+@keyframes mSlideIn { from { opacity: 0; translate: 24px 0; } to { opacity: 1; translate: none; } }
+@keyframes mSlideBack { from { opacity: 0; translate: -24px 0; } to { opacity: 1; translate: none; } }
+@keyframes mSpin { to { transform: rotate(360deg); } }
+@keyframes mBusy { from { translate: -100% 0; } to { translate: 250% 0; } }
+/* a card (or any block) opening and closing: it grows to its full height and the content fades; put the block's content
+   in ONE child; mGrow(el, open) in motion.js (or toggle m-grow--open) opens it. The chevron is .m-caret. */
+.m-grow { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-dur) var(--m-ease); }
+.m-grow--open { grid-template-rows: 1fr; }
+.m-grow > * { min-height: 0; overflow: hidden; visibility: hidden; opacity: 0; transition: opacity var(--m-dur-fast) var(--m-ease), visibility 0s linear var(--m-dur); }
+.m-grow--open > * { visibility: visible; opacity: 1; transition-delay: 0s; }
+.m-caret { display: inline-block; flex: none; transition: transform var(--m-dur-fast) var(--m-ease); }
+.m-caret--open, [aria-expanded="true"] > .m-caret { transform: rotate(90deg); }
+/* a menu, a column menu, an info tip: fades in and settles 4 px; closing is instant */
+.m-pop, .m-tip, .m-colmenu { animation: mPop var(--m-dur-fast) var(--m-ease) backwards; }
+/* a dialog and a drawer: in 200 ms, closing instant */
+.m-dialog[open] { animation: mRise var(--m-dur) var(--m-ease) backwards; }
+.m-dialog[open]::backdrop, .m-drawer[open]::backdrop { animation: mFade var(--m-dur) var(--m-ease) backwards; }
+.m-drawer { box-sizing: border-box; width: min(420px, 100vw); max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; border-left: 1px solid var(--m-line); background: var(--m-card); color: var(--m-body); overflow: auto; }
+.m-drawer::backdrop { background: rgba(0, 0, 0, .35); }
+.m-drawer[open] { animation: mSlideIn var(--m-dur) var(--m-ease) backwards; }
+/* a row's own page: .m-detail--in when it opens (slides in from the right), .m-detail--back when the list returns. Opt in
+   at the moment of opening only: a page that is drawn again on every save would slide again each time. */
+.m-detail--in { animation: mSlideIn var(--m-dur) var(--m-ease) backwards; }
+.m-detail--back { animation: mSlideBack var(--m-dur) var(--m-ease) backwards; }
+/* a view or tab swap: what is drawn into .m-swap fades in, all at once (opacity only); mSwap(el) in motion.js fades
+   a container that keeps its children */
+.m-swap > * { animation: mFade var(--m-dur-fast) var(--m-ease) backwards; }
+/* a toast: in over 200 ms, out over 120 (header.js note() adds m-note--out) */
+.m-note { animation: mRise var(--m-dur) var(--m-ease) backwards; }
+.m-note--out { animation: mFadeOut var(--m-dur-fast) var(--m-ease) forwards; }
+/* busy: a ring that turns, and a bar whose lit part slides; still, with reduced motion */
+.m-spin { flex: none; display: inline-block; box-sizing: content-box; width: 14px; height: 14px; border: 2px solid var(--m-line); border-top-color: var(--m-navy); border-radius: 50%; animation: mSpin var(--m-dur-spin) linear infinite; vertical-align: middle; }
+.m-bar { position: relative; height: 3px; overflow: hidden; background: var(--m-track); }
+.m-bar--busy::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: var(--m-navy); animation: mBusy var(--m-dur-busy) var(--m-ease) infinite; }
 
 /* ---------- Small screens (Jared, Dec 15): nothing scrolls sideways, on any device ----------
    Check every page at 390 (iPhone), 768 and 1024 (iPad) and 1440. A phone is 720 px and under, as .m-grid and Settings

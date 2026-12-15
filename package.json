@@ -29,6 +29,7 @@
     "./info": "./src/info.js",
     "./info-tip": "./public/info.js",
     "./tour": "./public/tour.js",
+    "./motion": "./public/motion.js",
     "./tokens.css": "./public/tokens.css"
   },
   "files": [
