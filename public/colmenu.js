@@ -70,8 +70,10 @@ const CSS = `
 .m-colmenu__btn--primary { background: var(--m-ink, #000); color: var(--m-page, #fff); }
 .m-colmenu__btn--primary:hover { background: var(--m-navy, #24337a); }
 .m-colmenu__btn:focus-visible { box-shadow: var(--m-focus, 0 0 0 2px #fff, 0 0 0 4px #24337a); }
-.m-colbtn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; cursor: pointer; color: var(--m-grey, #a3a7ae); }
-.m-colbtn:hover, .m-colbtn[aria-expanded="true"] { color: var(--m-ink, #000); background: var(--m-line, #e6e7ea); }
+/* the icon is 18 px; the button around it 24 (44 on a touch screen), its padding clear and outside the layout */
+.m-colbtn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 3px; margin: -3px; background-clip: content-box; flex: none; cursor: pointer; color: var(--m-grey, #a3a7ae); }
+.m-colbtn:hover, .m-colbtn[aria-expanded="true"] { color: var(--m-ink, #000); background-color: var(--m-line, #e6e7ea); }
+@media (pointer: coarse) { .m-colbtn { width: 44px; height: 44px; padding: 13px; margin: -13px -10px; } }
 .m-colbtn.is-on { color: var(--m-navy, #24337a); }
 .m-colbtn:focus-visible { box-shadow: var(--m-focus, 0 0 0 2px #fff, 0 0 0 4px #24337a); }
 .m-colhead { display: flex; align-items: center; gap: 4px; }

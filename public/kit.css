@@ -147,7 +147,8 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
 .m-people__switch { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--m-ink); }.m-grid tr.off td { color: var(--m-grey); }
 .m-grid .when { font-size: 12px; color: var(--m-muted); white-space: nowrap; }
 .m-grid a { color: var(--m-navy-ink); text-decoration: none; }
-.m-grid .sortbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+/* a column's name sorts: 24 px to tap (44 on a touch screen), its padding outside the layout so the header keeps its height */
+.m-grid .sortbtn { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-width: 24px; padding: 7px 0; margin: -7px 0; }
 .m-grid .sortbtn:focus-visible { box-shadow: var(--m-focus); }
 .m-switch:disabled { cursor: default; opacity: .55; }
 .m-switch--sm { width: 22px; height: 12px; } .m-switch--sm::after { width: 8px; height: 8px; }
@@ -186,9 +187,22 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
 .m-side__app--on { color: var(--m-ink); font-weight: 600; }
 a.m-side__app:hover { background: var(--m-sunken); color: var(--m-ink); }
 .m-side__item:focus-visible, a.m-side__app:focus-visible { box-shadow: var(--m-focus); outline: none; }
-@media (max-width: 860px) {
+/* On a phone or an upright iPad (900 px and under, Jared, Dec 15) the menu goes above the page as one row, the page
+   you are on; pressed, it opens the whole list, which scrolls inside itself if it is taller than the screen. Picking
+   a page shuts it again. Wider, the row is not there and the list is always open. */
+.m-side__now { display: none; }
+.m-side__now + .m-side__group { margin-top: 4px; }
+@media (max-width: 900px) {
   .m-setting { grid-template-columns: 1fr; gap: 16px; }
-  .m-side { position: static; border-right: 0; border-bottom: 1px solid var(--m-line); }
+  .m-side { position: static; border-right: 0; border-bottom: 1px solid var(--m-line); padding: 0; }
+  .m-side__now { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; cursor: pointer; font: 400 14px/1.2 var(--m-sans); color: var(--m-ink); }
+  .m-side__now b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .m-side__now svg { flex: none; color: var(--m-muted); transition: transform .12s; }
+  .m-side__now[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .m-side__now:hover { background: var(--m-sunken); }
+  .m-side__now:focus-visible { box-shadow: var(--m-focus); }
+  .m-side:not(.is-open) > :not(.m-side__now) { display: none; }
+  .m-side.is-open { max-height: 70vh; max-height: 70dvh; overflow-y: auto; padding-bottom: 12px; }
 }
 
 /* ---------- Settings > Email (settings.js <mammoth-email>) ---------- */
@@ -560,7 +574,7 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 
 /* .m-rowlink: a row's name that opens the row's own page (a button or a link). The arrow after it says it opens. Where the full
    table shows its controls instead, give it m-only-narrow and those controls m-only-wide. */
-.m-rowlink { all: unset; box-sizing: border-box; cursor: pointer; color: var(--m-navy); font: inherit; overflow-wrap: anywhere; }
+.m-rowlink { all: unset; box-sizing: border-box; padding: 4px 0; cursor: pointer; color: var(--m-navy); font: inherit; overflow-wrap: anywhere; }   /* 24 px to tap with a mouse */
 .m-rowlink::after { content: "\203A"; margin-left: .3em; color: var(--m-muted); }
 .m-rowlink:hover { text-decoration: underline; }
 .m-rowlink:focus-visible { box-shadow: var(--m-focus); }
@@ -568,7 +582,7 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 /* .m-detail: a row's own page, in a card, a popup or the page itself. Back first (it returns to the row), then what
    the row is, its figures (.m-stats) and its fields (.m-field, one under another). */
 .m-detail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.m-detail__back { all: unset; box-sizing: border-box; align-self: flex-start; cursor: pointer; color: var(--m-navy); font: 400 13px/1.3 var(--m-sans); }
+.m-detail__back { all: unset; box-sizing: border-box; align-self: flex-start; padding: 4px 0; cursor: pointer; color: var(--m-navy); font: 400 13px/1.3 var(--m-sans); }
 .m-detail__back::before { content: "\2039"; margin-right: .35em; }
 .m-detail__back:hover { text-decoration: underline; }
 .m-detail__back:focus-visible { box-shadow: var(--m-focus); }
@@ -577,6 +591,15 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 .m-detail__fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 420px; }
 .m-detail__fields .m-input, .m-detail__fields select { width: 100%; min-height: 40px; }
 .m-detail__note { margin: 0; font-size: 12px; color: var(--m-muted); }
+
+/* a row's page in an app's Settings table (app-settings.js) and an email's (Settings > Email): the row's values one under
+   another, its Edit and buttons, then what the row opens */
+.m-app__page .m-label .m-who, .m-mail__page .m-label .m-who { display: inline-flex; align-items: center; gap: 6px; }
+.m-app__val { color: var(--m-body); overflow-wrap: anywhere; }
+.m-app__page .m-app__acts { margin: 0; }
+.m-app__page .m-vd { padding: 0; }
+.m-mail__page .m-mail__whobox { padding: 0; }
+.m-mail__page .m-mail__days { flex-wrap: wrap; }
 
 /* .m-dialog--wide: a popup with a table in it. On a phone it is the whole screen and scrolls as one. */
 .m-dialog--wide { width: min(1040px, calc(100vw - 48px)); max-width: none; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow: auto; }
@@ -593,5 +616,6 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
   .m-side__item, .m-side__fold, .m-side__app { min-height: 44px; }
   :where(.m-fit, .m-detail, .m-dialog, .m-grid) :is(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; }
   .m-rowlink, .m-detail__back { min-height: 32px; display: inline-flex; align-items: center; }
+  .m-grid .sortbtn { padding: 17px 0; margin: -17px 0; }
   .m-switch, .m-switch.m-switch--sm { width: 44px; height: 24px; } .m-switch::after, .m-switch.m-switch--sm::after { width: 20px; height: 20px; }   /* .m-switch.m-switch--sm: above an app's own --sm size */
 }

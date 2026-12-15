@@ -76,12 +76,15 @@ class SettingsNav extends HTMLElement {
     this.addEventListener('click', (e) => {
       // another app's group, folded or open; and its pages, which open in umbrella (in umbrella itself, without leaving
       // the page: it shows them in place)
+      // on a phone or upright iPad the menu is one row, the page you're on: pressed, it opens the whole list
+      if (e.target.closest('[data-side-toggle]')) { this.unfolded = !this.unfolded; this.render(); this.querySelector('[data-side-toggle]')?.focus(); return; }
       const fold = e.target.closest('button[data-fold]');
       if (fold && this.contains(fold)) { const a = fold.dataset.fold; if (this.open.has(a)) this.open.delete(a); else this.open.add(a); this.render(); return; }
       const link = e.target.closest('a[data-app-page]');
       if (link && this.contains(link) && this.getAttribute('app') === 'umbrella' && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
         e.preventDefault();
         const [app, key] = link.dataset.appPage.split('/');
+        this.unfolded = false;
         this.dispatchEvent(new CustomEvent('mammoth:settings-app-page', { detail: { app, key }, bubbles: true }));
         this.setAttribute('current', `${app}/${key}`);
         return;
@@ -89,6 +92,7 @@ class SettingsNav extends HTMLElement {
       const b = e.target.closest('button[data-page]');
       if (!b || !this.contains(b)) return;
       const key = b.dataset.page;
+      this.unfolded = false;
       this.dispatchEvent(new CustomEvent('mammoth:settings-page', { detail: { key, shared: !!SHARED[key] && this.shared.includes(key) }, bubbles: true }));
       this.setAttribute('current', key);
     });
@@ -131,7 +135,12 @@ class SettingsNav extends HTMLElement {
         ${open ? grouped(d.filter((p) => !p.share), (p) => `<a class="m-side__item m-side__item--sub" href="${esc(p.kind === 'link' ? p.href : appPageHref(a.app, p.key))}" ${p.kind === 'link' ? '' : `data-app-page="${esc(a.app)}/${esc(p.key)}"`}${cur === `${a.app}/${p.key}` ? ' aria-current="page"' : ''}>${esc(p.label)}${p.kind === 'link' ? icon('next', { size: 11 }) : ''}</a>`) : ''}`;
     });
     const apps = [mine, ...others].filter(Boolean);
-    this.innerHTML = `<nav class="m-side" aria-label="Settings">
+    // the page you're on, named for the one-row menu of a narrow screen (an app's own page with its app's name)
+    const [ca, ck] = cur.includes('/') ? cur.split('/') : [app, cur];
+    const own = cur.includes('/') ? (this.described[ca] || []).find((p) => p.key === ck) : this.pages.find((p) => p.key === cur);
+    const now = SHARED[cur] || (own ? `${ca} · ${own.label}` : 'Menu');
+    this.innerHTML = `<nav class="m-side${this.unfolded ? ' is-open' : ''}" aria-label="Settings">
+  <button type="button" class="m-side__now" data-side-toggle aria-expanded="${!!this.unfolded}"><span class="m-label">Settings</span><b>${esc(now)}</b>${icon('caret', { size: 12 })}</button>
   <div class="m-side__group">${umb()}Every app</div>${shared}
   ${apps.length ? `<div class="m-side__group">Your apps</div>${apps.join('')}` : ''}
 </nav>`;
@@ -148,6 +157,8 @@ class SettingsNav extends HTMLElement {
 // lists) is drawn under the table. The time is the morning email's, one for every app (Sales Ops set it).
 const MAIL_TONE = { live: 'ok', redirect: 'navy', dry_run: 'late' };
 const MAIL_COLS = { app: 'App', label: 'Email', when: 'When', to: 'Goes to', on: 'On' };
+// the columns that drop as the table narrows (kit.css .m-fit): Email and On always show
+const MAIL_FIT = { app: 'mid', when: 'wide', to: 'wide' };
 const cap = (s) => String(s || '').replace(/^\w/, (c) => c.toUpperCase());
 class Email extends HTMLElement {
   get app() { return this.getAttribute('app') || ''; }
@@ -168,6 +179,8 @@ class Email extends HTMLElement {
     this.draw();
     this.addEventListener('click', (e) => this.onClick(e));
     this.addEventListener('change', (e) => this.onChange(e));
+    // Escape on an email's page goes back to the table (not while a popup is open: that closes itself)
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isConnected && this.paged && !this.querySelector('dialog[open]') && !e.defaultPrevented) { e.preventDefault(); this.closeMail(); } });
   }
   async loadPart(app, fresh = false) {
     try {
@@ -203,7 +216,7 @@ class Email extends HTMLElement {
 <p class="m-set__lede">Every email the apps send, in one table. Press an app’s card to see only its emails. Open who an email goes to, to switch a person on or off: nobody gets an app’s emails until they’ve been sent its invite.</p>
 <div class="m-mail__morning" data-morning>${this.morningHtml(this.timeHtml())}</div>
 <section class="m-tiles" data-tiles aria-label="Every app at a glance">${this.tilesHtml()}</section>
-<div class="m-set__scroll"><table class="m-grid m-mail__table"><thead>${this.headHtml()}</thead><tbody>${this.bodyHtml()}</tbody></table></div>
+<div class="m-set__scroll m-fit" data-mailbox>${this.boxHtml()}</div>
 <section class="m-mail__rest"><mammoth-shared-page kind="email" bare></mammoth-shared-page></section>`;
   }
   timeHtml() {
@@ -237,9 +250,54 @@ ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state'
   }
 
   /* ---------- the table ---------- */
+  // On a phone or iPad (Jared, Dec 15) the table keeps Email and On, App down to 560 px of table; When and Goes to show
+  // at 840 and over. Each email's name then opens its own page (.m-detail) with its days, who it goes to and its
+  // switch: the table's own controls, so a change saves the same way.
+  boxHtml() {
+    const r = this.paged && this.rows().find((x) => `${x.app}:${x.key}` === this.paged);
+    if (this.paged && !r) this.paged = null;   // gone, or the app no longer says
+    return r ? this.pageHtml(r) : `<table class="m-grid m-mail__table"><thead>${this.headHtml()}</thead><tbody>${this.bodyHtml()}</tbody></table>`;
+  }
   headHtml() {
     const s = this.sort, dir = (k) => (s?.by === k ? (s.dir < 0 ? 'desc' : 'asc') : null);
-    return `<tr>${Object.entries(MAIL_COLS).map(([k, l]) => `<th${k === 'on' ? ' class="m-mail__on"' : ''}>${headCell({ key: k, label: l, sort: dir(k), on: isOn(this.f[k]) })}</th>`).join('')}</tr>`;
+    return `<tr>${Object.entries(MAIL_COLS).map(([k, l]) => `<th${k === 'on' ? ' class="m-mail__on"' : ''}${MAIL_FIT[k] ? ` data-fit="${MAIL_FIT[k]}"` : ''}>${headCell({ key: k, label: l, sort: dir(k), on: isOn(this.f[k]) })}</th>`).join('')}</tr>`;
+  }
+  whenHtml(r) {
+    return r.scheduled
+      ? `<span class="m-mail__days" role="group" aria-label="${esc(r.label)}: days">${DAYS.map((d) => `<button type="button" class="m-day" data-day="${d}" aria-pressed="${(r.days || []).includes(d)}" aria-label="${DAY_SAID[d]}"${r.dayOptions && !r.dayOptions.includes(d) ? ' disabled title="This email doesn’t go out that day"' : ''}>${DAY_SAID[d][0]}</button>`).join('')}<span class="m-mail__dsaid">${esc(daysSaid(r.days))}</span></span>`
+      : `<span class="m-mail__when">${esc(cap(r.when))}</span>`;
+  }
+  switchHtml(r) {
+    return r.canSwitch === false || typeof r.on !== 'boolean'
+      ? `<span class="m-app__blank" title="${r.perPerson ? 'Switched per person' : 'Always goes'}">·</span>`
+      : `<button class="m-switch" role="switch" aria-checked="${r.on}" data-on aria-label="${esc(`${r.app}: ${r.label} on`)}"></button>`;
+  }
+  // an email's own page: what the table's row has, with who it goes to open under it
+  pageHtml(r) {
+    const who = Array.isArray(r.who) ? r.who.map((p) => (typeof p === 'string' ? { name: p } : p)) : null;
+    const sw = r.canSwitch === false || typeof r.on !== 'boolean' ? `<span class="m-app__hint">${r.perPerson ? 'Switched per person, below.' : 'Always goes.'}</span>` : `<label class="m-people__switch">${this.switchHtml(r)}On</label>`;
+    return `<div class="m-detail m-mail__page" data-app="${esc(r.app)}" data-key="${esc(r.key)}">
+    <button type="button" class="m-detail__back" data-mail-back>Email</button>
+    <div><div class="m-label"><span class="m-who">${mark(r.app, { size: 14, label: false })}${esc(r.app)}</span></div><h3 class="m-detail__title">${esc(r.label)}</h3>${r.to ? `<div class="m-detail__sub">${esc(r.to)}</div>` : ''}</div>
+    <div class="m-detail__fields"><div class="m-field"><span class="m-label">When</span>${this.whenHtml(r)}</div>${sw}</div>
+    ${who ? `<div class="m-field"><span class="m-label">Goes to</span>${this.whoHtml(r, who)}</div>` : ''}</div>`;
+  }
+  openMail(id) {
+    this.paged = id;
+    this.redraw();
+    const pg = this.querySelector('.m-mail__page');
+    pg?.scrollIntoView({ block: 'nearest' });
+    pg?.querySelector('[data-mail-back]')?.focus({ preventScroll: true });
+  }
+  // back to the table, at the email's row
+  closeMail() {
+    const id = this.paged;
+    if (!id) return;
+    this.paged = null;
+    this.redraw();
+    const [app, ...key] = id.split(':');
+    const link = this.querySelector(`tr[data-app="${CSS.escape(app)}"][data-key="${CSS.escape(key.join(':'))}"] [data-open-mail]`);
+    if (link) { link.closest('tr')?.scrollIntoView({ block: 'center' }); link.focus({ preventScroll: true }); }
   }
   bodyHtml() {
     const xs = this.shown();
@@ -249,18 +307,14 @@ ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state'
   rowHtml(r) {
     const id = `${r.app}:${r.key}`, open = this.open.has(id), who = Array.isArray(r.who) ? r.who.map((p) => (typeof p === 'string' ? { name: p } : p)) : null;
     const gets = who ? who.filter((p) => p.gets) : [];
-    const when = r.scheduled
-      ? `<span class="m-mail__days" role="group" aria-label="${esc(r.label)}: days">${DAYS.map((d) => `<button type="button" class="m-day" data-day="${d}" aria-pressed="${(r.days || []).includes(d)}" aria-label="${DAY_SAID[d]}"${r.dayOptions && !r.dayOptions.includes(d) ? ' disabled title="This email doesn’t go out that day"' : ''}>${DAY_SAID[d][0]}</button>`).join('')}<span class="m-mail__dsaid">${esc(daysSaid(r.days))}</span></span>`
-      : `<span class="m-mail__when">${esc(cap(r.when))}</span>`;
+    const when = this.whenHtml(r);
     const stack = gets.length ? `<span class="m-mail__stack" aria-hidden="true">${gets.slice(0, 4).map((p) => face(this.withPicture(p), { size: 22 })).join('')}</span>` : '';
     // of the people it could go to: someone whose role can't have it isn't counted
     const could = who ? who.filter((p) => p.can !== false).length : 0;
     const goes = `<div class="m-mail__goes"><span>${esc(r.to || '')}</span>${who ? `<span class="m-mail__count">${stack}<button type="button" class="m-mail__open" data-who aria-expanded="${open}" aria-label="${esc(`${r.label}: ${gets.length} of ${could} get it. ${open ? 'Hide' : 'Show'} who`)}"><b>${gets.length}</b> of <b>${could}</b>${icon('caret', { size: 12 })}</button></span>` : ''}</div>`;
-    const sw = r.canSwitch === false || typeof r.on !== 'boolean'
-      ? `<span class="m-app__blank" title="${r.perPerson ? 'Switched per person' : 'Always goes'}">·</span>`
-      : `<button class="m-switch" role="switch" aria-checked="${r.on}" data-on aria-label="${esc(`${r.app}: ${r.label} on`)}"></button>`;
-    const tr = `<tr data-app="${esc(r.app)}" data-key="${esc(r.key)}"${open ? ' class="is-open"' : ''}><td data-label="App"><span class="m-who">${mark(r.app, { size: 16, label: false })}${esc(r.app)}</span></td>
-<td data-label="Email"><b>${esc(r.label)}</b></td><td data-label="When">${when}</td><td data-label="Goes to">${goes}</td><td data-label="On" class="m-mail__on">${sw}</td></tr>`;
+    const sw = this.switchHtml(r);
+    const tr = `<tr data-app="${esc(r.app)}" data-key="${esc(r.key)}"${open ? ' class="is-open"' : ''}><td data-label="App" data-fit="mid"><span class="m-who">${mark(r.app, { size: 16, label: false })}${esc(r.app)}</span></td>
+<td data-label="Email"><b class="m-only-wide">${esc(r.label)}</b><button type="button" class="m-rowlink m-only-narrow" data-open-mail>${esc(r.label)}</button></td><td data-label="When" data-fit="wide">${when}</td><td data-label="Goes to" data-fit="wide">${goes}</td><td data-label="On" class="m-mail__on">${sw}</td></tr>`;
     return open && who ? `${tr}<tr class="m-app__detail" data-app="${esc(r.app)}" data-key="${esc(r.key)}"><td colspan="5">${this.whoHtml(r, who)}</td></tr>` : tr;
   }
   withPicture(p) { return { ...p, picture: p.picture || this.faces.get(String(p.email || '').toLowerCase())?.picture }; }
@@ -276,9 +330,9 @@ ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state'
     return `<div class="m-mail__whobox"><div class="m-mail__whosaid">${esc(said)}</div><div class="m-mail__people">${who.map(chip).join('') || '<span class="m-app__hint">No one yet.</span>'}</div></div>`;
   }
   redraw(focus) {
-    const tiles = this.querySelector('[data-tiles]'), tbl = this.querySelector('.m-mail__table');
+    const tiles = this.querySelector('[data-tiles]'), box = this.querySelector('[data-mailbox]');
     if (tiles) tiles.innerHTML = this.tilesHtml();
-    if (tbl) { tbl.tHead.innerHTML = this.headHtml(); tbl.tBodies[0].innerHTML = this.bodyHtml(); }
+    if (box) box.innerHTML = this.boxHtml();
     if (focus) this.querySelector(focus)?.focus();
   }
   openMenu(btn) {
@@ -386,7 +440,7 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     this.redraw(focus);
   }
   rowOf(el) {
-    const tr = el.closest('tr[data-key]');
+    const tr = el.closest('tr[data-key], .m-mail__page');
     return tr ? this.rows().find((r) => r.app === tr.dataset.app && r.key === tr.dataset.key) : null;
   }
   onClick(e) {
@@ -395,6 +449,7 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     if (t.hasAttribute('data-mlook')) { this.morningLook(); return; }
     if (t.hasAttribute('data-msend')) { this.morningSend(t); return; }
     if (t.dataset.colmenu) { this.openMenu(t); return; }
+    if (t.hasAttribute('data-mail-back')) { this.closeMail(); return; }
     if (t.dataset.sort) {
       const k = t.dataset.sort, s = this.sort;
       this.sort = !s || s.by !== k ? { by: k, dir: 1 } : s.dir > 0 ? { by: k, dir: -1 } : null;
@@ -409,7 +464,9 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     }
     const r = this.rowOf(t);
     if (!r) return;
-    const at = `tr[data-app="${CSS.escape(r.app)}"][data-key="${CSS.escape(r.key)}"]`;
+    if (t.hasAttribute('data-open-mail')) { this.openMail(`${r.app}:${r.key}`); return; }
+    // the row, or the email's page: its controls are found the same way in either
+    const at = `[data-app="${CSS.escape(r.app)}"][data-key="${CSS.escape(r.key)}"]`;
     if (t.hasAttribute('data-who')) { const id = `${r.app}:${r.key}`; this.open.has(id) ? this.open.delete(id) : this.open.add(id); this.redraw(`${at} [data-who]`); return; }
     if (t.dataset.day) {
       const days = new Set(r.days || []);
@@ -421,12 +478,12 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     if (t.hasAttribute('data-on')) { const on = !r.on; this.change(r.app, { emails: { [r.key]: { on } } }, `${r.app}: ${r.label} ${on ? 'on' : 'off'}.`, `${at} [data-on]`); return; }
     if (t.dataset.person) {
       const p = (r.who || []).find((x) => x.email === t.dataset.person), on = !p?.gets;
-      this.change(r.app, { people: { [t.dataset.person]: on } }, `${p?.name || t.dataset.person} ${on ? 'gets' : 'no longer gets'} ${r.app}'s emails.`, `tr.m-app__detail${at.slice(2)} [data-person="${CSS.escape(t.dataset.person)}"]`);
+      this.change(r.app, { people: { [t.dataset.person]: on } }, `${p?.name || t.dataset.person} ${on ? 'gets' : 'no longer gets'} ${r.app}'s emails.`, `${at} [data-person="${CSS.escape(t.dataset.person)}"]`);
       return;
     }
     if (t.dataset.cell) {
       const p = (r.who || []).find((x) => x.id === t.dataset.cell);
-      if (p && p.can !== false) this.cellChange(r.app, r, p, !p.gets, `tr.m-app__detail${at.slice(2)} [data-cell="${CSS.escape(p.id)}"]`);
+      if (p && p.can !== false) this.cellChange(r.app, r, p, !p.gets, `${at} [data-cell="${CSS.escape(p.id)}"]`);
     }
   }
   onChange(e) {
@@ -705,8 +762,8 @@ class Changes extends HTMLElement {
     const fs = Object.entries(this.f).filter(([, f]) => isOn(f));
     const xs = this.items.filter((i) => fs.every(([k, f]) => passes(changeValue(i, k), f)));
     if (!xs.length) return `<tr><td colspan="4"><div class="m-empty"><div class="m-empty__title">Nothing yet</div>Changes show here as they're made.</div></td></tr>`;
-    return xs.map((i) => `<tr><td class="when" title="${esc(day(i.at, { weekday: true }))}">${esc(ago(i.at))}</td><td>${esc(i.by)}</td><td><span class="m-set__app">${mark(i.app, { size: 14, label: false })}${esc(i.app)}</span></td>
-      <td>${esc(i.what)} ${i.target ? (i.href ? `<a href="${esc(i.href)}"><b>${esc(i.target)}</b></a>` : `<b>${esc(i.target)}</b>`) : ''}${diff(i)}</td></tr>`).join('');
+    return xs.map((i) => `<tr><td class="when" data-label="When" title="${esc(day(i.at, { weekday: true }))}">${esc(ago(i.at))}</td><td data-label="Who">${esc(i.by)}</td><td data-label="App"><span class="m-set__app">${mark(i.app, { size: 14, label: false })}${esc(i.app)}</span></td>
+      <td data-label="What"><div>${esc(i.what)} ${i.target ? (i.href ? `<a href="${esc(i.href)}"><b>${esc(i.target)}</b></a>` : `<b>${esc(i.target)}</b>`) : ''}${diff(i)}</div></td></tr>`).join('');
   }
   draw() {
     const col = (k) => `<th><div class="th m-colhead"><span>${CHANGE_COLS[k]}</span>${colButton({ key: k, label: CHANGE_COLS[k], on: isOn(this.f[k]) })}</div></th>`;
