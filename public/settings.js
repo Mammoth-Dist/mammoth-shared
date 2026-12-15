@@ -756,7 +756,7 @@ class Changes extends HTMLElement {
     try {
       // an owner sees every app's changes; anyone else, this app's (umbrella says which)
       let r;
-      try { r = await call('GET', '/api/activity?limit=500'); this.all = true; }
+      try { r = await call('GET', '/api/activity?limit=500'); this.all = true; this.scope = r.scope || null; this.mine = Array.isArray(r.apps) ? r.apps : null; }
       catch (e) { if (e.status !== 403 || !this.app) throw e; r = await call('GET', `/api/activity?app=${encodeURIComponent(this.app)}&limit=500`); this.all = false; }
       this.items = r.items || [];
     } catch (e) { this.innerHTML = `<div class="m-band" role="alert">${esc(e.message)}</div>`; return; }
@@ -780,9 +780,16 @@ class Changes extends HTMLElement {
   draw() {
     const col = (k) => `<th><div class="th m-colhead"><span>${CHANGE_COLS[k]}</span>${colButton({ key: k, label: CHANGE_COLS[k], on: isOn(this.f[k]) })}</div></th>`;
     this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">changes</h2></div>
-    <p class="m-set__lede">${this.all ? 'Every change in every app, newest first.' : `Every change in ${esc(this.app)}, newest first.`}</p>
+    <p class="m-set__lede">${esc(changesLede(this))}</p>
     <div class="m-set__scroll"><table class="m-grid"><thead><tr><th><div class="th">When</div></th>${col('who')}${this.all ? col('app') : '<th><div class="th">App</div></th>'}${col('what')}</tr></thead><tbody>${this.rows()}</tbody></table></div>`;
   }
+}
+// the line under the heading: every app for Sales Ops; anyone else, their own apps (umbrella's scope and apps, Dec 15);
+// an umbrella that doesn't say scope (before Dec 15) is read as before
+export function changesLede({ all, scope, mine, app }) {
+  if (!all || scope === 'app') return `Every change in ${(scope === 'app' && mine?.[0]) || app}, newest first.`;
+  if (scope === 'yours') return mine?.length === 1 ? `Every change in ${mine[0]}, newest first.` : mine?.length ? `Every change in your apps (${mine.join(', ')}), newest first.` : 'Every change in your apps, newest first.';
+  return 'Every change in every app, newest first.';
 }
 // the columns of the log a header's menu filters, and a change as one value in each
 const CHANGE_COLS = { who: 'Who', app: 'App', what: 'What' };
