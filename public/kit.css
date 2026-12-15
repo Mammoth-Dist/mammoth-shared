@@ -194,12 +194,13 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
 .m-side__app--on { color: var(--m-ink); font-weight: 600; }
 a.m-side__app:hover { background: var(--m-sunken); color: var(--m-ink); }
 .m-side__item:focus-visible, a.m-side__app:focus-visible { box-shadow: var(--m-focus); outline: none; }
-/* On a phone or an upright iPad (900 px and under, Jared, Dec 15) the menu goes above the page as one row, the page
+/* Up to 1200 px (a phone, an iPad, a laptop; Jared, Dec 15: 900 px until the laptop's 220 px menu pushed Settings'
+   tables under 840 px and their columns onto the row's page) the menu goes above the page as one row, the page
    you are on; pressed, it opens the whole list, which scrolls inside itself if it is taller than the screen. Picking
    a page shuts it again. Wider, the row is not there and the list is always open. */
 .m-side__now { display: none; }
 .m-side__now + .m-side__group { margin-top: 4px; }
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   .m-setting { grid-template-columns: 1fr; gap: 16px; }
   .m-side { position: static; border-right: 0; border-bottom: 1px solid var(--m-line); padding: 0; }
   .m-side__now { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; cursor: pointer; font: 400 14px/1.2 var(--m-sans); color: var(--m-ink); }

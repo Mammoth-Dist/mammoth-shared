@@ -86,7 +86,7 @@ class SettingsNav extends HTMLElement {
     this.addEventListener('click', (e) => {
       // another app's group, folded or open; and its pages, which open in umbrella (in umbrella itself, without leaving
       // the page: it shows them in place)
-      // on a phone or upright iPad the menu is one row, the page you're on: pressed, it opens the whole list
+      // up to 1200 px wide (phone, iPad, laptop) the menu is one row, the page you're on: pressed, it opens the whole list
       if (e.target.closest('[data-side-toggle]')) { this.unfolded = !this.unfolded; this.render(); this.querySelector('[data-side-toggle]')?.focus(); return; }
       const fold = e.target.closest('button[data-fold]');
       if (fold && this.contains(fold)) { const a = fold.dataset.fold; if (this.open.has(a)) this.open.delete(a); else this.open.add(a); this.render(); return; }

@@ -115,12 +115,12 @@ test('Settings > Email: Email and On stay, App is mid, When and Goes to wide; ea
   for (const l of ['When', 'Who', 'App', 'What']) assert.match(js, new RegExp(`<td[^>]*data-label="${l}"`), l);
 });
 
-test('the Settings menu is one row up to 900 px, and the header buttons are 24 px to tap (44 on touch) without a bigger icon', () => {
+test('the Settings menu is one row up to 1200 px (a laptop table keeps its columns), and the header buttons are 24 px to tap (44 on touch) without a bigger icon', () => {
   const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8');
   const js = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
   const menu = readFileSync(new URL('../public/colmenu.js', import.meta.url), 'utf8');
   assert.match(js, /class="m-side__now" data-side-toggle/);
-  assert.match(css, /@media \(max-width: 900px\) \{[\s\S]*?\.m-side:not\(\.is-open\) > :not\(\.m-side__now\) \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 1200px\) \{[\s\S]*?\.m-side:not\(\.is-open\) > :not\(\.m-side__now\) \{ display: none; \}/);
   assert.match(css, /\.m-side\.is-open \{ max-height: 70vh;[^}]*overflow-y: auto;/);
   assert.match(menu, /\.m-colbtn \{[^}]*width: 24px; height: 24px; padding: 3px; margin: -3px; background-clip: content-box;/, 'the 18 px icon sits in a 24 px button');
   assert.match(menu, /@media \(pointer: coarse\) \{ \.m-colbtn \{ width: 44px; height: 44px;/);

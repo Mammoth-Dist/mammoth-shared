@@ -29,6 +29,7 @@ Done when `fitCheck()` says "fits" at all four widths and the eye check passes.
 4. **A popup with a table in it** is `.m-dialog--wide`: the whole screen on a phone, scrolling as one.
 5. **Names wrap** (`.m-wrap` inside a narrowed `.m-fit`); never cut off with an ellipsis where the name is the point.
 6. **Side by side becomes one under another** under 720 px: the page's main thing first, then its list or side menu (`.m-setting` already does this).
+   Settings is the exception: its side menu becomes one row at the top up to **1200 px**, so on a laptop (1024, 1180) the table gets the full width, stays at 840 px or more and keeps its wide columns. Don't change the 840/560 column points to fix a Settings table.
 
 The kit takes care of touch on its own: buttons, inputs, side menu rows and ticks grow on touch screens, and inputs use 16 px text so iPhones don't zoom in.
 
