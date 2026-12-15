@@ -10,3 +10,4 @@ shared is the kit (repo `mammoth-shared`, package `@mammoth/shared`). Shared rul
 ## Notes learned along the way
 (Add one line here whenever something would save the next session time.)
 - No `.gitattributes` with `eol=lf` here (core, ecomm, leads have one), so `core.autocrlf=true` can leave files that differ only in line endings. Check `git diff --ignore-cr-at-eol` before treating them as changes.
+- Small screens (v1.0.30): `.m-fit` and friends at the end of kit.css, `fit-check.js` (judging in src/fit.js), checklist in docs/small-screens.md. Container queries use range syntax (`width < 840px`) so a fractional width can't show both sides. Changing an existing class (`.m-stats`, `.m-btn`) changes every app: scope a phone rule to an opt-in parent instead.

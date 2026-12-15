@@ -507,3 +507,69 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 @keyframes mJustAdded { 0%, 35% { background-color: color-mix(in srgb, var(--m-navy, #2b3cd8) 16%, transparent); box-shadow: inset 3px 0 0 var(--m-navy, #2b3cd8); } 100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
 .m-just-added, .m-just-added > td { animation: mJustAdded 1.8s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .m-just-added, .m-just-added > td { animation-duration: 3s; animation-timing-function: steps(1, end); } }
+
+/* ---------- Small screens (Jared, Dec 15): nothing scrolls sideways, on any device ----------
+   Check every page at 390 (iPhone), 768 and 1024 (iPad) and 1440. A phone is 720 px and under, as .m-grid and Settings
+   already have it. Two ways for a table to fit:
+   - a dense table of figures drops columns as it narrows (.m-fit), and each row's name opens the row's own page
+     (.m-rowlink, .m-detail) for what the table left out;
+   - a short list of settings stacks each row into label and value under 720 px (.m-grid, above).
+   The checklist and a console check are in the kit's docs/small-screens.md and fit-check.js. */
+
+/* .m-fit: put it on the table's wrapper. The wrapper's own width decides (a table in a popup or half a page narrows as
+   it does), not the window's. Mark a cell, in the header and in every row alike, with data-fit="wide" to show it only
+   at 840 px and over, or data-fit="mid" to show it only at 560 px and over; unmarked cells always show. A table drawn
+   as a grid (.tbl > .tr > .c) gives its columns as --cols, and for the narrower widths --cols-md and --cols-sm, each
+   with as many tracks as cells left showing; a <table> needs none. An app's own column rule still wins (the kit's
+   is in a layer), and so does an inline style. */
+.m-fit { container: m-fit / inline-size; width: 100%; min-width: 0; max-width: 100%; }
+@layer m-kit { .m-fit .tr { grid-template-columns: var(--cols); } }
+/* inside an .m-fit: m-only-wide shows at 840 px and over, m-only-narrow under it (outside an .m-fit both always show) */
+@container m-fit (width >= 840px) { .m-fit .m-only-narrow { display: none !important; } }
+@container m-fit (width < 840px) {
+  @layer m-kit { .m-fit .tr { grid-template-columns: var(--cols-md, var(--cols)); } }
+  .m-fit [data-fit="wide"], .m-fit .m-only-wide { display: none !important; }
+}
+@container m-fit (width < 560px) {
+  @layer m-kit { .m-fit .tr { grid-template-columns: var(--cols-sm, var(--cols-md, var(--cols))); } }
+  .m-fit [data-fit="mid"] { display: none !important; }
+}
+/* names wrap rather than being cut off, in a table that has narrowed */
+@container m-fit (width < 840px) { .m-fit .m-wrap { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; } }
+
+/* .m-rowlink: a row's name that opens the row's own page (a button or a link). The arrow after it says it opens. Where the full
+   table shows its controls instead, give it m-only-narrow and those controls m-only-wide. */
+.m-rowlink { all: unset; box-sizing: border-box; cursor: pointer; color: var(--m-navy); font: inherit; overflow-wrap: anywhere; }
+.m-rowlink::after { content: "\203A"; margin-left: .3em; color: var(--m-muted); }
+.m-rowlink:hover { text-decoration: underline; }
+.m-rowlink:focus-visible { box-shadow: var(--m-focus); }
+
+/* .m-detail: a row's own page, in a card, a popup or the page itself. Back first (it returns to the row), then what
+   the row is, its figures (.m-stats) and its fields (.m-field, one under another). */
+.m-detail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.m-detail__back { all: unset; box-sizing: border-box; align-self: flex-start; cursor: pointer; color: var(--m-navy); font: 400 13px/1.3 var(--m-sans); }
+.m-detail__back::before { content: "\2039"; margin-right: .35em; }
+.m-detail__back:hover { text-decoration: underline; }
+.m-detail__back:focus-visible { box-shadow: var(--m-focus); }
+.m-detail__title { margin: 4px 0 2px; font: 600 22px/1.2 var(--m-display); letter-spacing: -.01em; color: var(--m-ink); overflow-wrap: anywhere; }
+.m-detail__sub { font-size: 13px; color: var(--m-muted); }
+.m-detail__fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 420px; }
+.m-detail__fields .m-input, .m-detail__fields select { width: 100%; min-height: 40px; }
+.m-detail__note { margin: 0; font-size: 12px; color: var(--m-muted); }
+
+/* .m-dialog--wide: a popup with a table in it. On a phone it is the whole screen and scrolls as one. */
+.m-dialog--wide { width: min(1040px, calc(100vw - 48px)); max-width: none; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow: auto; }
+@media (max-width: 720px) {
+  .m-dialog--wide { width: 100vw; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; }
+  /* a row page's figures two to a row, not squeezed three or four across (only there: other .m-stats keep their --n) */
+  .m-detail .m-stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+}
+
+/* touch: a finger needs a bigger target than a pointer, and iPhones zoom into a box whose text is under 16 px */
+@media (pointer: coarse) {
+  .m-btn { min-height: 40px; } .m-btn--sm { min-height: 36px; }
+  .m-input, .m-field select { min-height: 40px; font-size: 16px; }
+  .m-side__item, .m-side__fold, .m-side__app { min-height: 44px; }
+  :where(.m-fit, .m-detail, .m-dialog, .m-grid) :is(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; }
+  .m-rowlink, .m-detail__back { min-height: 32px; display: inline-flex; align-items: center; }
+}
