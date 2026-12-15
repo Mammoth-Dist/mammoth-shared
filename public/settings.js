@@ -8,6 +8,9 @@
 //   <mammoth-settings-nav app="core" current="points"></mammoth-settings-nav>
 //     nav.pages = [{ key, label, count? }]   this app's own pages
 //     nav.shared = ['people', 'email', 'activity', 'health']   the shared pages this app shows (these four if not set)
+//     nav.allowed = ['people', 'reps', ...]   the shared pages umbrella lets this person open (its GET /api/settings
+//       pages, Dec 15): umbrella's own pages (Reps, Rep mapping, Outbox, Viewer stats, Data health) are listed only
+//       when they're in it. Not set, every one is listed, as before.
 //     sends mammoth:settings-page { key } when a page is picked; the app shows it (People, Email and Changes are the
 //     kit's elements below; Activity's viewer stats and Data health are the app's own pages)
 //   <mammoth-email app="core"></mammoth-email>      Settings > Email: every app's emails in one table, the app you're in first
@@ -63,12 +66,17 @@ function grouped(pages, item) {
 }
 class SettingsNav extends HTMLElement {
   static get observedAttributes() { return ['current', 'app']; }
-  constructor() { super(); this._pages = null; this._shared = null; this.described = {}; this.open = new Set(); }
+  constructor() { super(); this._pages = null; this._shared = null; this._allowed = null; this.described = {}; this.open = new Set(); }
   get pages() { if (this._pages) return this._pages; try { return JSON.parse(this.getAttribute('pages') || '[]'); } catch { return []; } }
   set pages(v) { this._pages = Array.isArray(v) ? v : []; this.render(); }
   get shared() { return this._shared || Object.keys(SHARED).filter((k) => !GATHERED.includes(k)); }
   set shared(v) { this._shared = Array.isArray(v) ? v.filter((k) => SHARED[k]) : null; this.render(); }
+  get allowed() { return this._allowed; }
+  set allowed(v) { this._allowed = Array.isArray(v) ? v.map(String) : null; if (this.isConnected) this.render(); }
   connectedCallback() {
+    // a list set before the kit had loaded sits on the element itself: taken through its setter
+    for (const k of ['pages', 'shared', 'allowed']) if (Object.prototype.hasOwnProperty.call(this, k)) { const v = this[k]; delete this[k]; this[`_${k}`] = Array.isArray(v) ? v : null; }
+    if (this._shared) this._shared = this._shared.filter((k) => SHARED[k]);
     this.render();
     // the other apps come from who is signed in: drawn again once the header knows
     this.onMe = () => this.render();
@@ -113,10 +121,12 @@ class SettingsNav extends HTMLElement {
     // what every app shares: the ones this app shows itself, then the ones umbrella gathers from every app (a link to
     // umbrella's page, or in umbrella the page itself)
     const inUmb = app === 'umbrella';
-    const gathered = GATHERED.filter((k) => !this.shared.includes(k)).map((k) => (inUmb ? btn(k, SHARED[k], 0)
+    // umbrella's own pages, those this person may open (all of them where umbrella hasn't said)
+    const umbOwn = GATHERED.filter((k) => !this.shared.includes(k) && (!this._allowed || this._allowed.includes(k)));
+    const gathered = umbOwn.map((k) => (inUmb ? btn(k, SHARED[k], 0)
       : `<a class="m-side__item" href="${esc(`${UMBRELLA}/settings/${k}`)}">${esc(SHARED[k])}${icon('next', { size: 11 })}</a>`));
     const order = Object.keys(SHARED);
-    const shared = [...this.shared.map((k) => [k, btn(k, SHARED[k], 0)]), ...GATHERED.filter((k) => !this.shared.includes(k)).map((k, i) => [k, gathered[i]])]
+    const shared = [...this.shared.map((k) => [k, btn(k, SHARED[k], 0)]), ...umbOwn.map((k, i) => [k, gathered[i]])]
       .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, h]) => h).join('');
     const mine = app && app !== 'umbrella'
       ? `<div class="m-side__app m-side__app--on">${mark(app, { size: 16, label: false })}<span>${esc(app)}</span>${icon('caret', { size: 12 })}</div>

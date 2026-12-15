@@ -128,3 +128,10 @@ test('the Settings menu is one row up to 900 px, and the header buttons are 24 p
   assert.match(css, /\.m-grid \.sortbtn \{[^}]*min-width: 24px; padding: 7px 0; margin: -7px 0; \}/);
   assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*\.m-grid \.sortbtn \{ padding: 17px 0; margin: -17px 0; \}/);
 });
+
+test('the Settings menu lists umbrella\'s own pages only where umbrella allows them (none set: all, as before)', () => {
+  const js = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
+  assert.match(js, /set allowed\(v\) \{ this\._allowed = Array\.isArray\(v\) \? v\.map\(String\) : null;/);
+  assert.match(js, /const umbOwn = GATHERED\.filter\(\(k\) => !this\.shared\.includes\(k\) && \(!this\._allowed \|\| this\._allowed\.includes\(k\)\)\);/);
+  assert.doesNotMatch(js, /\.\.\.GATHERED\.filter/, 'both lists come from the one allowed set');
+});
