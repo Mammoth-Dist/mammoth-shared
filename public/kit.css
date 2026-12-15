@@ -130,20 +130,21 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
 .m-people select.role { padding: 4px; }
 .m-people td.who span { overflow-wrap: anywhere; }   /* a long email wraps at its dots rather than widening the list */
 .m-people th .th { white-space: normal; line-height: 1.2; }   /* "Sales Ops" over a switch: two short lines, not one wide one */
-/* where its box is narrower than every column (920 px: an iPad, beside the Settings menu), each person stacks into a
-   card, as every .m-grid does on a phone (below), so nothing scrolls sideways and every switch stays in reach */
+/* where its box is narrower than every column (920 px: an iPad beside the Settings menu, a phone), the list keeps each
+   person's name, when they were last in and whether they can sign in; the name opens their own page (.m-people__page)
+   for every app's role and switch, and Sales Ops */
 .m-people__fit { container: m-people / inline-size; }
+.m-people .m-people__open { display: none; }
 @container m-people (width < 920px) {
-  .m-people thead { display: none; }
-  .m-people, .m-people tbody, .m-people tr, .m-people td { display: block; width: 100%; box-sizing: border-box; }
-  .m-people tr { border-top: 1px solid var(--m-line); padding: 8px 0; }
-  .m-people td { border: 0; padding: 4px 12px; }
-  .m-people td[data-app], .m-people td[data-label] { display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
-  .m-people td[data-app]::before { content: attr(data-app); width: 70px; flex: none; font-weight: 600; color: var(--m-muted); }
-  .m-people td[data-label]::before { content: attr(data-label); width: 70px; flex: none; font: 600 10.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
-  .m-people .cell { flex-direction: row; align-items: center; gap: 8px; }
+  .m-people .m-people__more { display: none !important; }
+  .m-people td.who .m-people__name { display: none; }
+  .m-people .m-people__open { display: block; font-weight: 600; }
 }
-.m-grid tr.off td { color: var(--m-grey); }
+.m-people__page .m-who { display: flex; align-items: center; gap: 12px; }
+.m-people__page .cell { display: flex; align-items: center; gap: 10px; }
+.m-people__page .cell select { flex: 1; min-width: 0; }
+.m-people__app { display: inline-flex; align-items: center; gap: 6px; }
+.m-people__switch { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--m-ink); }.m-grid tr.off td { color: var(--m-grey); }
 .m-grid .when { font-size: 12px; color: var(--m-muted); white-space: nowrap; }
 .m-grid a { color: var(--m-navy-ink); text-decoration: none; }
 .m-grid .sortbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
@@ -592,4 +593,5 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
   .m-side__item, .m-side__fold, .m-side__app { min-height: 44px; }
   :where(.m-fit, .m-detail, .m-dialog, .m-grid) :is(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; }
   .m-rowlink, .m-detail__back { min-height: 32px; display: inline-flex; align-items: center; }
+  .m-switch, .m-switch.m-switch--sm { width: 44px; height: 24px; } .m-switch::after, .m-switch.m-switch--sm::after { width: 20px; height: 20px; }   /* .m-switch.m-switch--sm: above an app's own --sm size */
 }

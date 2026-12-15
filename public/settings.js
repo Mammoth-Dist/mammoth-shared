@@ -488,6 +488,9 @@ class People extends HTMLElement {
     this.draw();
     this.addEventListener('change', (e) => this.onChange(e));
     this.addEventListener('click', (e) => this.onClick(e));
+    // Escape on a person's page goes back to the list (not while the Add person popup is open: that closes itself)
+    // (on the page, not this element: Safari leaves focus on the page itself after a tap, so a listener here would miss it)
+    if (!this.onEsc) { this.onEsc = (e) => { if (e.key === 'Escape' && this.isConnected && this.open && !this.querySelector('dialog[open]') && !e.defaultPrevented) { e.preventDefault(); this.closePerson(); } }; document.addEventListener('keydown', this.onEsc); }
   }
   offIn(p, app) { return !!p.off?.[app]; }
   // a person as one value in a column's filter list (the header's menu): name, their role in an app, Sales Ops, on
@@ -504,19 +507,19 @@ class People extends HTMLElement {
     const { by, dir } = this.s.sort;
     return xs.sort((a, b) => (by === 'seen' ? dir * ((Date.parse(b.seen_at || 0) || 0) - (Date.parse(a.seen_at || 0) || 0)) : dir * (a.name || a.email).localeCompare(b.name || b.email)));
   }
-  roleCell(p, app) {
+  roleCell(p, app, { field = false } = {}) {
     const dis = this.s.canEdit ? '' : ' disabled';
     const off = this.offIn(p, app);
-    return `<span class="cell${off ? ' cell--off' : ''}"><select class="role${p.roles[app] ? '' : ' none'}" data-email="${esc(p.email)}" data-app="${app}" aria-label="${esc(p.name || p.email)} in ${app}"${dis}>
+    return `<span class="cell${off ? ' cell--off' : ''}"><select class="role${field ? ' m-input' : ''}${p.roles[app] ? '' : ' none'}" data-email="${esc(p.email)}" data-app="${app}" aria-label="${esc(p.name || p.email)} in ${app}"${dis}>
   <option value="">·</option>${this.s.roles[app].map((r) => `<option value="${r}"${p.roles[app] === r ? ' selected' : ''}>${esc(r.replace('_', ' '))}</option>`).join('')}</select>${p.roles[app] ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!off}" data-app-on="${esc(p.email)}|${app}" aria-label="${esc(p.name || p.email)} can open ${app}" title="${off ? `Off for ${app}: on the list, can't open it` : `On for ${app}`}"${dis}></button>` : ''}</span>`;
   }
   rows() {
     const xs = this.filtered(), dis = this.s.canEdit ? '' : ' disabled';
     if (!xs.length) return `<tr><td colspan="${this.s.apps.length + 4}"><div class="m-empty"><div class="m-empty__title">No one matches</div>Clear a filter to see everyone.</div></td></tr>`;
     return xs.map((p) => `<tr class="${p.active ? '' : 'off'}${this.lit && p.email === this.lit ? ' m-just-added' : ''}">
-    <td class="who"><div class="m-who">${face(p, { size: 28 })}<div><b>${esc(p.name || p.email)}</b><span>${esc(p.email).replace('@', '@<wbr>')}</span></div></div></td>
-    ${this.s.apps.map((a) => `<td data-app="${a}">${this.roleCell(p, a)}</td>`).join('')}
-    <td data-label="Owner"><button class="m-switch" role="switch" aria-checked="${!!p.owner}" data-owner="${esc(p.email)}" aria-label="${esc(p.name || p.email)} is Sales Ops"${dis}></button></td>
+    <td class="who"><div class="m-who">${face(p, { size: 28 })}<div><b class="m-people__name">${esc(p.name || p.email)}</b><button type="button" class="m-rowlink m-people__open" data-open-person="${esc(p.email)}">${esc(p.name || p.email)}</button><span>${esc(p.email).replace('@', '@<wbr>')}</span></div></div></td>
+    ${this.s.apps.map((a) => `<td class="m-people__more" data-app="${a}">${this.roleCell(p, a)}</td>`).join('')}
+    <td class="m-people__more" data-label="Owner"><button class="m-switch" role="switch" aria-checked="${!!p.owner}" data-owner="${esc(p.email)}" aria-label="${esc(p.name || p.email)} is Sales Ops"${dis}></button></td>
     <td class="when" data-label="Last in" title="${p.seen_at ? esc(day(p.seen_at, { weekday: true })) : ''}">${p.seen_at ? esc(ago(p.seen_at)) : '<span class="m-tag m-tag--state">not yet</span>'}</td>
     <td data-label="On"><button class="m-switch" role="switch" aria-checked="${!!p.active}" data-active="${esc(p.email)}" aria-label="${esc(p.name || p.email)} can sign in"${dis}></button></td></tr>`).join('');
   }
@@ -526,8 +529,8 @@ class People extends HTMLElement {
     const only = (k, label, extra = '') => `<div class="th m-colhead">${extra}<span>${esc(label)}</span>${colButton({ key: k, label, on: isOn(f[k]) })}</div>`;
     return `<tr>
     <th>${headCell({ key: 'name', label: 'Person', sort: dir('name'), on: isOn(f.name) })}</th>
-    ${this.s.apps.map((a) => `<th>${only(`app:${a}`, a, mark(a, { size: 14, label: false }))}</th>`).join('')}
-    <th>${only('owner', 'Sales Ops')}</th>
+    ${this.s.apps.map((a) => `<th class="m-people__more">${only(`app:${a}`, a, mark(a, { size: 14, label: false }))}</th>`).join('')}
+    <th class="m-people__more">${only('owner', 'Sales Ops')}</th>
     <th>${headCell({ key: 'seen', label: 'Last in', sort: dir('seen'), menu: false })}</th>
     <th>${only('on', 'On')}</th></tr>`;
   }
@@ -552,16 +555,49 @@ class People extends HTMLElement {
     }).join('')}</div>`;
   }
   draw() {
+    if (this.open && !this.s.people.some((p) => p.email === this.open)) this.open = null;   // gone from the list
     const on = this.s.people.filter((p) => p.active).length;
     this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">people</h2><span class="m-count">${on}</span><span class="grow"></span>
       ${this.s.canEdit ? `<button class="m-btn m-btn--primary m-btn--sm" data-add>${icon('plus', { size: 14 })}Add person</button>` : ''}</div>
     ${this.s.canEdit ? '<p class="m-set__lede">Everyone on the list and their role in each app. Switch an app off to keep someone’s role there without letting them in.</p>'
       : `<p class="m-set__ro">${umb()}Set by Sales Ops. You can see these, not change them.</p>`}
     ${this.requestsHtml()}
-    <div class="m-set__scroll m-people__fit"><table class="m-grid m-people"><thead>${this.head()}</thead><tbody>${this.rows()}</tbody></table></div>
+    ${this.open && this.s.people.some((p) => p.email === this.open) ? this.personHtml(this.s.people.find((p) => p.email === this.open))
+    : `<div class="m-set__scroll m-people__fit"><table class="m-grid m-people"><thead>${this.head()}</thead><tbody>${this.rows()}</tbody></table></div>`}
     ${this.s.canEdit ? this.dialogHtml() : ''}`;
   }
-  redrawRows(head = true) { this.querySelector('tbody').innerHTML = this.rows(); if (head) this.querySelector('thead').innerHTML = this.head(); }
+  // A person's own page (Jared, Dec 15): where the list is too narrow for every app (an iPad beside the Settings menu,
+  // a phone) it shows each person's name, when they were last in and whether they can sign in; the name opens this page
+  // for their role and switch in every app and Sales Ops. The controls are the list's own, so a change saves the same way.
+  personHtml(p) {
+    const dis = this.s.canEdit ? '' : ' disabled', who = esc(p.name || p.email);
+    const sw = (attr, on, label, said) => `<label class="m-people__switch"><button type="button" class="m-switch" role="switch" aria-checked="${!!on}" ${attr}="${esc(p.email)}" aria-label="${who} ${said}"${dis}></button>${label}</label>`;
+    return `<div class="m-detail m-people__page">
+    <button type="button" class="m-detail__back" data-people-back>People</button>
+    <div class="m-who">${face(p, { size: 40 })}<div><div class="m-label">Person</div><h3 class="m-detail__title">${who}</h3>
+      <div class="m-detail__sub">${esc(p.email)} · ${p.seen_at ? `last in ${esc(ago(p.seen_at))}` : 'not in yet'}</div></div></div>
+    <div class="m-detail__fields">
+      ${this.s.apps.map((a) => `<div class="m-field"><span class="m-label m-people__app">${mark(a, { size: 14, label: false })}${esc(a)}</span>${this.roleCell(p, a, { field: true })}</div>`).join('')}
+      ${sw('data-owner', p.owner, 'Sales Ops: can change shared settings', 'is Sales Ops')}
+      ${sw('data-active', p.active, 'Can sign in', 'can sign in')}
+    </div></div>`;
+  }
+  // back to the list, at the person's row
+  closePerson() {
+    const at = this.open; this.open = null; this.draw();
+    const link = at && this.querySelector(`[data-open-person="${CSS.escape(at)}"]`);
+    if (link) { link.closest('tr')?.scrollIntoView({ block: 'center' }); link.focus({ preventScroll: true }); }
+  }
+  redrawRows(head = true) {
+    if (this.open) {   // a person's page is drawn whole; the control that was in focus keeps it
+      const a = document.activeElement, keys = ['data-owner', 'data-active', 'data-app-on', 'data-app'];
+      const k = a && this.contains(a) ? keys.find((x) => a.hasAttribute(x)) : null, v = k && a.getAttribute(k);
+      this.draw();
+      if (k) this.querySelector(`.m-people__page [${k}="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    this.querySelector('tbody').innerHTML = this.rows(); if (head) this.querySelector('thead').innerHTML = this.head();
+  }
   dialogHtml() {
     return `<dialog class="m-dialog"><form method="dialog" novalidate>
     <h2>Add person</h2>
@@ -596,6 +632,8 @@ class People extends HTMLElement {
     const S = this.s, find = (email) => S.people.find((x) => x.email === email);
     if (t.dataset.colmenu) { this.openMenu(t); return; }
     if (t.dataset.sort) { S.sort = { by: t.dataset.sort, dir: S.sort.by === t.dataset.sort ? -S.sort.dir : 1 }; this.redrawRows(); return; }
+    if (t.dataset.openPerson) { this.open = t.dataset.openPerson; this.draw(); const pg = this.querySelector('.m-people__page'); pg?.scrollIntoView({ block: 'nearest' }); pg?.querySelector('[data-people-back]')?.focus({ preventScroll: true }); return; }
+    if (t.hasAttribute('data-people-back')) { this.closePerson(); return; }
     if (!S.canEdit) return;
     if (t.dataset.owner) { const p = find(t.dataset.owner); this.save(p.email, { owner: !p.owner }, { say: `${p.name || p.email} ${p.owner ? 'is no longer Sales Ops' : 'is Sales Ops'}.`, undoTo: (b) => ({ owner: b.owner }) }); return; }
     if (t.dataset.appOn) {
@@ -627,7 +665,8 @@ class People extends HTMLElement {
         const { person } = await call('POST', '/api/people', { email, name: this.querySelector('#mp-name').value, owner: this.querySelector('#mp-owner').checked, roles });
         S.people.push(person);
         this.querySelector('dialog').close();
-        this.lit = person.email; this.draw(); setTimeout(() => { this.lit = null; }, 2000);
+        this.lit = person.email; this.open = null; this.draw();   // back to the list, where the new row lights up
+        setTimeout(() => { this.lit = null; }, 2000);
         requestAnimationFrame(() => this.querySelector('.m-just-added')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
         note(`${person.name || person.email} added.`, { tone: 'ok' });
       } catch (x) { err.textContent = x.message; err.hidden = false; this.querySelector('#mp-email').setAttribute('aria-invalid', 'true'); }

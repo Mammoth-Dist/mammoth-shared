@@ -52,12 +52,15 @@ test('kit.css: the small-screen parts are there, use only the kit\'s colours, an
   assert.doesNotMatch(part, /nth-child/, 'columns are hidden by their mark, never by their place');
 });
 
-test('the people list fits: narrow app columns, and a card per person where its box is too narrow', () => {
+test('the people list fits: narrow app columns, and where its box is too narrow, name, last in and on, each name opening its page', () => {
   const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8');
   const js = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
   assert.match(js, /class="m-set__scroll m-people__fit"><table class="m-grid m-people">/);
   assert.match(js, /replace\('@', '@<wbr>'\)/, 'an email wraps after its @, not mid-word');
   assert.match(css, /\.m-people \.cell \{ flex-direction: column;/, 'each app\'s switch sits under its role');
   assert.match(css, /\.m-people__fit \{ container: m-people \/ inline-size; \}/);
-  assert.match(css, /@container m-people \(width < 920px\) \{[\s\S]*?\.m-people thead \{ display: none; \}/);
+  assert.match(css, /@container m-people \(width < 920px\) \{[\s\S]*?\.m-people \.m-people__more \{ display: none !important; \}/);
+  assert.match(js, /data-open-person=/, 'a name opens the person page');
+  assert.match(js, /class="m-detail m-people__page"/);
+  assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*\.m-switch, \.m-switch\.m-switch--sm \{ width: 44px; height: 24px; \}/, 'switches are 24 px tall on a touch screen');
 });
