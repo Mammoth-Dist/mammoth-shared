@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ROLES } from '../src/session.js';
 
 // settings.js is browser-only (custom elements), so its SETTINGS_ROLES is read from the source
-const src = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');   // a Windows checkout has CRLF
 const SETTINGS_ROLES = JSON.parse(src.match(/export const SETTINGS_ROLES = Object\.freeze\((\{[^\n]*\})\);/)[1].replace(/'/g, '"').replace(/(\w+):/g, '"$1":'));
 
 test('SETTINGS_ROLES: every role is a real role of its app, and leads sales_ops and build planner have Settings (Dec 15)', () => {
