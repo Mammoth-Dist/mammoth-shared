@@ -70,7 +70,7 @@ header.addEventListener('mammoth:tour', () => startTour({ ...tour, from: 'menu' 
 autoTour(tour);   // once per person, app and tour
 ```
 
-A step: `at` (a selector, a list, or a function; `'mammoth-header >>> [data-act="account"]'` reaches into the header), `title`, `body` (one or two short sentences), and optionally `before` (switch screens first), `leave`, `optional` and `when(ctx)`. `words` translates the buttons. An app that keeps who has seen it on its own server passes `seen` to `autoTour` and saves in `onEnd(outcome, step)`.
+A step: `at` (a selector, a list, or a function; `'mammoth-header >>> [data-act="account"]'` reaches into the header), `title`, `body` (one or two short sentences), and optionally `before` (switch screens first), `leave`, `optional` and `when(ctx)`. `words` translates the buttons. An app that keeps who has seen it on its own server passes `seen` to `autoTour` and saves in `onEnd(outcome, step)`. On a phone (720 px and under) the card docks full width to the bottom of the window, or the top when the step points low down. Nothing in it animates.
 
 ## Tests
 

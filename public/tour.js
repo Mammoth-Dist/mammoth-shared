@@ -1,7 +1,8 @@
 // The tour every app shares (/kit/v1/tour.js). One thing at a time: the page dimmed except for what is being shown,
 // and a black card beside it (the kit's .m-tip, larger) saying what it is for. Back and Next move it on, as do the
 // arrow keys; Escape or Skip tour closes it. Focus moves into the card and stays there, and goes back to where it was
-// when the tour ends. Each step is announced. With reduced motion nothing glides or fades.
+// when the tour ends. Each step is announced. Nothing glides or fades (the kit's motion rule). On a phone the card
+// docks full width to the bottom of the window, or the top when what it shows is low down.
 //
 // The steps are data, kept in each app:
 //   { at: '.goalcard' | ['#a', '#b'] | () => element,   what it points at: the first one on the screen; none, a card alone
@@ -27,8 +28,10 @@ const CSS = `
 .m-tour__veil { position: fixed; inset: 0; background: transparent; }
 .m-tour--alone .m-tour__veil { background: rgba(0, 0, 0, .5); }
 :root[data-theme="dark"] .m-tour--alone .m-tour__veil { background: rgba(0, 0, 0, .72); }
-.m-tour__hole { position: fixed; pointer-events: none; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .5); outline: 2px solid var(--m-blue, #6b7cd4); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .m-tour--alone .m-tour__veil { background: rgba(0, 0, 0, .72); } }
+.m-tour__hole { position: fixed; pointer-events: none; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .5); outline: 2px solid var(--m-blue); }
 :root[data-theme="dark"] .m-tour__hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .m-tour__hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); } }
 .m-tour--alone .m-tour__hole { display: none; }
 .m-tour__card { position: fixed; left: 0; top: 0; box-sizing: border-box; width: min(340px, calc(100vw - 32px)); padding: 18px 16px 14px;
   background: #000; color: #fff; border: 1px solid #2a2c30; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); font: 400 13px/1.5 var(--m-sans, 'Public Sans', Arial, sans-serif); text-align: left; }
@@ -39,7 +42,7 @@ const CSS = `
 .m-tour__card[data-side="below"]::before { display: block; bottom: 100%; border-bottom-color: #000; }
 .m-tour__card[data-side="above"]::before { display: block; top: 100%; border-top-color: #000; }
 .m-tour__bar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #232529; }
-.m-tour__bar i { display: block; height: 100%; width: 0; background: var(--m-blue, #6b7cd4); }
+.m-tour__bar i { display: block; height: 100%; width: 0; background: var(--m-blue); }
 .m-tour__count { font: 600 10.5px/1 var(--m-sans, 'Public Sans', Arial, sans-serif); letter-spacing: .05em; text-transform: uppercase; color: #a8abb2; }
 .m-tour__title { margin: 8px 0 6px; padding: 0; font: 600 17px/1.2 var(--m-display, Poppins, 'Public Sans', Arial, sans-serif); letter-spacing: -.01em; color: #fff; text-transform: none; }
 .m-tour__body { margin: 0; padding: 0; color: #e2e3e6; font: inherit; }
@@ -50,25 +53,17 @@ const CSS = `
   font: 600 12px/1 var(--m-sans, 'Public Sans', Arial, sans-serif); border: 1px solid #5b6170; background: transparent; color: #fff; }
 .m-tour__btn--primary { background: #fff; color: #000; border-color: #fff; }
 .m-tour__btn[hidden] { display: none; }
-.m-tour__btn:focus-visible, .m-tour__skip:focus-visible { outline: 2px solid var(--m-blue, #6b7cd4); outline-offset: 2px; }
+.m-tour__btn:focus-visible, .m-tour__skip:focus-visible { outline: 2px solid var(--m-blue); outline-offset: 2px; }
 .m-tour__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.m-tour--glide .m-tour__hole, .m-tour--glide .m-tour__card { transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease; }
-.m-tour--glide .m-tour__bar i { transition: width .3s ease; }
-.m-tour__words { animation: m-tour-words .25s ease both; }
-@keyframes m-tour-words { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (max-width: 640px) {
-  .m-tour__card { left: 12px !important; right: 12px; top: auto !important; bottom: 12px; width: auto; }
-  .m-tour__card::before { display: none !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .m-tour--glide .m-tour__hole, .m-tour--glide .m-tour__card, .m-tour--glide .m-tour__bar i { transition: none; }
-  .m-tour__words { animation: none; }
-}`;
+.m-tour__body { overflow-wrap: anywhere; }
+@media (max-width: 720px) { .m-tour__card { width: calc(100vw - 24px); } }`;
 
 const WORDS = { next: 'Next', back: 'Back', done: 'Done', skip: 'Skip tour', of: 'of', closed: 'Find the tour again in your menu.', label: 'Tour' };
 const PAD = 6;      // the hole's room round what it shows
 const GAP = 12;     // between the hole and the card
 const EDGE = 16;    // the card keeps this far from the window's edges
+export const PHONE = 720;   // a phone (the kit's small-screen line): the card docks to the bottom or top, full width
+const DOCK = 12;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -89,12 +84,18 @@ export function targetParts(sel) {
 
 /**
  * Where the card goes beside what it shows: under it, over it, to its right or its left, whichever fits first, and
- * failing all of them over the page's bottom right. Nothing shown: the middle of the window.
+ * failing all of them over the page's bottom right. Nothing shown: the middle of the window. On a phone (720 px and
+ * under) it docks the window's width to the bottom, or to the top (under view.top, the stuck header) when what it
+ * shows sits in the lower half.
  * r: the target's box (left, top, right, bottom), or null. card: { w, h }. view: { w, h }.
  * Returns { x, y, side, arrow } (arrow: where on the card's edge its point sits, for above and below).
  */
 export function placeCard(r, card, view) {
   const { w, h } = card, W = view.w, H = view.h;
+  if (W <= PHONE) {
+    const low = !!r && (r.top + r.bottom) / 2 > H / 2;
+    return { x: DOCK, y: low ? Math.min((view.top || 0) + DOCK, Math.max(DOCK, H - h - DOCK)) : Math.max(DOCK, H - h - DOCK), side: 'docked', arrow: null };
+  }
   if (!r) return { x: Math.max(EDGE, (W - w) / 2), y: Math.max(EDGE, (H - h) / 2), side: 'alone', arrow: null };
   const top = r.top - PAD, bottom = r.bottom + PAD, left = r.left - PAD, right = r.right + PAD;
   const clampX = (x) => Math.max(EDGE, Math.min(x, W - w - EDGE));
@@ -124,7 +125,6 @@ export function holeFor(r, view) {
 
 /* ---------- in the page ---------- */
 const inPage = typeof document !== 'undefined' && typeof window !== 'undefined';
-const quiet = () => inPage && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const frames = (n) => new Promise((res) => { const f = (i) => (i ? requestAnimationFrame(() => f(i - 1)) : res()); f(n); });
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
@@ -278,8 +278,6 @@ export function startTour(opts = {}) {
       }
       i = k; left = -1;
       const s = shown();
-      const words$ = $('.m-tour__words');
-      words$.classList.remove('m-tour__words'); void words$.offsetWidth; words$.classList.add('m-tour__words');
       $(`#${uid}-n`).textContent = `${i + 1} ${words.of} ${steps.length}`;
       $(`#${uid}-t`).textContent = s.title || '';
       $(`#${uid}-b`).textContent = s.body || '';
@@ -300,7 +298,6 @@ export function startTour(opts = {}) {
         await frames(2);
       }
       place();
-      if (!quiet()) requestAnimationFrame(() => root.classList.add('m-tour--glide'));
       card.focus({ preventScroll: true });
       try { opts.onStep?.(i, s); } catch { /* the app's to mind */ }
     } finally { busy = false; }

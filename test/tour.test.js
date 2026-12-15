@@ -79,3 +79,14 @@ test('the tour file is served with the rest of the browser half, and exported fo
   const pkg = JSON.parse(await import('node:fs').then((fs) => fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')));
   assert.equal(pkg.exports['./tour'], './public/tour.js');
 });
+
+test('on a phone (390 wide) the card docks the full width: bottom, or top when what it shows is low', () => {
+  const phone = { w: 390, h: 844, top: 56 }, c = { w: 366, h: 170 };
+  const high = placeCard(box(20, 120, 200, 40), c, phone);
+  assert.deepEqual(high, { x: 12, y: 844 - 170 - 12, side: 'docked', arrow: null });
+  assert.ok(high.x + c.w <= phone.w - 12, 'nothing past the right edge');
+  const low = placeCard(box(20, 700, 200, 40), c, phone);
+  assert.deepEqual(low, { x: 12, y: 56 + 12, side: 'docked', arrow: null });
+  assert.equal(placeCard(null, c, phone).side, 'docked');
+  assert.equal(placeCard(box(20, 120, 200, 40), card, { w: 721, h: 800 }).side, 'below', 'over 720 it sits beside');
+});
