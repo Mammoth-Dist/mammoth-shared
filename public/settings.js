@@ -336,7 +336,8 @@ ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state'
     const chip = (p) => {
       const sw = r.perPerson
         ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!!p.gets}" data-cell="${esc(p.id)}" aria-label="${esc(`${p.name} gets ${r.label}`)}"${p.can === false ? ' disabled' : ''}></button>`
-        : p.email ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!!p.gets}" data-person="${esc(p.email)}" aria-label="${esc(`${p.name || p.email} gets ${r.app}’s emails`)}"></button>` : '';
+        // perEmail (Dec 15): the person's switch for this email alone; without it, for every email of the app
+        : p.email ? `<button class="m-switch m-switch--sm" role="switch" aria-checked="${!!p.gets}" data-person="${esc(p.email)}" aria-label="${esc(r.perEmail ? `${p.name || p.email} gets ${r.label}` : `${p.name || p.email} gets ${r.app}’s emails`)}"></button>` : '';
       return `<span class="m-person${p.gets ? '' : ' m-person--off'}" title="${esc(p.said || '')}">${face(this.withPicture(p), { size: 22 })}${esc(p.name || p.email)}${p.role ? ` <i>${esc(p.role)}</i>` : ''}${sw}</span>`;
     };
     return `<div class="m-mail__whobox"><div class="m-mail__whosaid">${esc(said)}</div><div class="m-mail__people">${who.map(chip).join('') || '<span class="m-app__hint">No one yet.</span>'}</div></div>`;
@@ -489,8 +490,10 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     }
     if (t.hasAttribute('data-on')) { const on = !r.on; this.change(r.app, { emails: { [r.key]: { on } } }, `${r.app}: ${r.label} ${on ? 'on' : 'off'}.`, `${at} [data-on]`); return; }
     if (t.dataset.person) {
-      const p = (r.who || []).find((x) => x.email === t.dataset.person), on = !p?.gets;
-      this.change(r.app, { people: { [t.dataset.person]: on } }, `${p?.name || t.dataset.person} ${on ? 'gets' : 'no longer gets'} ${r.app}'s emails.`, `${at} [data-person="${CSS.escape(t.dataset.person)}"]`);
+      const p = (r.who || []).find((x) => x.email === t.dataset.person), on = !p?.gets, who = p?.name || t.dataset.person;
+      const focus = `${at} [data-person="${CSS.escape(t.dataset.person)}"]`;
+      if (r.perEmail) this.change(r.app, { emails: { [r.key]: { people: { [t.dataset.person]: on } } } }, `${who} ${on ? 'gets' : 'no longer gets'} ${r.label}.`, focus);
+      else this.change(r.app, { people: { [t.dataset.person]: on } }, `${who} ${on ? 'gets' : 'no longer gets'} ${r.app}'s emails.`, focus);
       return;
     }
     if (t.dataset.cell) {

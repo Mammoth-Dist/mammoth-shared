@@ -156,3 +156,20 @@ test('an Email part described as a matrix folds into the table: a column an emai
   assert.deepEqual(rows[1].who.map((p) => [p.name, p.gets, p.can, p.role]), [['Ada Admin', false, true, 'Admin'], ['Bo Builder', false, false, 'Builder']]);
   assert.equal(rows[0].when, 'Each month’s cycle');
 });
+
+test('cleanEmailChange: a person switched for one email (perEmail rows, Dec 15), the app-wide switch as before', () => {
+  assert.deepEqual(cleanEmailChange({ emails: { weekly: { people: { 'A@B.co': true, 'c@d.co': false, 'e@f.co': null } } } }, ['weekly']),
+    { emails: { weekly: { people: { 'a@b.co': true, 'c@d.co': false, 'e@f.co': null } } } });
+  assert.deepEqual(cleanEmailChange({ emails: { weekly: { on: true } }, people: { 'a@b.co': 0 } }), { emails: { weekly: { on: true } }, people: { 'a@b.co': false } });
+  assert.throws(() => cleanEmailChange({ emails: { weekly: { people: { nope: true } } } }), /nope is not an email address/);
+  assert.throws(() => cleanEmailChange({ emails: { weekly: { people: ['a@b.co'] } } }), /could not be read/);
+  assert.throws(() => cleanEmailChange({ emails: { other: { people: { 'a@b.co': true } } } }, ['weekly']), /not one of this app/);
+});
+
+test('Email page: a perEmail row\'s person switch sends emails[key].people; any other row, people (Dec 15)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const js = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
+  assert.match(js, /if \(r\.perEmail\) this\.change\(r\.app, \{ emails: \{ \[r\.key\]: \{ people: \{ \[t\.dataset\.person\]: on \} \} \} \}/);
+  assert.match(js, /else this\.change\(r\.app, \{ people: \{ \[t\.dataset\.person\]: on \} \}/);
+  assert.match(js, /aria-label="\$\{esc\(r\.perEmail \? `\$\{p\.name \|\| p\.email\} gets \$\{r\.label\}`/);
+});

@@ -135,9 +135,37 @@ export function modeProblems(s) {
 
 /**
  * A change to an app's email settings, as the Email page sends it, checked: only what is given and well formed.
- * { mode?, redirect?, emails?: { [key]: { on?: boolean, days?: string[] } }, people?: { [email]: boolean | null } }
+ * { mode?, redirect?, emails?: { [key]: { on?: boolean, days?: string[], people?: { [email]: boolean | null } } },
+ *   people?: { [email]: boolean | null } }
+ * people at the top switches a person for every email of the app; under an email (a row marked perEmail, Dec 15), for
+ * that email alone. null: back to following the invite.
  * Throws an Error with a sentence a person can read when something cannot be taken.
+ * @param {any} raw
+ * @param {string[] | null} [keys]
+ * @returns {EmailChange}
  */
+/**
+ * @typedef {{ [email: string]: boolean | null }} PeopleSwitches  each address on, off, or null (back to the invite)
+ * @typedef {{ mode?: string, redirect?: string[], emails?: { [key: string]: { on?: boolean, days?: string[], people?: PeopleSwitches } },
+ *   people?: PeopleSwitches }} EmailChange
+ * An email's row as an app describes it to the Email page (GET /api/umbrella/email emails[]), the fields the page reads:
+ * @typedef {{ key: string, label: string, scheduled?: boolean, days?: string[], when?: string, to?: string, on?: boolean | null,
+ *   canSwitch?: boolean, perPerson?: boolean, perEmail?: boolean,
+ *   who?: { email?: string, id?: string, name?: string, role?: string, gets?: boolean, can?: boolean, said?: string }[] }} EmailRow
+ *   perEmail: true, the switch beside each person in its "who gets it" list is for this email alone (sent as
+ *   emails[key].people), not the app-wide person switch (people). Without it, as before.
+ */
+// each address in a change's people, checked: on, off or null
+function peopleSwitches(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('That change could not be read.');
+  const out = {};
+  for (const [email, on] of Object.entries(raw)) {
+    const a = addressList(email)[0];
+    if (!a) throw new Error(`${email} is not an email address.`);
+    out[a] = on === null ? null : !!on;   // null: back to following the invite
+  }
+  return out;
+}
 export function cleanEmailChange(raw, keys = null) {
   const b = raw && typeof raw === 'object' ? raw : {};
   const out = {};
@@ -159,18 +187,11 @@ export function cleanEmailChange(raw, keys = null) {
       const e = {};
       if (v && v.on !== undefined) e.on = !!v.on;
       if (v && v.days !== undefined) e.days = dayList(v.days);
+      if (v && v.people !== undefined) e.people = peopleSwitches(v.people);
       out.emails[k] = e;
     }
   }
-  if (b.people !== undefined) {
-    if (!b.people || typeof b.people !== 'object' || Array.isArray(b.people)) throw new Error('That change could not be read.');
-    out.people = {};
-    for (const [email, on] of Object.entries(b.people)) {
-      const a = addressList(email)[0];
-      if (!a) throw new Error(`${email} is not an email address.`);
-      out.people[a] = on === null ? null : !!on;   // null: back to following the invite
-    }
-  }
+  if (b.people !== undefined) out.people = peopleSwitches(b.people);
   if (out.mode === 'redirect' && out.redirect && !out.redirect.length) throw new Error('Redirect needs at least one address.');
   return out;
 }
