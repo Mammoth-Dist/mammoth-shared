@@ -87,9 +87,10 @@
   --gutter: 24px;
   /* Effects */
   --shadow-overlay: 0 8px 32px rgba(0, 0, 0, 0.24);
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --speed-fast: 120ms;
-  --speed: 180ms;
+  /* the kit's motion tokens (kit.css, docs/motion.md): these names stay for the apps that use them */
+  --ease: var(--m-ease, cubic-bezier(0.2, 0, 0, 1));
+  --speed-fast: var(--m-dur-fast, 120ms);
+  --speed: var(--m-dur, 200ms);
   --focus-ring: 0 0 0 2px var(--paper), 0 0 0 4px var(--blue);
   --hairline: 1px solid var(--border-default);
   --rule-strong: 2px solid var(--border-strong);

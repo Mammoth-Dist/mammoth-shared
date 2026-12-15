@@ -5,7 +5,8 @@
 // the Mammoth logo, the app's mark and name (opening the switcher), the tabs, the data chip, search (Ctrl K), the link
 // icon, the bell with its count, and the account menu. On a phone the tabs move to a bar along the bottom.
 // Arriving from another app through the switcher, the header plays the switch: dark, the app's animation builds,
-// holds, plays out, and the header builds back in. Off with reduced motion.
+// holds, plays out, and the header builds back in: about 3 s in all (--m-dur-brand; it was 7.5 s), the page's content
+// showing from about a second in. Off with reduced motion.
 // Search (Ctrl K, Dec 10) finds anything in every app the person can open: orders, customers, products, lines, Settings,
 // pages, people, licences and addresses (umbrella's /api/search asks each app, src/search.js). It asks as they type
 // (from two characters, once typing pauses), groups what comes back by kind with each app's mark, and moves with the
@@ -29,6 +30,7 @@ import { dataSaid } from './src/info.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
 import { install as infoTips } from './info.js';   // the "i" tooltip, in every app the header is in (Dec 9), and in the header (the data chip)
 import { DEBOUNCE_MS, RECENT_KEY, asks, groupsFrom, moved, remembered } from './src/search.js';
+import { mReduced, mDur, mRetime } from './motion.js';   // the kit's motion rule: tokens, and one reduced-motion check (docs/motion.md)
 
 // one line about each app, under its name in the switcher
 export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout' };
@@ -45,6 +47,14 @@ const initials = (name, email) => (String(name || email || '?').trim().split(/\s
 export { applyTheme };
 const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 
+// a toast goes out over --m-dur-fast (kit.css .m-note--out); at once for reduced motion
+function leaveNote(n) {
+  const ms = mDur('fast');
+  if (!ms) { n.remove(); return; }
+  n.classList.add('m-note--out');
+  setTimeout(() => n.remove(), ms);
+}
+
 // pop-up messages, bottom left, coloured by outcome: ok (with Undo, ten seconds), bad (stays until closed), navy
 export function note(text, { tone = 'ok', undo, action, onAction } = {}) {
   let box = document.querySelector('.m-notes');
@@ -53,10 +63,10 @@ export function note(text, { tone = 'ok', undo, action, onAction } = {}) {
   n.className = `m-note m-note--${tone}`;
   n.innerHTML = `<span>${esc(text)}</span>`;
   const act = undo ? 'Undo' : action;
-  if (act) { const b = document.createElement('button'); b.type = 'button'; b.textContent = act; b.onclick = () => { (undo || onAction)?.(); n.remove(); }; n.append(b); }
-  if (tone === 'bad') { const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = icon('close', { size: 12 }); x.onclick = () => n.remove(); n.append(x); }
+  if (act) { const b = document.createElement('button'); b.type = 'button'; b.textContent = act; b.onclick = () => { (undo || onAction)?.(); leaveNote(n); }; n.append(b); }
+  if (tone === 'bad') { const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = icon('close', { size: 12 }); x.onclick = () => leaveNote(n); n.append(x); }
   box.append(n);
-  if (tone !== 'bad') setTimeout(() => n.remove(), 10000);
+  if (tone !== 'bad') setTimeout(() => leaveNote(n), 10000);
   return n;
 }
 
@@ -85,12 +95,14 @@ a { color: inherit; text-decoration: none; }
 .count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; background: var(--m-navy); color: #fff; font: 600 10px/16px var(--m-sans); text-align: center; }
 .me { width: 34px; height: 34px; background: var(--m-ink); color: var(--m-page); font: 600 12px/1 var(--m-sans); margin-left: 4px; }
 .me .m-face { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: inline-flex; } .me .m-face img { width: 100%; height: 100%; object-fit: cover; display: block; } .me:has(.m-face) { padding: 0; border: 0; background: transparent; }
-.tip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #000; color: #fff; font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s .4s; z-index: 30; }
+.tip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #000; color: #fff; font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; opacity: 0; translate: 0 -4px; transition: opacity var(--m-dur-fast) var(--m-ease) .4s, translate var(--m-dur-fast) var(--m-ease) .4s; z-index: 30; }
 .tip::before { content: ""; position: absolute; bottom: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-bottom-color: #000; }
 .tip kbd { margin-left: 8px; padding: 0 4px; border: 1px solid #5b6170; color: #c3c6cc; font: inherit; font-size: 10.5px; }
-button:hover .tip, button:focus-visible .tip { opacity: 1; }
+button:hover .tip, button:focus-visible .tip { opacity: 1; translate: none; }
 .menu { position: absolute; top: calc(var(--h) - 4px); z-index: 40; background: var(--m-card); border: 1px solid var(--m-line); box-shadow: 0 10px 28px rgba(0,0,0,.14); min-width: 260px; }
 .menu[hidden] { display: none; }
+@keyframes mPop { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: none; } }
+.menu:not([hidden]) { animation: mPop var(--m-dur-fast) var(--m-ease) backwards; }   /* a menu pops in; closing is instant (kit.css .m-pop) */
 .menu .row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; padding: 10px 14px; border-top: 1px solid var(--m-line); font-size: 13px; }
 .menu .row:first-child { border-top: 0; }
 .menu .row:hover { background: var(--m-sunken); }
@@ -172,8 +184,8 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; }
 .dark .app { display: inline-flex; align-items: center; pointer-events: none; }
 .dark .word { color: #fff; } .dark .word i { color: var(--m-blue); }
 .dark .anim { margin-left: auto; width: 230px; }
-:host(.switching) .dark { display: flex; animation: mSwDark 7.5s ease-in-out 1 both; }
-:host(.switching) .live { animation: mSwNew 7.5s ease-in-out 1 both; }
+:host(.switching) .dark { display: flex; animation: mSwDark var(--m-dur-brand) ease-in-out 1 both; }
+:host(.switching) .live { animation: mSwNew var(--m-dur-brand) ease-in-out 1 both; }
 /* the new header fades in under the dark one (z-index 20) before the dark fades, so the bar is never blank (Dec 9) */
 /* own names: SWITCH_CSS (the switcher's demo loop) also defines hdrNew and hdrDark, and comes later in the sheet */
 @keyframes mSwNew { 0%, 74% { opacity: 0 } 78%, 100% { opacity: 1 } }
@@ -309,24 +321,31 @@ class MammothHeader extends HTMLElement {
   // back as it was if the browser brings it back from its cache (Back)
   leave(href) {
     this.close();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.href = href; return; }
+    if (mReduced()) { location.href = href; return; }
     document.documentElement.classList.add('m-leaving');
     this.classList.add('leaving');
-    setTimeout(() => { location.href = href; }, 220);
+    setTimeout(() => { location.href = href; }, mDur());
     addEventListener('pageshow', (e) => { if (e.persisted) { document.documentElement.classList.remove('m-leaving'); this.classList.remove('leaving'); } }, { once: true });
   }
 
-  playSwitch() {
-    // the switcher's links carry ?from=<app> (each app is its own site, so nothing else is shared between them)
-    const u = new URL(location.href), from = u.searchParams.get('from');
-    if (from) { u.searchParams.delete('from'); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); }
+  playSwitch(demoFrom) {
+    // the switcher's links carry ?from=<app> (each app is its own site, so nothing else is shared between them);
+    // demoFrom plays it without the address (docs/motion-demo.html)
+    const u = new URL(location.href), from = demoFrom || u.searchParams.get('from');
+    if (!demoFrom && from) { u.searchParams.delete('from'); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); }
     const root = document.documentElement;
-    if (!from || from === this.app || matchMedia('(prefers-reduced-motion: reduce)').matches) { root.classList.remove('m-arriving'); return; }
+    if (!from || (from === this.app && !demoFrom) || mReduced()) { root.classList.remove('m-arriving'); return; }
+    const ms = mDur('brand');   // about 3 s: the dark bar, the app's animation building and playing out, the header building back in
     root.classList.add('m-arriving');
+    this.classList.remove('switching');
+    void this.offsetWidth;   // so a second play starts over
     this.classList.add('switching');
-    // the page's content fades in with the new header (mSwNew, at 74% of 7.5 s), not before it
-    setTimeout(() => root.classList.remove('m-arriving'), 5550);
-    setTimeout(() => this.classList.remove('switching'), 7600);
+    // the app's animation is drawn on a cycle of 8 s: bring it to the switch's length, every piece in step
+    mRetime(this.shadowRoot.querySelector('.dark .anim'), ms);
+    // the page's content shows from about 30% in (under the dark bar, a second in), fading over --m-dur, while the header is still building
+    clearTimeout(this.arrive); clearTimeout(this.switchEnd);
+    this.arrive = setTimeout(() => root.classList.remove('m-arriving'), Math.round(ms * 0.3));
+    this.switchEnd = setTimeout(() => this.classList.remove('switching'), ms + 100);
   }
 
   render() {
