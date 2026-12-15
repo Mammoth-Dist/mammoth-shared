@@ -15,6 +15,17 @@ test('every app has a mark, a favicon and both animations', () => {
   }
   assert.ok(allCss().includes('hdrDark'));
 });
+test("umbrella's animations draw the umbrella mark whole, in its own colours (not var(--m-ink): they sit on black)", () => {
+  const shapes = mark('umbrella', { dark: true }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  for (const k of ['header', 'still']) {
+    const svg = animation('umbrella', k).svg;
+    assert.ok(svg.includes(shapes), `${k}: the mark's shapes, as drawn in the logo`);
+    assert.doesNotMatch(svg, /var\(--m-ink/);
+  }
+  // still: the frame is tall enough for the umbrella (the handle ends at y 110.4 at scale 3.1); header: the strip holds the whole scene
+  assert.match(animation('umbrella', 'still').svg, /^<svg [^>]*viewBox="0 0 300 112"/);
+  assert.match(animation('umbrella', 'header').svg, /^<svg [^>]*viewBox="0 0 300 70"[^>]*><svg data-scene [^>]*viewBox="0 0 300 112"/);
+});
 test('icons: the set of 29, square ends', () => {
   assert.equal(Object.keys(ICONS).length, 29);
   assert.match(icon('search'), /stroke-linecap="square"/);
