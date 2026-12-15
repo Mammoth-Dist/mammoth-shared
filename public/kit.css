@@ -56,6 +56,13 @@
 :root[data-theme="dark"] .m-chip { border-color: #2c3360; background: #11142a; }
 .m-pick { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--m-line); color: var(--m-muted); background: var(--m-card); font: 400 11.5px/1.4 var(--m-sans); cursor: pointer; }
 .m-pick[aria-pressed="true"] { border-color: var(--m-navy); color: var(--m-navy); }
+/* a dashboard's level of detail: three icon buttons in one box, the one on filled (src/icons.js detailSwitch) */
+.m-levels { display: inline-flex; flex: none; border: 1px solid var(--m-ink); background: var(--m-card); }
+.m-levels button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 30px; padding: 0 8px; color: var(--m-ink); cursor: pointer; }
+.m-levels button + button { border-left: 1px solid var(--m-ink); }
+.m-levels button[aria-pressed="true"] { background: var(--m-ink); color: var(--m-page); }
+.m-levels button:focus-visible { outline: 2px solid var(--m-navy); outline-offset: -3px; }
+@media (pointer: coarse) { .m-levels button { min-height: 44px; } }
 /* waiting counts: a small navy square, nothing at zero */
 .m-count { display: inline-flex; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; align-items: center; justify-content: center; background: var(--m-navy); color: #fff; font: 600 10px/1 var(--m-sans); }
 .m-count:empty, .m-count[data-n="0"] { display: none; }

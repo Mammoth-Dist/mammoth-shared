@@ -27,6 +27,10 @@ export const ICONS = {
   sort: 'M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9',
+  // how much a dashboard shows (core's, Dec 15): a card with one, two or three lines (top line, standard, everything)
+  'detail-top': 'M4 5h16v14H4zM8 12h8',
+  'detail-standard': 'M4 5h16v14H4zM8 10h8M8 14h8',
+  'detail-all': 'M4 5h16v14H4zM8 9h8M8 12h8M8 15h8',
 };
 
 /** An icon as an SVG string, in the current text colour unless a colour is given. Decorative: give the button its name. */
@@ -34,4 +38,14 @@ export function icon(name, { size = 18, color = 'currentColor' } = {}) {
   const d = ICONS[name];
   if (!d) throw new Error(`No icon called ${name}`);
   return `<svg aria-hidden="true" focusable="false" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" style="display:block;flex:none"><path d="${d}"/></svg>`;
+}
+
+// A dashboard's level of detail (core's three, Dec 15): top line (each card down to its headline), standard, or
+// everything opened. Icons, not words: each button's name is its tooltip and label. The app keeps the level and redraws;
+// a press is a click on [data-act="<act>"] with data-v the level. kit.css .m-levels draws it.
+export const DETAIL_LEVELS = Object.freeze([['top', 'Top line', 'detail-top'], ['std', 'Standard', 'detail-standard'], ['all', 'Everything', 'detail-all']]);
+/** The three-button detail switch as HTML. value: 'top' | 'std' | 'all', core's own values. */
+export function detailSwitch(value, { act = 'detail', label = 'Detail', size = 18 } = {}) {
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return `<span class="m-levels" role="group" aria-label="${esc(label)}">${DETAIL_LEVELS.map(([v, l, i]) => `<button type="button" aria-pressed="${value === v}" data-act="${esc(act)}" data-v="${v}" title="${l}" aria-label="${l}">${icon(i, { size })}</button>`).join('')}</span>`;
 }
