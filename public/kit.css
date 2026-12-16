@@ -805,3 +805,46 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
   .m-grid .sortbtn { padding: 17px 0; margin: -17px 0; }
   .m-switch, .m-switch.m-switch--sm { width: 44px; height: 24px; } .m-switch::after, .m-switch.m-switch--sm::after { width: 20px; height: 20px; }   /* .m-switch.m-switch--sm: above an app's own --sm size */
 }
+
+/* ---------- Image field (kit 1.0.39; public/image-field.js, docs/image-field.md) ----------
+   A Settings field that crops a picture (build's brand logos). In a row's dialog it is a thumbnail and buttons (.m-image);
+   choosing a file opens the crop in its own .m-dialog--wide (the whole screen on a phone): the stage with its frame, the
+   previews at their true size and the tools. The grounds are fixed, not theme colours: a light-theme piece is drawn on white
+   and a dark-theme piece on black, in either theme, because that is what it will be drawn on. Nothing here moves: the dialog
+   comes in as every dialog does. */
+.m-image [hidden], .m-image__dialog [hidden] { display: none !important; }   /* .m-btn is all: unset, which would show a hidden one */
+.m-image__ground--light { background: white; }
+.m-image__ground--dark { background: black; }
+.m-image__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.m-image__thumb { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; min-width: 56px; max-width: 100%; height: 56px; padding: 6px 10px; border: 1px solid var(--m-line); }
+.m-image__thumb--mark { width: 56px; padding: 6px; }
+.m-image__thumb img { display: block; width: auto; height: auto; max-width: min(220px, 100%); max-height: 40px; }
+.m-image__thumb--mark img { max-width: 40px; }
+.m-image__thumb--empty { border-style: dashed; background: var(--m-sunken); color: var(--m-muted); font: 400 12px/1.25 var(--m-sans); text-align: center; }
+.m-image__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.m-image__read:empty { display: none; }
+.m-image__read { margin: 0; }
+.m-image__read > span { display: inline-block; margin-right: 10px; }
+.m-image__read .m-image__warn { display: block; margin: 4px 0 0; color: var(--m-late); }
+/* the crop */
+.m-image__work { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
+.m-image__stage { position: relative; box-sizing: border-box; min-width: 0; aspect-ratio: 16 / 10; border: 1px solid var(--m-line); }
+.m-image__stage--mark { aspect-ratio: 1 / 1; width: min(100%, 440px); }
+.m-image__stage--over { box-shadow: inset 0 0 0 2px var(--m-navy); }
+.m-image__stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.m-image__stage canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--m-navy); }
+.m-image__side { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.m-image__pvs { display: grid; gap: 8px; }
+.m-image__pv { display: grid; gap: 4px; min-width: 0; }
+.m-image__pvbox { display: block; box-sizing: border-box; width: fit-content; max-width: 100%; padding: 6px; border: 1px solid var(--m-line); }
+.m-image__pvbox canvas { display: block; max-width: 100%; height: auto; }
+.m-image__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.m-image__tools .m-btn[aria-pressed="true"] { background: var(--m-ink); color: var(--m-page); }
+.m-image__keep { font-size: 13px; }
+.m-image__dialog .m-dialog__actions { flex-wrap: wrap; }
+@media (min-width: 721px) { .m-image__dialog { width: min(900px, calc(100vw - 48px)); } }
+@media (max-width: 720px) {
+  .m-image__work { grid-template-columns: minmax(0, 1fr); }
+  .m-image__stage { aspect-ratio: 4 / 3; }
+  .m-image__stage--mark { aspect-ratio: 1 / 1; width: 100%; }
+}

@@ -14,9 +14,10 @@
 //   link      a page the app still draws itself: a line, and a link to open it there
 //
 // An action is { key, label, primary?, confirm?, fields?, when?, enabled?, hint? }: its fields open in a dialog first
-// (a file field sends { name, data } in base64; a select's options can come from the row, optionsKey), and confirm asks
-// first. The app answers { say?, tone?, lines?, link?, more?, state?, progress? }: more asks again at once (with state),
-// for work done a part at a time, showing progress, until it's done.
+// (a file field sends { name, data } in base64; an image field crops the picture chosen and sends the cropped PNG the same
+// way, docs/image-field.md; a select's options can come from the row, optionsKey), and confirm asks first. The app answers
+// { say?, tone?, lines?, link?, more?, state?, progress? }: more asks again at once (with state), for work done a part at a
+// time, showing progress, until it's done.
 //
 // A board's block is a table (the default), type 'settings' (thresholds, as a settings page has them, saved through the
 // page's save), or type 'matrix': rows down the side and columns across, each cell a checkbox ({ on, dim?, off?, title? }
@@ -47,6 +48,7 @@ import { passes, isOn, columnKind, valueCounts } from './src/table.js';
 import { headCell, openColMenu, closeColMenu } from './colmenu.js';
 import { foldsIntoEmail } from './src/mail.js';
 import { columnFit } from './src/fit.js';
+import { imageFieldHtml, bindImageFields, imageValue, imageHas } from './image-field.js';
 
 // the table's box: .m-fit when any column drops as it narrows, .m-fit--x when one waits for 1100 px (its row link shows till then)
 const fitClass = (cols) => { const F = columnFit(cols); return F.on ? (F.x ? ' m-fit m-fit--x' : ' m-fit') : ''; };
@@ -431,12 +433,13 @@ ${opts.map((o) => `<option value="${esc(o.value)}"${String(o.value) === String(v
       return `<fieldset class="m-field m-app__multi"><legend class="m-label">${esc(f.label)}</legend><div class="m-app__picks" data-k="${esc(f.key)}">
 ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.value)}"${on.has(String(o.value)) ? ' checked' : ''}> ${esc(o.label)}</label>`).join('')}</div>${hint}</fieldset>`;
     }
+    if (f.type === 'image') return imageFieldHtml(f, row, { id, label, hint, lock });
     if (f.type === 'file') return `<div class="m-field">${label}<input class="m-input m-app__file" id="${id}" type="file" data-k="${esc(f.key)}"${f.accept ? ` accept="${esc(f.accept)}"` : ''}${req}>${hint}</div>`;
     if (f.type === 'textarea') return `<div class="m-field">${label}<textarea class="m-input m-app__area" id="${id}" data-k="${esc(f.key)}" rows="3"${req}${ro}>${esc(v ?? '')}</textarea>${hint}</div>`;
     const type = f.type === 'number' ? 'number' : f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : 'text';
     return `<div class="m-field">${label}<input class="m-input" id="${id}" type="${type}" data-k="${esc(f.key)}" value="${esc(v ?? '')}" autocomplete="off"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}${req}${ro}>${hint}</div>`;
   }
-  openDialog(title, body, actions) {
+  openDialog(title, body, actions, fields = [], row = {}) {
     this.querySelector('dialog')?.remove();
     this.insertAdjacentHTML('beforeend', `<dialog class="m-dialog m-app__dialog"><form method="dialog" novalidate>
 <h2>${esc(title)}</h2>${body}<div class="m-error" data-err hidden></div>
@@ -444,6 +447,7 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
     const d = this.querySelector('dialog');
     d.addEventListener('close', () => d.remove());
     d.showModal();
+    bindImageFields(d, fields, row);
     d.querySelector('[data-k], textarea, input, select')?.focus();
     return d;
   }
@@ -452,7 +456,7 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
     this.editing = row;
     this.openDialog(isNew ? (s.addLabel || 'Add').toLowerCase() : 'edit', s.fields.map((f) => this.fieldHtml(f, row)).join(''),
       `${!isNew && s.deletable !== false ? '<button class="m-btn m-btn--quiet m-btn--sm m-app__remove" data-remove type="button">Remove</button>' : ''}
-<button class="m-btn m-btn--secondary m-btn--sm" value="cancel" formnovalidate>Cancel</button><button class="m-btn m-btn--primary m-btn--sm" data-save>Save</button>`);
+<button class="m-btn m-btn--secondary m-btn--sm" value="cancel" formnovalidate>Cancel</button><button class="m-btn m-btn--primary m-btn--sm" data-save>Save</button>`, s.fields, row);
   }
   // what a dialog's fields hold, and which required ones are empty
   async values(fields, base = {}) {
@@ -463,8 +467,9 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
       if (f.type === 'bool') out[f.key] = el.checked;
       else if (f.type === 'multiselect') out[f.key] = [...el.querySelectorAll('input:checked')].map((x) => x.value);
       else if (f.type === 'file') out[f.key] = el.files?.[0] ? await fileData(el.files[0]) : null;
+      else if (f.type === 'image') out[f.key] = imageValue(el);
       else out[f.key] = el.value;
-      const empty = f.type === 'multiselect' ? !out[f.key]?.length : blank(out[f.key]);
+      const empty = f.type === 'multiselect' ? !out[f.key]?.length : f.type === 'image' ? !imageHas(el) : blank(out[f.key]);
       if (f.required && f.type !== 'bool' && empty) missing.push(f);
     }
     this.querySelectorAll('dialog [aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
@@ -522,7 +527,7 @@ ${(f.options || []).map((o) => `<label><input type="checkbox" value="${esc(o.val
     const title = row ? `${a.label.toLowerCase()}${row._name ? `: ${row._name}` : ''}` : a.label.toLowerCase();
     if (a.fields?.length || a.confirm) {
       const d = this.openDialog(title, `${a.confirm ? `<p class="m-app__confirm">${esc(a.confirm)}</p>` : ''}${(a.fields || []).map((f) => this.fieldHtml(f, row || {})).join('')}`,
-        `<button class="m-btn m-btn--secondary m-btn--sm" value="cancel" formnovalidate>Cancel</button><button class="m-btn m-btn--primary m-btn--sm" data-go>${esc(a.label)}</button>`);
+        `<button class="m-btn m-btn--secondary m-btn--sm" value="cancel" formnovalidate>Cancel</button><button class="m-btn m-btn--primary m-btn--sm" data-go>${esc(a.label)}</button>`, a.fields || [], row || {});
       d.querySelector('[data-go]').addEventListener('click', async (e) => {
         e.preventDefault();
         const v = await this.values(a.fields || []);
