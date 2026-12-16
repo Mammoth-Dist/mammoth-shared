@@ -24,7 +24,7 @@ import { esc, appCard, banner } from './email.js';
 const F_BODY = "'Public Sans',Arial,Helvetica,sans-serif";
 const T = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
 // the order the cards come in: the one most people get first
-export const CARD_ORDER = Object.freeze(['spiff', 'core', 'ecomm', 'leads', 'build']);
+export const CARD_ORDER = Object.freeze(['spiff', 'core', 'ecomm', 'leads', 'build', 'survey']);
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

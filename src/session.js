@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 export const COOKIE = 'mammoth_session';
 export const SESSION_SECONDS = 12 * 3600;
 export const REFRESH_AFTER_SECONDS = 15 * 60;
-export const APPS = ['build', 'core', 'ecomm', 'leads', 'spiff'];
+export const APPS = ['build', 'core', 'ecomm', 'leads', 'spiff', 'survey'];
 // Each app's roles, most access first. umbrella's People page offers these; each app decides what a role may do.
 // Someone outside the Mammoth domains may only ever be an ecomm publisher, whatever their row says (ecomm's rule).
 export const OUTSIDE_ROLES = Object.freeze({ ecomm: 'publisher' });
@@ -28,6 +28,7 @@ export const ROLES = Object.freeze({
   ecomm: ['admin', 'publisher', 'editor', 'viewer'],
   leads: ['admin', 'sales_ops', 'researcher', 'viewer'],
   spiff: ['admin', 'leadership', 'director', 'rep'],
+  survey: ['sales_ops', 'rep'],
 });
 
 const sign = (body, secret) => createHmac('sha256', secret).update(body).digest('base64url');

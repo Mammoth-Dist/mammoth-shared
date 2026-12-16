@@ -1,10 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mark, favicon, APPS } from '../src/marks.js';
 import { icon, ICONS, detailSwitch, DETAIL_LEVELS } from '../src/icons.js';
 import { animation, allCss } from '../src/anim.js';
 import * as E from '../src/email.js';
+import { APPS as SIGNED, ROLES } from '../src/session.js';
+import { EMAIL_ADMINS } from '../src/mail.js';
+import { CARD_ORDER } from '../src/morning.js';
 
 test('every app has a mark, a favicon and both animations', () => {
   for (const a of [...APPS, 'umbrella']) {
@@ -58,4 +61,23 @@ test('detailSwitch: core\'s three levels as icon buttons, the one on pressed, ea
   assert.equal((h.match(/<svg/g) || []).length, 3);
   assert.match(detailSwitch('all', { act: 'lead-detail', label: 'Team detail' }), /aria-label="Team detail".*data-act="lead-detail"/);
   assert.match(readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8'), /\.m-levels button\[aria-pressed="true"\]/);
+});
+test('every app has every piece: roles, mark files, animations, email strip, switcher line, Settings and email roles, a card place', () => {
+  const pub = new URL('../public/', import.meta.url);
+  const line = (file, name) => readFileSync(new URL(file, pub), 'utf8').split('\n').find((l) => l.includes(`export const ${name} =`)) || '';
+  const about = line('header.js', 'ABOUT'), settings = line('settings.js', 'SETTINGS_ROLES');
+  const strips = readdirSync(new URL('email/', pub));
+  assert.deepEqual([...SIGNED].sort(), [...APPS].sort(), 'session.js and marks.js name the same apps');
+  for (const a of SIGNED) {
+    assert.ok(ROLES[a]?.length, `${a}: roles`);
+    for (const kind of ['header', 'still']) assert.ok(animation(a, kind).svg.includes('<svg'), `${a}: its ${kind} animation`);
+    assert.match(mark(a), /<svg/, `${a}: its mark`);
+    for (const f of [`marks/${a}.png`, `marks/${a}-dark.png`, `favicons/${a}.png`, `favicons/${a}.svg`]) assert.ok(existsSync(new URL(f, pub)), `${a}: ${f}`);
+    // build's strip came in 1.0.35 (scripts/strip-build.mjs)
+    if (a !== 'build') assert.ok(strips.some((f) => f === `strip-${a}.gif` || f.startsWith(`strip-${a}-`)), `${a}: an email strip`);
+    assert.match(about, new RegExp(`\\b${a}: '`), `${a}: its line in the switcher`);
+    assert.match(settings, new RegExp(`\\b${a}: \\[`), `${a}: whose role gives its Settings`);
+    assert.ok(EMAIL_ADMINS[a]?.every((r) => ROLES[a].includes(r)), `${a}: whose role changes its email`);
+    assert.ok(CARD_ORDER.includes(a), `${a}: its place in the morning email`);
+  }
 });

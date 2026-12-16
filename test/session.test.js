@@ -33,7 +33,7 @@ test('an app key is per app and checks', () => {
   assert.ok(checkAppKey(appKey(s, 'core'), s, 'core'));
   assert.ok(!checkAppKey(appKey(s, 'core'), s, 'spiff'));
   assert.ok(!checkAppKey('', s, 'core'));
-  assert.deepEqual(Object.keys(ROLES).sort(), ['build', 'core', 'ecomm', 'leads', 'spiff']);
+  assert.deepEqual(Object.keys(ROLES).sort(), ['build', 'core', 'ecomm', 'leads', 'spiff', 'survey']);
 });
 
 import { allowedRoles } from '../src/session.js';

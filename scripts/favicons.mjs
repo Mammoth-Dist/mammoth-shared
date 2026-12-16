@@ -4,4 +4,4 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { faviconSvg } from '../src/marks.js';
 const dir = new URL('../public/favicons/', import.meta.url);
 mkdirSync(dir, { recursive: true });
-for (const app of ['build', 'core', 'ecomm', 'leads', 'spiff', 'umbrella']) writeFileSync(new URL(`${app}.svg`, dir), faviconSvg(app) + '\n');
+for (const app of ['build', 'core', 'ecomm', 'leads', 'spiff', 'survey', 'umbrella']) writeFileSync(new URL(`${app}.svg`, dir), faviconSvg(app) + '\n');
