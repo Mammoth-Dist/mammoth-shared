@@ -25,8 +25,9 @@
 // A list page with addable: false has no Add button (rows come from elsewhere: core's stores). A field marked readonly
 // is shown and never changed; one marked fixed is set when a row is added, then shown only.
 //
-// A column is { key, label, width?, format?, fit? }: fit 'wide' or 'mid' drops it from a narrow table (src/fit.js columnFit;
-// unmarked, a table of five or more columns picks its own), and the row's name then opens the row's page with it.
+// A column is { key, label, width?, format?, fit? }: fit 'xwide' (under 1100 px of table), 'wide' (under 840) or 'mid' (under
+// 560) drops it from a narrow table (src/fit.js columnFit; unmarked, a table of five or more columns picks its own), and the
+// row's name then opens the row's page with it. Nothing in a Settings table scrolls sideways (Jared, Dec 16).
 // A column's format: text (the default), strong, mono, yesno, date, when (with the
 // time), num, wrap (long text kept to its lines), tag (tone from the row's <key>_tone: ok, bad, late, navy) or person (the
 // face of the row's email, as umbrella has it, then the name). A row's
@@ -47,6 +48,8 @@ import { headCell, openColMenu, closeColMenu } from './colmenu.js';
 import { foldsIntoEmail } from './src/mail.js';
 import { columnFit } from './src/fit.js';
 
+// the table's box: .m-fit when any column drops as it narrows, .m-fit--x when one waits for 1100 px (its row link shows till then)
+const fitClass = (cols) => { const F = columnFit(cols); return F.on ? (F.x ? ' m-fit m-fit--x' : ' m-fit') : ''; };
 const KIT = new URL('.', import.meta.url).href;
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -273,7 +276,7 @@ ${r.busy ? '' : '<button class="m-btn m-btn--quiet m-btn--sm" data-clear aria-la
   tableHtml(t) {
     const title = this.spec.kind === 'board' && t.title ? `<h3 class="m-app__section">${esc(t.title.toLowerCase())} <span class="m-count" data-n="${esc(t.key)}">${t.rows.length}</span></h3>` : '';
     return `<section class="m-app__group" data-table="${esc(t.key)}">${title}${t.lede ? `<p class="m-app__hint m-app__lede">${esc(t.lede)}</p>` : ''}
-<div class="m-set__scroll${columnFit(t.columns).on ? ' m-fit' : ''}">${this.boxHtml(t)}</div></section>`;
+<div class="m-set__scroll${fitClass(t.columns)}">${this.boxHtml(t)}</div></section>`;
   }
   // the table, or the row's own page where one is open
   boxHtml(t) {

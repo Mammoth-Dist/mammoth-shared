@@ -70,22 +70,24 @@ test('an app Settings table drops columns as it narrows: the app marks them, or 
   const reps = [{ key: 'name', width: '1.2fr', format: 'strong' }, { key: '_email', width: '1.6fr' }, { key: '_market', width: '0.5fr' }, { key: 'territory', width: '1.1fr' },
     { key: '_boss', width: '1fr' }, { key: '_apps', width: '0.8fr' }, { key: 'active', width: '0.5fr', format: 'yesno' }];
   // Jared's Reps: Name (the link) and Active stay, Market is mid, the rest wide
-  assert.deepEqual(columnFit(reps), { fit: [null, 'wide', 'mid', 'wide', 'wide', 'wide', null], name: 0, on: true });
+  // (seven columns: the later half of the wide ones wait for 1100 px, the table's row link showing until then)
+  assert.deepEqual(columnFit(reps), { fit: [null, 'wide', 'mid', 'wide', 'xwide', 'xwide', null], name: 0, on: true, x: true });
   // four columns or fewer never drop (they stack under 720 px)
   assert.equal(columnFit(reps.slice(0, 4)).on, false);
   // a gathered table: the App column stays, the row's name is its first strong or person column
   const merged = [{ key: '_app', width: '0.55fr' }, { key: '_severity', width: '0.6fr' }, { key: 'title', format: 'strong', width: '1.6fr' }, { key: 'source', width: '0.8fr' }, { key: 'detail', width: '2fr' }];
-  assert.deepEqual(columnFit(merged), { fit: [null, 'mid', null, 'wide', null], name: 2, on: true });
+  assert.deepEqual(columnFit(merged), { fit: [null, 'mid', null, 'wide', null], name: 2, on: true, x: false });
   // once the app marks any column, its word goes: unmarked columns always show, and the name never drops
   const marked = [{ key: 'a', fit: 'wide' }, { key: 'b' }, { key: 'c', fit: 'mid' }, { key: 'd' }, { key: 'e' }];
-  assert.deepEqual(columnFit(marked), { fit: [null, null, 'mid', null, null], name: 0, on: true });
+  assert.deepEqual(columnFit(marked), { fit: [null, null, 'mid', null, null], name: 0, on: true, x: false });
   assert.deepEqual(columnFit([{ key: 'a' }, { key: 'b', fit: 'wide' }]).fit, [null, 'wide']);
 });
 
 test('app-settings.js: a narrowed table marks its cells, each name opens the row page, and the page edits through the row\'s own dialog', () => {
   const js = readFileSync(new URL('../public/app-settings.js', import.meta.url), 'utf8');
   assert.match(js, /import \{ columnFit \} from '\.\/src\/fit\.js'/);
-  assert.match(js, /class="m-set__scroll\$\{columnFit\(t\.columns\)\.on \? ' m-fit' : ''\}"/);
+  assert.match(js, /class="m-set__scroll\$\{fitClass\(t\.columns\)\}"/);
+  assert.match(js, /F\.on \? \(F\.x \? ' m-fit m-fit--x' : ' m-fit'\) : ''/);
   assert.match(js, /<th\$\{F\.fit\[n\] \? ` data-fit="\$\{F\.fit\[n\]\}"` : ''\}/, 'header cells carry data-fit');
   assert.match(js, /<td data-label="\$\{esc\(c\.label\)\}"\$\{fitAt\(n\)\}>/, 'row cells carry data-fit and data-label');
   assert.match(js, /class="m-rowlink m-only-narrow" data-open-row=/);
@@ -141,4 +143,29 @@ test('Enter on a row\'s name opens its page, not the row (review, Dec 15); an op
   const info = readFileSync(new URL('../public/info.js', import.meta.url), 'utf8');
   assert.match(app, /if \(e\.key !== 'Enter'\) return;\s*\/\/[^\n]*\n\s*if \(e\.target\.closest\?\.\('button, a, input/);
   assert.match(info, /e\.key === 'Escape' && on\) \{[^}]*hide\(\); e\.preventDefault\(\);/);
+});
+
+test('no sideways scroll in Settings (Jared, Dec 16): no Settings box scrolls, wide columns wait for their width, long cells wrap', async () => {
+  const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8');
+  const { columnFit, FIT_AT } = await import('../src/fit.js');
+  for (const sel of ['.m-set__scroll', '.m-vd__scroll']) assert.doesNotMatch(css, new RegExp(`${sel.replace('.', '\\.')} \\{[^}]*overflow-x: (auto|scroll)`), `${sel} must not scroll sideways`);
+  // the three tiers, in kit.css and in src/fit.js, say the same widths
+  assert.deepEqual(FIT_AT, { mid: 560, wide: 840, xwide: 1100 });
+  assert.match(css, /@container m-fit \(width < 1100px\) \{ \.m-fit \[data-fit="xwide"\], \.m-fit--x \.m-only-wide \{ display: none !important; \} \}/);
+  assert.match(css, /@container m-fit \(width >= 1100px\) \{ \.m-fit--x \.m-only-narrow \{ display: none !important; \} \}/);
+  assert.match(css, /\.m-set__scroll \.m-grid td \{ overflow-wrap: anywhere; \}/, 'a long email or code wraps in a cell');
+  // the Reps table of Jared's screenshot, nine columns as umbrella gives them: Name, Market, Territory and Active are what stays
+  const reps = [['name', 'strong'], ['_email'], ['_market'], ['territory'], ['_boss'], ['_director'], ['_mso'], ['_apps'], ['active', 'yesno']].map(([key, format]) => ({ key, format }));
+  const f = columnFit(reps);
+  assert.equal(f.on && f.x, true);
+  assert.deepEqual(f.fit.map((x) => x || 'always').filter((x, i) => ['_director', '_mso', '_apps'].includes(reps[i].key) === (x === 'xwide')).length, 9, 'Sales director, MSO owner and Used in are the ones that wait for 1100 px');
+  // a table at Settings' own width (about 1020 px) shows no xwide column
+  const shown = f.fit.filter((x) => !x || FIT_AT[x] <= 1020);
+  assert.ok(shown.length <= 6, `${shown.length} columns at 1020 px`);
+  // every Settings table of the kit is boxed by a wrapper that drops columns, or has four columns or fewer
+  const js = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../public/app-settings.js', import.meta.url), 'utf8');
+  for (const m of js.matchAll(/class="m-set__scroll([^"]*)"/g)) assert.ok(/m-fit|m-people__fit/.test(m[1]) || /changes/.test(js), m[0]);
+  assert.match(app, /const fitClass = /);
+  assert.match(css, /\.m-people select\.role \{[^}]*width: 100%; max-width: 9\.5em; min-width: 0;/, 'a role box shrinks before People would scroll');
 });

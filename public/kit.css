@@ -161,7 +161,11 @@
 .m-set__title { margin: 0; font: 600 24px/1.1 var(--m-display); letter-spacing: -.02em; color: var(--m-ink); text-transform: lowercase; }
 .m-set__lede { margin: 0 0 18px; color: var(--m-muted); font-size: 13.5px; }
 .m-set__ro { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; padding: 8px 10px; background: var(--m-navy-tint); color: var(--m-body); font-size: 12.5px; }
-.m-set__scroll { overflow-x: auto; }
+.m-set__scroll { min-width: 0; }   /* no sideways scroll (Jared, Dec 16): a table that is too wide for it drops columns (.m-fit), never scrolls */
+/* what a cell holds wraps in a Settings table (a long email, a code, a tag), so the columns' header names are all a table needs */
+.m-set__scroll .m-grid td { overflow-wrap: anywhere; }
+.m-set__scroll .m-grid td .m-tag, .m-set__scroll .m-grid td .when { white-space: normal; }
+.m-set__scroll .m-grid .m-app__mono { white-space: pre-wrap; overflow-wrap: anywhere; }
 .m-set__app { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--m-muted); white-space: nowrap; }
 /* the shared pages' tables: filters and sorts in the column headers */
 table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card); border: 1px solid var(--m-line); font: 400 13px/1.35 var(--m-sans); color: var(--m-body); }
@@ -185,7 +189,8 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
    the list fits its box at 1440 */
 .m-people td[data-app] { padding-left: 8px; padding-right: 8px; }
 .m-people .cell { flex-direction: column; align-items: flex-start; gap: 4px; }
-.m-people select.role { padding: 4px; }
+.m-people select.role { padding: 4px; width: 100%; max-width: 9.5em; min-width: 0; text-overflow: ellipsis; }   /* a role's box shrinks (its menu still lists the whole word) before the list would scroll sideways */
+.m-people .cell { max-width: 100%; }
 .m-people td.who span { overflow-wrap: anywhere; }   /* a long email wraps at its dots rather than widening the list */
 .m-people th .th { white-space: normal; line-height: 1.2; }   /* "Sales Ops" over a switch: two short lines, not one wide one */
 /* where its box is narrower than every column (920 px: an iPad beside the Settings menu, a phone), the list keeps each
@@ -437,6 +442,14 @@ tr.is-open .m-app__exp { transform: none; color: var(--m-navy); }
 tr.is-open > td { background: var(--m-sunken); }
 .m-grid tr.m-app__detail > td { padding: 0; border-top: 0; background: var(--m-sunken); }
 .m-vd { padding: 6px 16px 18px 40px; }
+/* a phone: an opened row's page uses the whole width, its tables stack to one column and their cells wrap (no sideways scroll) */
+@media (max-width: 720px) {
+  .m-vd { padding: 6px 8px 14px 8px; }
+  .m-vd__cols { grid-template-columns: minmax(0, 1fr); }
+  .m-vd table.m-app__mini { table-layout: fixed; width: 100%; }
+  .m-grid .m-app__mini th, .m-grid .m-app__mini td { padding: 6px; }
+  .m-grid .m-app__mini th, .m-grid .m-app__mini td.nw, .m-grid .m-app__mini .n, .m-grid .m-app__mini td:first-child, .m-vd__share { white-space: normal; overflow-wrap: anywhere; }
+}
 .m-vd__sum { margin: 0 0 16px; font-size: 13px; color: var(--m-body); }
 .m-vd__cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; }
 .m-vd__cols--one { grid-template-columns: minmax(0, 1fr); }
@@ -444,7 +457,7 @@ tr.is-open > td { background: var(--m-sunken); }
 .m-vd__part { min-width: 0; }
 .m-vd__part h4 { margin: 0 0 8px; font: 600 10px/1 var(--m-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--m-navy); }
 .m-vd__part > .m-app__hint { margin: 0; }
-.m-vd__scroll { overflow-x: auto; }
+.m-vd__scroll { min-width: 0; }
 .m-vd__lines { display: grid; gap: 2px; font-size: 12px; color: var(--m-body); }
 .m-vd__more { color: var(--m-muted); }
 /* a column a day, as build has it */
@@ -467,7 +480,7 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-grid table.m-app__mini tbody > tr + tr > td, table.m-app__mini tbody > tr + tr > td { border-top: 1px solid var(--m-line); }
 .m-grid .m-app__mini .n, .m-app__mini .n { text-align: right; white-space: nowrap; }
 .m-app__mini td.n { font-family: var(--m-mono); font-size: 12px; }
-.m-app__mini td:first-child { color: var(--m-ink); white-space: nowrap; }
+.m-app__mini td:first-child { color: var(--m-ink); overflow-wrap: anywhere; }
 .m-app__mini td.nw { white-space: nowrap; }
 .m-app__mini td.m-vd__share { min-width: 90px; }
 .m-vd__share { white-space: nowrap; }
@@ -654,8 +667,12 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
    is in a layer), and so does an inline style. */
 .m-fit { container: m-fit / inline-size; width: 100%; min-width: 0; max-width: 100%; }
 @layer m-kit { .m-fit .tr { grid-template-columns: var(--cols); } }
-/* inside an .m-fit: m-only-wide shows at 840 px and over, m-only-narrow under it (outside an .m-fit both always show) */
-@container m-fit (width >= 840px) { .m-fit .m-only-narrow { display: none !important; } }
+/* inside an .m-fit: m-only-wide shows at 840 px and over, m-only-narrow under it (outside an .m-fit both always show).
+   A table with a column marked xwide (shown at 1100 px and over; the table's wrapper then has .m-fit--x) keeps its row link,
+   and drops m-only-wide, up to 1100 px: Settings is about 1020 px wide on a computer, so those columns are on the row's page. */
+@container m-fit (width >= 840px) { .m-fit:not(.m-fit--x) .m-only-narrow { display: none !important; } }
+@container m-fit (width >= 1100px) { .m-fit--x .m-only-narrow { display: none !important; } }
+@container m-fit (width < 1100px) { .m-fit [data-fit="xwide"], .m-fit--x .m-only-wide { display: none !important; } }
 @container m-fit (width < 840px) {
   @layer m-kit { .m-fit .tr { grid-template-columns: var(--cols-md, var(--cols)); } }
   .m-fit [data-fit="wide"], .m-fit .m-only-wide { display: none !important; }
