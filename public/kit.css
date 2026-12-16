@@ -74,13 +74,26 @@
 :root[data-theme="dark"] .m-chip { border-color: #2c3360; background: #11142a; }
 .m-pick { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--m-line); color: var(--m-muted); background: var(--m-card); font: 400 11.5px/1.4 var(--m-sans); cursor: pointer; }
 .m-pick[aria-pressed="true"] { border-color: var(--m-navy); color: var(--m-navy); }
-/* a dashboard's level of detail: three icon buttons in one box, the one on filled (src/icons.js detailSwitch) */
-.m-levels { display: inline-flex; flex: none; border: 1px solid var(--m-ink); background: var(--m-card); }
-.m-levels button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 30px; padding: 0 8px; color: var(--m-ink); cursor: pointer; }
-.m-levels button + button { border-left: 1px solid var(--m-ink); }
-.m-levels button[aria-pressed="true"] { background: var(--m-ink); color: var(--m-page); }
-.m-levels button:focus-visible { outline: 2px solid var(--m-navy); outline-offset: -3px; }
-@media (pointer: coarse) { .m-levels button { min-height: 44px; } }
+/* toggles (Jared, Dec 16; docs/toggles.md, for kit 1.0.42): ONE look for a control that picks one of a few views, periods or
+   modes. No box, no fill: words or icons side by side, the one that is on in ink with a 2 px line under it, the others muted
+   and ink when pointed at. It is core's page view switch (.vswitch) and Core / Total (.qtoggle) as a kit class; it replaces the
+   boxed, filled ones (core .seg, build .viewsw, the account menu's theme, the old level switch). A button with aria-pressed (or
+   role="tab" with aria-selected) in a .m-seg; labels in mono capitals; a count goes in .m-seg__n. 24 px to tap, 44 on a touch
+   screen. Its only motion is the colour and the line changing in --m-dur-fast. An on / off switch is .m-switch, not this. */
+.m-seg { display: inline-flex; align-items: center; flex-wrap: wrap; flex: none; max-width: 100%; gap: 2px 12px; }
+.m-seg > button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 24px; min-height: 24px; border-bottom: 2px solid transparent;
+  font: 500 11px/1.2 var(--m-mono); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: var(--m-muted); cursor: pointer;
+  transition: color var(--m-dur-fast) var(--m-ease), border-color var(--m-dur-fast) var(--m-ease); }
+.m-seg > button:hover, .m-seg > button[aria-pressed="true"], .m-seg > button[aria-selected="true"] { color: var(--m-ink); }
+.m-seg > button[aria-pressed="true"], .m-seg > button[aria-selected="true"] { border-bottom-color: var(--m-ink); }
+.m-seg > button:focus-visible { box-shadow: var(--m-focus); }   /* all: unset above would drop the ring otherwise */
+.m-seg > button:disabled { opacity: .45; cursor: default; }
+.m-seg__n { font-variant-numeric: tabular-nums; opacity: .8; }
+.m-seg--icon { gap: 2px; }   /* icons: a 28 px square each (src/icons.js detailSwitch, an app's own icons) */
+.m-seg--icon > button { min-width: 28px; min-height: 28px; padding: 0; }
+.m-seg--fill { display: flex; width: 100%; gap: 0; }   /* a phone's full-width row: every segment an equal share, its line the width of it */
+.m-seg--fill > button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+@media (pointer: coarse) { .m-seg > button { min-width: 44px; min-height: 44px; } }
 /* waiting counts: a small navy square, nothing at zero */
 .m-count { display: inline-flex; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; align-items: center; justify-content: center; background: var(--m-navy); color: #fff; font: 600 10px/1 var(--m-sans); }
 .m-count:empty, .m-count[data-n="0"] { display: none; }

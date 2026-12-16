@@ -55,12 +55,31 @@ test('one email from any app: the umbrella banner, then the app\'s banner and ca
 test('detailSwitch: core\'s three levels as icon buttons, the one on pressed, each named (Dec 15)', () => {
   assert.deepEqual(DETAIL_LEVELS.map(([v]) => v), ['top', 'std', 'all']);
   const h = detailSwitch('std');
-  assert.match(h, /^<span class="m-levels" role="group" aria-label="Detail">/);
+  assert.match(h, /^<span class="m-seg m-seg--icon" role="group" aria-label="Detail">/);
   assert.deepEqual([...h.matchAll(/aria-pressed="(\w+)" data-act="detail" data-v="(\w+)" title="([^"]+)" aria-label="\3"/g)].map((m) => [m[2], m[1], m[3]]),
     [['top', 'false', 'Top line'], ['std', 'true', 'Standard'], ['all', 'false', 'Everything']]);
   assert.equal((h.match(/<svg/g) || []).length, 3);
   assert.match(detailSwitch('all', { act: 'lead-detail', label: 'Team detail' }), /aria-label="Team detail".*data-act="lead-detail"/);
-  assert.match(readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8'), /\.m-levels button\[aria-pressed="true"\]/);
+  assert.match(readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8'), /\.m-seg > button\[aria-pressed="true"\]/);
+});
+test('m-seg: the one toggle look (Dec 16): no box, no fill, ink with a line when on, muted otherwise, 24 px taps and 44 on touch, colour-only motion', () => {
+  const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const rule = (sel) => (css.match(new RegExp('^' + sel.replace(/[.[\]>()"=]/g, '\\$&') + ' \\{([^}]*)\\}', 'm')) || [])[1] || '';
+  const btn = css.slice(css.indexOf('.m-seg > button { all: unset;'), css.indexOf('.m-seg > button:hover'));
+  assert.match(btn, /border-bottom: 2px solid transparent/);
+  assert.match(btn, /font: 500 11px\/1\.2 var\(--m-mono\)[^;]*;\s*letter-spacing: \.1em; text-transform: uppercase/);
+  assert.match(btn, /color: var\(--m-muted\)/);
+  assert.match(btn, /min-width: 24px; min-height: 24px/);
+  assert.match(btn, /transition: color var\(--m-dur-fast\) var\(--m-ease\), border-color var\(--m-dur-fast\) var\(--m-ease\)/);
+  assert.doesNotMatch(btn, /background|box-shadow|border: |border-left|border-right/, 'no box and no fill');
+  assert.match(css, /\.m-seg > button\[aria-pressed="true"\], \.m-seg > button\[aria-selected="true"\] \{ border-bottom-color: var\(--m-ink\); \}/);
+  assert.match(css, /\.m-seg > button:hover, \.m-seg > button\[aria-pressed="true"\], \.m-seg > button\[aria-selected="true"\] \{ color: var\(--m-ink\); \}/);
+  assert.match(css, /@media \(pointer: coarse\) \{ \.m-seg > button \{ min-width: 44px; min-height: 44px; \} \}/);
+  assert.doesNotMatch(css, /\.m-levels/, 'the old boxed switch is gone');
+  assert.ok(rule('.m-seg--icon > button'), 'icon segments');
+  const head = readFileSync(new URL('../public/header.js', import.meta.url), 'utf8');
+  assert.match(head, /\.menu \.seg button\[aria-pressed="true"\] \{ border-bottom-color: var\(--m-ink\); \}/, 'the account menu theme toggle is the same look');
+  assert.doesNotMatch(head, /\.menu \.seg \{[^}]*border: 1px/, 'and has no box');
 });
 test('every app has every piece: roles, mark files, animations, email strip, switcher line, Settings and email roles, a card place', () => {
   const pub = new URL('../public/', import.meta.url);

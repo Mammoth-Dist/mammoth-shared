@@ -111,9 +111,12 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; translate: none; }
 .menu .ask { margin-left: auto; color: var(--m-navy); font-size: 12px; }
 .menu .push { margin-left: auto; }
 .menu .lab, .res .lab { padding: 8px 14px 4px; font: 600 10px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); background: var(--m-sunken); border-top: 1px solid var(--m-line); }
-.menu .seg { display: inline-flex; border: 1px solid var(--m-line); margin-left: auto; }
-.menu .seg button { padding: 4px 8px; font-size: 11.5px; }
-.menu .seg button[aria-pressed="true"] { background: var(--m-ink); color: var(--m-page); }
+/* the theme toggle is the kit's one toggle look (kit.css .m-seg, docs/toggles.md), copied here because this is a shadow root */
+.menu .seg { display: inline-flex; gap: 12px; margin-left: auto; }
+.menu .seg button { box-sizing: border-box; min-width: 24px; min-height: 24px; border-bottom: 2px solid transparent; font: 500 11px/1.2 var(--m-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--m-muted); transition: color var(--m-dur-fast) var(--m-ease), border-color var(--m-dur-fast) var(--m-ease); }
+.menu .seg button:hover, .menu .seg button[aria-pressed="true"] { color: var(--m-ink); }
+.menu .seg button[aria-pressed="true"] { border-bottom-color: var(--m-ink); }
+@media (pointer: coarse) { .menu .seg button { min-width: 44px; min-height: 44px; } }
 .switcher { left: 120px; } .acct { right: 20px; } .bellm { right: 70px; width: 360px; }
 .panel { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.25); display: flex; justify-content: center; padding-top: 12vh; }
 .panel[hidden] { display: none; }

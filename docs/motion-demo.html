@@ -50,7 +50,7 @@ main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 
 
   <div class="demo-bar" role="group" aria-label="Demo settings">
     <label><button type="button" class="m-switch" id="rm" role="switch" aria-checked="false" aria-label="Simulate reduced motion"></button> Simulate reduced motion</label>
-    <span class="m-levels" role="group" aria-label="Theme"><button type="button" data-theme-set="light" aria-pressed="true">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></span>
+    <span class="m-seg" role="group" aria-label="Theme"><button type="button" data-theme-set="light" aria-pressed="true">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></span>
     <span class="grow"></span>
     <span id="rm-state" class="m-tag m-tag--state">Motion on</span>
   </div>
@@ -75,7 +75,7 @@ main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 
     <section class="m-card" aria-labelledby="h-grow">
       <div class="demo-head"><h2 class="m-label" id="h-grow">2 Card grows</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="grow">Play</button></div>
       <p class="demo-what"><b>200 ms</b> both ways. Top line, then standard, then everything: the card grows to fit and the content fades in. Chevron turns in 120 ms.</p>
-      <div class="m-levels" role="group" aria-label="Level of detail" id="levels"><button type="button" data-level="0" aria-pressed="true">Top line</button><button type="button" data-level="1" aria-pressed="false">Standard</button><button type="button" data-level="2" aria-pressed="false">Everything</button></div>
+      <div class="m-seg" role="group" aria-label="Level of detail" id="levels"><button type="button" data-level="0" aria-pressed="true">Top line</button><button type="button" data-level="1" aria-pressed="false">Standard</button><button type="button" data-level="2" aria-pressed="false">Everything</button></div>
       <div class="m-card m-card--tight" style="margin-top: 12px">
         <div class="demo-top"><span class="m-caret" id="grow-caret" aria-hidden="true">&#8250;</span><b>core retail goal</b><span class="m-stat__value m-figure">69%</span></div>
         <div class="m-grow" id="g1"><div><div class="demo-pad">
@@ -125,7 +125,7 @@ main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 
     <section class="m-card" aria-labelledby="h-swap">
       <div class="demo-head"><h2 class="m-label" id="h-swap">6 View or tab swap</h2><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-play="swap">Play</button></div>
       <p class="demo-what"><b>120 ms</b>, opacity only, everything at once: no rise, no stagger.</p>
-      <div class="demo-tabs"><div class="m-levels" role="group" aria-label="View"><button type="button" data-tab="0" aria-pressed="true">Reps</button><button type="button" data-tab="1" aria-pressed="false">Stores</button><button type="button" data-tab="2" aria-pressed="false">Orders</button></div></div>
+      <div class="demo-tabs"><div class="m-seg" role="group" aria-label="View"><button type="button" data-tab="0" aria-pressed="true">Reps</button><button type="button" data-tab="1" aria-pressed="false">Stores</button><button type="button" data-tab="2" aria-pressed="false">Orders</button></div></div>
       <div class="demo-stage m-swap" id="panel"></div>
     </section>
 
