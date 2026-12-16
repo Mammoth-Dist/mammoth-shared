@@ -17,7 +17,7 @@
 //     before: async () => {},    run first, for what isn't navigation (open a dialog, pick an item); the step waits for its target
 //     leave: () => {},           run as the tour moves off this step or ends (to close what before opened)
 //     optional: true,            skipped when its target isn't on the screen (otherwise the card shows alone)
-//     when: (ctx) => boolean,    shown only when true (ctx is startTour's ctx, on top of { role, owner, admin })
+//     when: (ctx) => boolean,    shown only when true (ctx is startTour's ctx, on top of { app, me, role, owner, admin })
 //     next: 'Show me around' }   its Next button's word
 // 'host >>> inner' reaches into a shadow root: 'mammoth-header >>> [data-act="account"]' is the account button.
 //
@@ -156,10 +156,14 @@ export function targetParts(sel) {
 export function headerSteps() {
   const part = (act) => `mammoth-header >>> [data-act="${act}"]`;
   const same = { group: 'header', screen: 'Header' };
+  // the header has no switcher for someone with one app, and no link button on a phone (640 px and under): those steps are left
+  // out when the tour starts, so "of N" is right, and are optional besides
+  const oneApp = (ctx) => ctx.app !== 'umbrella' && !!ctx.me && (ctx.me.apps || []).filter((a) => a.role).length <= 1;
+  const phone = () => typeof window !== 'undefined' && window.innerWidth <= 640;
   return [
-    { ...same, at: part('switcher'), optional: true, title: 'switch apps', body: 'Jump to any of your apps from here, in every app.' },
+    { ...same, at: part('switcher'), optional: true, when: (ctx) => !oneApp(ctx), title: 'switch apps', body: 'Jump to any of your apps from here, in every app.' },
     { ...same, at: part('search'), title: 'search', body: 'Press Ctrl K to find an order, store, product, person or setting in any app.' },
-    { ...same, at: part('link'), title: 'copy a link', body: 'Copies a link to exactly what you’re looking at, to send to someone.' },
+    { ...same, at: part('link'), optional: true, when: () => !phone(), title: 'copy a link', body: 'Copies a link to exactly what you’re looking at, to send to someone.' },
     { ...same, at: part('bell'), title: 'notifications', body: 'Mentions and updates from every app.' },
     { ...same, at: part('account'), title: 'your menu', body: 'Email settings, language, light or dark, this tour and sign out.' },
   ];
@@ -282,10 +286,10 @@ async function whoSoon(ms = 6000) {
   return whoNow();
 }
 
-// what this person is, for a step's role and when(): their role in this app, whether they own umbrella, and so whether an admin
+// what this person is, for a step's role and when(): the app, the header's `me`, their role in this app, whether they own umbrella, and so whether an admin
 function ctxFor(opts) {
   const me = meNow(), role = me?.apps?.find?.((a) => a.app === opts.app)?.role || null, owner = !!me?.owner;
-  return { role, owner, admin: role === 'admin' || owner, ...(opts.ctx || {}) };
+  return { app: opts.app, me, role, owner, admin: role === 'admin' || owner, ...(opts.ctx || {}) };
 }
 
 // sends marks to umbrella, in the background; resolves true once it says yes (an older umbrella has no such address)

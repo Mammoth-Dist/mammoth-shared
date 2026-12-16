@@ -36,7 +36,7 @@ autoTour(lead);   // on EVERY screen's boot, not only the first
 | `screen` | a short label in the count line: "GOALS · 4 OF 12" (not inherited: each step says its own) |
 | `group` | a block of steps with its own seen mark (below). Its name is lowercase letters, digits and dashes |
 | `role` | shown only to this role: `'admin'` (an admin of the app, or a Sales Ops owner), another role's name, or a list. `when` is the other way, for anything else |
-| `when(ctx)` | shown only when true. `ctx` is `opts.ctx` on top of `{ role, owner, admin }`: their role in this app (from the header), whether they own umbrella, and so whether admin. Pass `ctx.admin` to say otherwise |
+| `when(ctx)` | shown only when true. `ctx` is `opts.ctx` on top of `{ app, me, role, owner, admin }`: the app, the header's `me`, their role in this app, whether they own umbrella, and so whether admin. Pass `ctx.admin` to say otherwise |
 | `before`, `leave` | for what is not navigation (open a dialog, pick an item); `leave` closes it again |
 | `optional` | skipped when its target is not on the screen. Keep it rare: "N of M" counts authored steps, so a skipped one leaves a gap |
 
@@ -78,7 +78,7 @@ An app that keeps seen on its own server (build and ecomm today) still passes `s
 
 ## The header block
 
-`headerSteps()` returns the five steps every app's header gives, in one place: switch apps, search (Ctrl K), copy a link, notifications and your menu. Each is `at: 'mammoth-header >>> [data-act="..."]'`, `group: 'header'`, `screen: 'Header'`. The link grabber's words are edited there and nowhere else.
+`headerSteps()` returns the five steps every app's header gives, in one place: switch apps, search (Ctrl K), copy a link, notifications and your menu. Each is `at: 'mammoth-header >>> [data-act="..."]'`, `group: 'header'`, `screen: 'Header'`. The link grabber's words are edited there and nowhere else. The switcher is left out (and counted out of "of N") for someone with one app, the link button on a phone (640 px and under), where the header has neither.
 
 A group has its own seen mark, bare-named (`tours.header`). A tour that starts on its own leaves out a group already seen and counts it out of "of N"; the group is marked seen when a tour ends having shown a step of it (skip before it, and it waits for the next tour). From the menu it is always shown. So the header is explained once per person, in whichever tour they take first.
 

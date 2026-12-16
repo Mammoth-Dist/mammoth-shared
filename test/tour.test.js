@@ -165,6 +165,17 @@ test('the header block: five steps in one place, each in the header, each in the
     assert.ok(s.body.length > 10 && s.body.length < 110, 'one short sentence');
   }
   assert.notEqual(headerSteps()[0], headerSteps()[0], 'a fresh list each time, so an app can change its own');
+  assert.equal(tourSteps(h, {}).length, 5, 'all five when nothing is known');
+});
+
+test('the header block leaves out the switcher for someone with one app (umbrella always has it); the link button is there but on a phone', () => {
+  const titles = (ctx) => tourSteps(headerSteps(), ctx).map((s) => s.title);
+  const two = { me: { apps: [{ app: 'core', role: 'rep' }, { app: 'spiff', role: 'rep' }] }, app: 'core' };
+  const one = { me: { apps: [{ app: 'core', role: 'rep' }, { app: 'spiff' }] }, app: 'core' };
+  assert.ok(titles(two).includes('switch apps'));
+  assert.ok(!titles(one).includes('switch apps'));
+  assert.ok(titles({ ...one, app: 'umbrella' }).includes('switch apps'));
+  assert.equal(titles(one).length, 4);
 });
 
 test('where a run has got to is kept for 30 minutes, for that app, tour, person and number of steps', () => {
