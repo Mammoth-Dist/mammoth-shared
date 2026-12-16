@@ -37,3 +37,25 @@ test('one email from any app: the umbrella banner, then the app\'s banner and ca
   assert.match(E.buttons([{ href: 'https://a', label: 'Approve', primary: true }, { href: 'https://b', label: 'Not approved' }]), /bgcolor="#000000"[\s\S]*Approve[\s\S]*Not approved/);
   assert.match(E.appEmail({ app: 'core', bannerSrc: 'https://core.woolyai.org/email/core-invite.gif', html: '', base: 'https://u', settingsUrl: 'https://u/s' }), /core-invite\.gif/);
 });
+
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { APPS as SIGNED, ROLES } from '../src/session.js';
+import { EMAIL_ADMINS } from '../src/mail.js';
+import { CARD_ORDER } from '../src/morning.js';
+test('every app has every piece: roles, mark files, email strip, switcher line, Settings and email roles, a card place', () => {
+  const pub = new URL('../public/', import.meta.url);
+  const line = (file, name) => readFileSync(new URL(file, pub), 'utf8').split('\n').find((l) => l.includes(`export const ${name} =`)) || '';
+  const about = line('header.js', 'ABOUT'), settings = line('settings.js', 'SETTINGS_ROLES');
+  const strips = readdirSync(new URL('email/', pub));
+  assert.deepEqual([...SIGNED].sort(), [...APPS].sort(), 'session.js and marks.js name the same apps');
+  for (const a of SIGNED) {
+    assert.ok(ROLES[a]?.length, `${a}: roles`);
+    for (const f of [`marks/${a}.png`, `marks/${a}-dark.png`, `favicons/${a}.png`, `favicons/${a}.svg`]) assert.ok(existsSync(new URL(f, pub)), `${a}: ${f}`);
+    // build's strip came in 1.0.35 (scripts/strip-build.mjs)
+    if (a !== 'build') assert.ok(strips.some((f) => f === `strip-${a}.gif` || f.startsWith(`strip-${a}-`)), `${a}: an email strip`);
+    assert.match(about, new RegExp(`\\b${a}: '`), `${a}: its line in the switcher`);
+    assert.match(settings, new RegExp(`\\b${a}: \\[`), `${a}: whose role gives its Settings`);
+    assert.ok(EMAIL_ADMINS[a]?.every((r) => ROLES[a].includes(r)), `${a}: whose role changes its email`);
+    assert.ok(CARD_ORDER.includes(a), `${a}: its place in the morning email`);
+  }
+});

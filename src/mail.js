@@ -20,7 +20,7 @@ export const DAY_SAID = Object.freeze({ mon: 'Mon', tue: 'Tue', wed: 'Wed', thu:
 export const WEEKDAYS = Object.freeze(['mon', 'tue', 'wed', 'thu', 'fri']);
 export const SEND_TIME = '07:00';   // the morning email, Pacific, until someone changes it in umbrella
 // whose role in an app lets them change its email (Sales Ops, umbrella's owners, can change every app's)
-export const EMAIL_ADMINS = Object.freeze({ build: ['admin'], core: ['admin'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'] });
+export const EMAIL_ADMINS = Object.freeze({ build: ['admin'], core: ['admin'], ecomm: ['admin'], leads: ['admin'], spiff: ['admin'], survey: ['sales_ops'] });
 
 const ADDRESS = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 const LONG = { monday: 'mon', tuesday: 'tue', wednesday: 'wed', thursday: 'thu', friday: 'fri', saturday: 'sat', sunday: 'sun' };
