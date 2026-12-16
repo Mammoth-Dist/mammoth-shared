@@ -1,6 +1,6 @@
 /* The shared kit's styles, served once from umbrella (/kit/v1/kit.css) and used by every app.
    Colours follow the system's light or dark setting unless the account menu sets one (html[data-theme]).
-   Labels are the body font in semi-bold capitals; the mono is kept for figures only. */
+   Labels are mono capitals, as every app's .label (Dec 16); buttons are capitals with a 2 px border, as every app's .btn. */
 :root {
   --m-page: #ffffff; --m-card: #ffffff; --m-sunken: #f6f7f8; --m-ink: #000000; --m-body: #2a2c30; --m-muted: #55585f; --m-line: #d9dbdf; --m-track: #eceef0;
   --m-navy: #24337a; --m-blue: #6b7cd4; --m-ok: #1f7a3d; --m-late: #a86a00; --m-bad: #a12626; --m-grey: #9a9da4;
@@ -34,7 +34,7 @@
   --m-ok-ink: #9fe0b4; --m-late-ink: #f2d08a; --m-bad-ink: #f0a0a0; --m-navy-ink: #c3cbf2; }
 
 /* type */
-.m-label { font-family: var(--m-sans); font-weight: 600; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+.m-label { font-family: var(--m-mono); font-weight: 400; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--m-muted); }   /* core's .label (Dec 16, E2) */
 .m-figure { font-family: var(--m-mono); font-variant-numeric: tabular-nums; }
 .m-title { font-family: var(--m-display); font-weight: 600; letter-spacing: -.02em; color: var(--m-ink); }
 .m-title::after { content: "."; color: var(--m-navy); }
@@ -42,14 +42,20 @@
 /* focus: one ring everywhere */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: none; box-shadow: var(--m-focus); }
 
-/* buttons: four kinds, two sizes */
-.m-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font: 600 13px/1 var(--m-sans); cursor: pointer; border: 1px solid transparent; }
-.m-btn--sm { height: 28px; padding: 0 10px; font-size: 12px; }
+/* buttons: four kinds, two sizes. The apps' look (core .btn, Dec 16, E1): capitals, letter-spaced, 2 px border, square. Class names unchanged. */
+.m-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 20px; font: 600 12px/1.2 var(--m-sans); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; border: 2px solid transparent; border-radius: 0; color: var(--m-ink);
+  transition: background-color var(--m-dur-fast) var(--m-ease), color var(--m-dur-fast) var(--m-ease), border-color var(--m-dur-fast) var(--m-ease), opacity var(--m-dur-fast) var(--m-ease); }
+.m-btn--sm { padding: 6px 12px; font-size: 11px; }
 .m-btn--primary { background: var(--m-ink); color: var(--m-page); border-color: var(--m-ink); }
-.m-btn--secondary { background: var(--m-card); color: var(--m-ink); border-color: var(--m-ink); }
+.m-btn--primary:hover { background: var(--m-navy); border-color: var(--m-navy); }
+.m-btn--secondary { background: transparent; color: var(--m-ink); border-color: var(--m-ink); }
+.m-btn--secondary:hover { background: var(--m-ink); color: var(--m-page); }
 .m-btn--quiet { background: transparent; color: var(--m-navy); padding-left: 4px; padding-right: 4px; }
+.m-btn--quiet:hover { background: var(--m-sunken); }
 .m-btn--danger { background: var(--m-bad); color: #fff; border-color: var(--m-bad); }
-.m-btn[disabled] { opacity: .45; cursor: default; }
+.m-btn--danger:hover { background: transparent; color: var(--m-bad); }
+.m-btn:focus-visible { box-shadow: var(--m-focus); }   /* all: unset above would drop the ring otherwise */
+.m-btn[disabled], .m-btn:disabled { opacity: .35; pointer-events: none; }
 /* an action in text: navy words, underlined only when pointed at */
 .m-link { all: unset; color: var(--m-navy); cursor: pointer; }
 .m-link:hover { text-decoration: underline; }
@@ -699,7 +705,7 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 }
 
 /* ---------- Rail: a side list with search and groups that folds away (Jared, Dec 16; public/rail.js, docs/rail.md) ----------
-   core's customer list as a kit piece, used first by survey for a rep's shops. The app draws the shell and rail.js fills
+   core's store list as a kit piece, used first by survey for a rep's stores. The app draws the shell and rail.js fills
    the aside from data (a name, a small detail line, an optional tag, an optional done mark; groups with counts), with the
    search, the keyboard and the folded state:
      <div class="m-railed"><div class="m-railed__main">the open row's page</div><aside class="m-rail"></aside></div>

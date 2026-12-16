@@ -4,7 +4,7 @@
 // each group where its best result falls, and moves through the rows with the arrow keys.
 
 export const KINDS = Object.freeze(['order', 'customer', 'product', 'line', 'setting', 'page', 'person', 'license', 'address']);
-export const KIND_LABEL = Object.freeze({ order: 'Orders', customer: 'Customers', product: 'Products', line: 'Lines', setting: 'Settings', page: 'Pages', person: 'People', license: 'Licenses', address: 'Addresses' });
+export const KIND_LABEL = Object.freeze({ order: 'Orders', customer: 'Stores', product: 'Products', line: 'Lines', setting: 'Settings', page: 'Pages', person: 'People', license: 'Licenses', address: 'Addresses' });
 export const MIN_CHARS = 2;       // fewer and nothing is asked
 export const DEBOUNCE_MS = 200;   // asked once typing pauses this long
 export const RECENT_KEY = 'mammoth-recent-search';

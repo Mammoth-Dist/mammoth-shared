@@ -139,7 +139,7 @@ export function outboxPage({ key = 'outbox', lede, canEdit, test = true, actions
 
 /**
  * A message: { id, created_at, type (what it is, in words), to_email, to_name?, about? (what it was about, e.g. a
- * shop), subject, status (sent, failed, held, queued, dry run), error?, opened_at? }.
+ * store), subject, status (sent, failed, held, queued, dry run), error?, opened_at? }.
  */
 export const outboxRow = (m) => {
   const status = m.status === 'suppressed' ? 'dry run' : str(m.status);

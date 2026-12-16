@@ -24,7 +24,7 @@ if (!existsSync(join(fonts, 'poppins', 'files'))) { console.error(`no fonts at $
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
 
-const FPS = 15, FRAMES = 120, SCALE = 2, LEDE = 'Customer questions.';
+const FPS = 15, FRAMES = 120, SCALE = 2, LEDE = 'Store questions.';
 // Where in the 8 s header animation each strip frame sits (seconds): whole = its hold; the lines leave at 5.34 s and
 // are gone by 6.31 s; they draw in again from 0.64 s and the cursor is in by 4.01 s (spiff's timing), so the rebuild
 // runs a little quicker than real time to fit frames 72-115.

@@ -33,7 +33,7 @@ import { DEBOUNCE_MS, RECENT_KEY, asks, groupsFrom, moved, remembered } from './
 import { mReduced, mDur, mRetime } from './motion.js';   // the kit's motion rule: tokens, and one reduced-motion check (docs/motion.md)
 
 // one line about each app, under its name in the switcher
-export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout', survey: 'customer questions' };
+export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout', survey: 'store questions' };
 const KIT = new URL('.', import.meta.url).href;            // .../kit/v1/
 const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
 // the languages the apps can be read in, each named in its own language; only these apps are translated so far

@@ -1,6 +1,6 @@
 # Rail: a side list with search and groups that folds away
 
-Jared, Dec 16: core's customer list, as a kit piece. survey uses it first for a rep's shops; core moves onto it later. See it in `docs/rail-demo.html` (`node scripts/serve.mjs`, then http://localhost:5177/docs/rail-demo.html).
+Jared, Dec 16: core's store list, as a kit piece. survey uses it first for a rep's stores; core moves onto it later. See it in `docs/rail-demo.html` (`node scripts/serve.mjs`, then http://localhost:5177/docs/rail-demo.html).
 
 ## Use it
 
@@ -15,7 +15,7 @@ The app draws the shell, the kit fills the aside:
 ```js
 import { railMount } from 'https://umbrella.woolyai.org/kit/v1/rail.js';   // or '@mammoth/shared/rail-ui' in a build
 const rail = railMount(document.querySelector('.m-rail'), {
-  app: 'survey', title: 'shops', noun: ['shop', 'shops'],
+  app: 'survey', title: 'stores', noun: ['store', 'stores'],
   items: [{ id: '1001', name: 'Green Leaf', detail: 'Ventura, 3 of 8 answered', tag: 'C4', done: false }],
   current: '1001', onOpen: (item) => go(item.id),
 });

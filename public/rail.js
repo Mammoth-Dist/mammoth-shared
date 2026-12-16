@@ -1,6 +1,6 @@
-// The kit's side rail (Jared, Dec 16; docs/rail.md): core's customer list as a kit piece. A list beside a page, with
+// The kit's side rail (Jared, Dec 16; docs/rail.md): core's store list as a kit piece. A list beside a page, with
 // search, groups with counts, the open row marked, the keyboard, and a fold that is remembered. survey uses it first for a
-// rep's shops. The app draws the shell and gives it data:
+// rep's stores. The app draws the shell and gives it data:
 //
 //   <div class="m-railed">
 //     <div class="m-railed__main"> ...the open row's page; on a phone it has a [data-rail-back] button ... </div>
@@ -9,7 +9,7 @@
 //
 //   import { railMount } from '/kit/v1/rail.js';
 //   const rail = railMount(document.querySelector('.m-rail'), {
-//     app: 'survey', title: 'shops', noun: ['shop', 'shops'],
+//     app: 'survey', title: 'stores', noun: ['store', 'stores'],
 //     items: [{ id: '123', name: 'Green Leaf', detail: 'Ventura, 3 of 8 answered', tag: 'C4', done: false, group: 'C4' }],
 //     current: '123', onOpen: (item) => go(item.id),
 //   });
@@ -47,7 +47,7 @@ function onDocKey(e) {
 /**
  * Fills host (an <aside class="m-rail">) with the rail and wires it. Options:
  *   app (required)   the app's name, for the remembered folded state       id    a second rail in the same app
- *   title, noun      'shops', ['shop', 'shops']                              words: { fold, unfold, none, clear, done, of, search }
+ *   title, noun      'stores', ['store', 'stores']                              words: { fold, unfold, none, clear, done, of, search }
  *   items            [{ id, name, detail, detailHtml, tag, done, group, keys }] in the order to show (src/rail.js says what each is)
  *   current          the open row's id                                       groupOrder: ['C4', 'C3']   groupMeta: (group, items) => '3 open'
  *   onOpen(item, { via })  a row was picked (via 'click' or 'key', the item as given)    onBack()  the phone's page was closed

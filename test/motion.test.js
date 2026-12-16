@@ -26,3 +26,10 @@ test('kit.css: the tokens, the reduced-motion block and the moments are there, a
   assert.doesNotMatch(css, /[^\x00-\x7f]/, 'kit.css stays ASCII');
   assert.ok(css.split('\n').every((l) => l === '' || l.endsWith('\r')), 'kit.css keeps CRLF');
 });
+test('1.0.37: no overshoot in the animations; the button is the apps\' look; the label is mono', () => {
+  const anim = readFileSync(new URL('../src/anim.js', import.meta.url), 'utf8');
+  for (const [, , , y2] of anim.matchAll(/cubic-bezier\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\)/g)) assert.ok(Number(y2) <= 1, 'a curve that goes past 1 overshoots');
+  const rule = (sel) => css.match(new RegExp('^' + sel.replace(/[.\[\]]/g, '\\$&') + ' \\{[^\\n]*', 'm'))[0];
+  assert.match(rule('.m-btn'), /text-transform: uppercase;.*border: 2px solid transparent/);
+  assert.match(rule('.m-label'), /font-family: var\(--m-mono\).*letter-spacing: \.14em/);
+});

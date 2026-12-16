@@ -44,7 +44,7 @@ Row pages and `.m-detail`: `.m-detail` itself does not animate. A page that is d
 On the same tokens and the same reduced-motion rule:
 
 - **Header brand animation and the app switch**: one cycle, `--m-dur-brand` (3 s, was 7.5 s). The page's content shows from about 30% in (about 0.9 s) and fades in over `--m-dur`, instead of waiting 5.5 s. Off with reduced motion.
-- **Each app's sign-in intro**: `--m-dur-intro`. An app's own intro scales to it (`mRetime(root, mDur('intro'))` for the kit's SVG stills); its exit uses `--m-dur`.
+- **Each app's sign-in intro**: `--m-dur-intro`. No overshoot: build's animation drew with `cubic-bezier(.5,0,.75,1.25)` until 1.0.37, now the one curve. An app's own intro scales to it (`mRetime(root, mDur('intro'))` for the kit's SVG stills); its exit uses `--m-dur`.
 - **Tour glide**: `mTween(..., { ms: mDur('glide') })`.
 - **Figures that count up**: `mCountUp`, `--m-dur-count`; a change after the first draw uses `--m-dur`.
 - **Build's forecast chart morph**: `mTween(..., { ms: mDur('morph') })`.

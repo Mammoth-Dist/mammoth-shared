@@ -132,10 +132,10 @@ test('the list: groups have a head with a count and the app\'s line, rows alone 
 });
 
 test('the rail: head with the title and count, the search, the list, and the strip it folds into', () => {
-  const html = railHtml(railView(SHOPS), { title: 'shops', words: { ...WORDS, noun: ['shop', 'shops'] }, folded: true });
-  assert.match(html, /<span class="m-label m-rail__title">shops<\/span><span class="m-rail__count m-figure" role="status" aria-live="polite" data-rail="count">5<\/span>/);
+  const html = railHtml(railView(SHOPS), { title: 'stores', words: { ...WORDS, noun: ['store', 'stores'] }, folded: true });
+  assert.match(html, /<span class="m-label m-rail__title">stores<\/span><span class="m-rail__count m-figure" role="status" aria-live="polite" data-rail="count">5<\/span>/);
   assert.match(html, /data-rail="fold" aria-expanded="false"/); assert.match(html, /class="m-rail__strip" data-rail="unfold" aria-expanded="false"/);
-  assert.match(html, /placeholder="Find a shop"/); assert.match(html, /aria-keyshortcuts="/);
+  assert.match(html, /placeholder="Find a store"/); assert.match(html, /aria-keyshortcuts="/);
   assert.doesNotMatch(railHtml(railView(SHOPS), { search: false }), /m-rail__search/);
   assert.match(railHtml(railView(SHOPS), { words: { ...WORDS, search: 'Find a store or number' } }), /placeholder="Find a store or number"/);
   assert.match(railHtml(railView(SHOPS, { q: 'c3' }), { q: 'c3' }), />2 of 5</, 'a narrowed list says how many of how many');

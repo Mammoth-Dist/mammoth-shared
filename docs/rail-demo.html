@@ -26,7 +26,7 @@ main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 
 <mammoth-header app="survey" page="rail demo" umbrella="http://127.0.0.1:1/no-umbrella-here"></mammoth-header>
 <main>
   <div class="m-set__head"><h1 class="m-set__title">rail</h1><span class="m-tag m-tag--navy">for review</span></div>
-  <p class="m-set__lede">core's customer list as a kit piece: search, groups with counts, the open row marked, the keyboard, and a fold that is remembered. Made-up shops, in order of 6-month revenue.</p>
+  <p class="m-set__lede">core's store list as a kit piece: search, groups with counts, the open row marked, the keyboard, and a fold that is remembered. Made-up stores, in order of 6-month revenue.</p>
 
   <div class="demo-bar" role="group" aria-label="Demo settings">
     <label><button type="button" class="m-switch" id="groups" role="switch" aria-checked="false" aria-label="Group by tier"></button> Group by tier</label>
@@ -52,23 +52,23 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const root = document.documentElement, q = new URLSearchParams(location.search);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// made-up shops, highest 6-month revenue first, each with its tier
+// made-up stores, highest 6-month revenue first, each with its tier
 const NAMES = ['Green Leaf', 'Sunset Dispensary', 'High Tide', 'The Roots', 'Coastal Collective', 'Ojai Wellness', 'Canyon Cannabis', 'Mission Greens', 'Pacific Remedy', 'Harbor Herb', 'Oak & Ember', 'Lotus Garden', 'Verde Market', 'Sierra Smoke', 'Blue Door', 'Casa Flora', 'Eastside Leaf', 'Golden Hour', 'Highland Supply', 'Juniper', 'Kindred', 'Lighthouse', 'Moonrise', 'North Shore Naturals', 'Old Town Botanical', 'Palm Court', 'Quiet Pines', 'Redwood Reserve', 'Salt & Sage', 'Tidepool', 'Union Collective', 'Valley Bloom', 'West End Wellness', 'Yucca', 'Zephyr'];
 const CITIES = ['Ventura', 'Oxnard', 'Santa Barbara', 'Goleta', 'Ojai', 'Camarillo', 'Thousand Oaks', 'Simi Valley', 'Carpinteria', 'Port Hueneme', 'Santa Paula'];
 const TIERS = ['C4', 'C4', 'C4', 'C3', 'C3', 'C3', 'C3', 'C2', 'C2', 'C2', 'C2', 'C2', 'C1'];
-const shops = NAMES.map((name, i) => ({ id: `10${String(i + 1).padStart(2, '0')}`, name, city: CITIES[(i * 5) % CITIES.length], tier: TIERS[Math.min(TIERS.length - 1, Math.floor(i / 2.7))],
+const stores = NAMES.map((name, i) => ({ id: `10${String(i + 1).padStart(2, '0')}`, name, city: CITIES[(i * 5) % CITIES.length], tier: TIERS[Math.min(TIERS.length - 1, Math.floor(i / 2.7))],
   revenue: Math.round(184000 / (1 + i * 0.28)), answered: i % 7 === 0 ? 8 : i % 3 === 0 ? 3 : i % 5 === 0 ? 5 : 0, last: `2026-12-${String(1 + (i % 14)).padStart(2, '0')}` }));
 const QS = 8;
-let current = shops[0].id, groupsOn = false, rail = null;
+let current = stores[0].id, groupsOn = false, rail = null;
 const done = (s) => s.answered >= QS;
-const items = () => shops.map((s) => ({ id: s.id, name: s.name, detail: `${s.city}, ${done(s) ? 'all' : s.answered ? `${s.answered} of ${QS}` : 'none'} answered`, tag: { text: s.tier, tone: s.tier === 'C4' || s.tier === 'C3' ? 'navy' : 'state' },
+const items = () => stores.map((s) => ({ id: s.id, name: s.name, detail: `${s.city}, ${done(s) ? 'all' : s.answered ? `${s.answered} of ${QS}` : 'none'} answered`, tag: { text: s.tier, tone: s.tier === 'C4' || s.tier === 'C3' ? 'navy' : 'state' },
   done: done(s), group: groupsOn ? s.tier : null, keys: s.id }));
 
 function drawPage() {
-  const s = shops.find((x) => x.id === current);
+  const s = stores.find((x) => x.id === current);
   $('#page').innerHTML = `<div class="m-detail">
-    <button type="button" class="m-detail__back" data-rail-back>shops</button>
-    <div><span class="m-label">${esc(s.tier)} shop</span><h2 class="m-detail__title">${esc(s.name)}</h2><div class="m-detail__sub">${esc(s.city)} &middot; <span class="m-figure">${esc(s.id)}</span></div></div>
+    <button type="button" class="m-detail__back" data-rail-back>stores</button>
+    <div><span class="m-label">${esc(s.tier)} store</span><h2 class="m-detail__title">${esc(s.name)}</h2><div class="m-detail__sub">${esc(s.city)} &middot; <span class="m-figure">${esc(s.id)}</span></div></div>
     <div class="m-stats" style="--n: 3">
       <div class="m-stat"><div class="m-stat__value">$${s.revenue.toLocaleString('en-US')}</div><div class="m-stat__label">6-month revenue</div></div>
       <div class="m-stat"><div class="m-stat__value">${s.answered}<span class="m-stat__sub"> of ${QS}</span></div><div class="m-stat__label">answered</div></div>
@@ -84,7 +84,7 @@ function drawPage() {
 }
 
 function mount(page) {
-  rail = railMount($('#rail'), { app: 'rail-demo', title: 'shops', noun: ['shop', 'shops'], items: items(), current, page,
+  rail = railMount($('#rail'), { app: 'rail-demo', title: 'stores', noun: ['store', 'stores'], items: items(), current, page,
     groupOrder: ['C4', 'C3', 'C2', 'C1'], groupMeta: (g, rows) => { const n = rows.filter((r) => r.done).length; return n ? `${n} done` : ''; },
     onOpen: (it) => { current = it.id; drawPage(); rail.set({ current }); window.scrollTo(0, 0); }, folded: q.get('folded') === '1' });
 }

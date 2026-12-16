@@ -1,4 +1,4 @@
-// The rail's logic (Jared, Dec 16): a side list with search and groups that folds away, as core's customer list has it,
+// The rail's logic (Jared, Dec 16): a side list with search and groups that folds away, as core's store list has it,
 // made a kit piece. Everything here is plain data in, text out, so it is tested without a page (test/rail.test.js);
 // public/rail.js draws it, wires the events and keeps the folded state. docs/rail.md is the guide.
 //
@@ -8,7 +8,7 @@
 //   tag          'C4' or { text: 'C4', tone: 'navy' }; tone is ok, late, bad, navy or state (the default)
 //   done         true draws the small check at the row's end; false (rather than left out) keeps its place, so the tags line up
 //   group        a group's name; rows with the same group sit together under its head, with a count
-//   keys         more words the search finds (a customer number, a chain), not drawn
+//   keys         more words the search finds (a store number, a chain), not drawn
 import { icon } from './icons.js';
 
 /** Every word the rail says; an app passes words: { ... } to change any (a translation, a different noun). */

@@ -27,7 +27,7 @@ test('results are grouped by kind in umbrella’s order, each group where its be
     { kind: 'nonsense', app: 'core', title: 'x', href: '/' },
     { kind: 'person', app: 'umbrella', title: '  ', href: '/' },
   ] });
-  assert.deepEqual(g.map((x) => [x.kind, x.label, x.rows.length]), [['customer', 'Customers', 2], ['order', 'Orders', 1]]);
+  assert.deepEqual(g.map((x) => [x.kind, x.label, x.rows.length]), [['customer', 'Stores', 2], ['order', 'Orders', 1]]);
   assert.deepEqual(g[0].rows[1], { kind: 'customer', app: 'leads', title: 'Oak Leaf', sub: '', figure: '', href: 'https://leads.woolyai.org/lead/9' });
   assert.equal(g[1].rows[0].figure, '$1,240');
 });
