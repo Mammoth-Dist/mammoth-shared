@@ -19,6 +19,16 @@ const CARET = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true
 const FUNNEL = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 3h11l-4.2 5.2v4.3l-2.6 1.3V8.2z" fill="currentColor"/></svg>';
 const LIST_MAX = 300;   // values listed at once; the search finds the rest
 
+/**
+ * The values whose text has every word of what was typed, in any order ("dream blue" finds "Blue Dream 1g"), as ecomm's
+ * header filters search does. A blank value reads as "(blanks)". Nothing typed: all of them.
+ */
+export function matchValues(values, typed) {
+  const words = String(typed ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return values;
+  return values.filter((x) => { const hay = String(x.v || '(blanks)').toLowerCase(); return words.every((w) => hay.includes(w)); });
+}
+
 /** The icon button beside a column's name. */
 export function colButton({ key = '', label = '', sort = null, on = false, attrs = '' } = {}) {
   const said = `Sort and filter ${label}${on ? ', filtered' : ''}${sort === 'asc' ? ', sorted A to Z' : sort === 'desc' ? ', sorted Z to A' : ''}`;
@@ -114,7 +124,7 @@ ${o.sort ? '<button type="button" class="m-colmenu__sort" data-cm-sort=""><span>
   document.body.appendChild(el);
 
   const list = el.querySelector('[data-cm-list]'), q = el.querySelector('[data-cm-q]');
-  const shownValues = () => { const t = (q?.value || '').trim().toLowerCase(); return values.filter((x) => !t || (x.v || '(blanks)').toLowerCase().includes(t)); };
+  const shownValues = () => matchValues(values, q?.value);
   const drawList = () => {
     if (!list) return;
     const xs = shownValues(), some = xs.slice(0, LIST_MAX), allOn = xs.length > 0 && xs.every((x) => kept.has(x.v));
