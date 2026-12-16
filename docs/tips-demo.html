@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tooltips demo - the kit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../public/kit.css">
+<style>
+/* the demo's own layout only: kit classes and --m- variables. The one exception is .old-tip, which redraws the black
+   tooltip as it was (v1.0.36) so it can sit beside the new one. */
+body { margin: 0; background: var(--m-page); color: var(--m-body); font: 400 14px/1.45 var(--m-sans); }
+main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 20px; padding: 10px 14px; border: 1px solid var(--m-line); background: var(--m-sunken); }
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
+.demo-wide { grid-column: 1 / -1; }
+.demo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+.demo-head h2 { margin: 0; }
+.demo-what { margin: 0 0 14px; color: var(--m-muted); font-size: 13px; }
+.demo-what b { color: var(--m-ink); font-weight: 600; }
+.demo-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px 24px; }
+.demo-pair > div > .m-label { display: block; margin: 0 0 8px; }
+.demo-case { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 0 0 6px; }
+.demo-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 1px solid var(--m-line); color: var(--m-ink); font: 600 11.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; text-decoration: none; cursor: help; }
+.demo-chip:focus-visible { outline: none; box-shadow: var(--m-focus); }
+.demo-sq { width: 8px; height: 8px; background: var(--m-ok); }
+.demo-sq--late { background: var(--m-late); } .demo-sq--failed { background: var(--m-bad); }
+/* a tip drawn where it stands, under what it points at (the live ones are placed by info.js) */
+.demo-static.m-tip--info { position: relative; left: auto; bottom: auto; margin: 10px 0 0; animation: none; }
+.old-tip { position: relative; left: auto; box-sizing: border-box; width: max-content; max-width: 280px; margin: 10px 0 0; padding: 5px 9px; background: #000; color: #fff; font: 500 12px/1.35 var(--m-sans); }
+.old-tip::after { content: ""; position: absolute; bottom: 100%; left: 24px; border: 4px solid transparent; border-bottom-color: #000; }
+.demo-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.demo-edge { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border: 1px solid var(--m-line); border-width: 1px 0; }
+.demo-note { margin: 18px 0 0; color: var(--m-muted); font-size: 12.5px; }
+.demo-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--m-ink); cursor: pointer; color: var(--m-ink); font-weight: 500; }
+.demo-btn:focus-visible { box-shadow: var(--m-focus); }
+.demo-btn[aria-pressed="true"] { background: var(--m-ink); color: var(--m-page); }
+</style>
+</head>
+<body>
+<mammoth-header app="core" page="tooltips demo" umbrella="http://127.0.0.1:1/no-umbrella-here" data-loaded="2026-12-16T15:40:00Z" data-state="late"></mammoth-header>
+<main>
+  <div class="m-set__head"><h1 class="m-set__title">tooltips</h1><span class="m-tag m-tag--navy">for review</span></div>
+  <p class="m-set__lede">One tooltip card for every tooltip: a small head, the main line, key and value rows, a status with a dot, and a link. Hover or tab to the live ones; tap on a phone.</p>
+
+  <div class="demo-bar" role="group" aria-label="Demo settings">
+    <span class="m-levels" role="group" aria-label="Theme"><button type="button" data-theme-set="light" aria-pressed="true">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></span>
+    <span class="m-app__hint">The header's own chip above is live too (it shows what apps give it today: the load time and its state).</span>
+  </div>
+
+  <div class="demo-grid">
+
+    <section class="m-card demo-wide" aria-labelledby="h-chip">
+      <div class="demo-head"><h2 class="m-label" id="h-chip">Data chip</h2></div>
+      <p class="demo-what"><b>Before:</b> one black line of words. <b>After:</b> the source, how long ago, the exact Pacific time, where it stands, and a link to Data health. A line is left out when the page doesn't know it: the next run, the number of sources and the problems show once an app sends <code>data-next</code>, <code>data-sources</code> and <code>data-problems</code>.</p>
+      <div class="demo-pair" id="chips"></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-info">
+      <div class="demo-head"><h2 class="m-label" id="h-info">info(): plain, as it was, and rich</h2></div>
+      <p class="demo-what"><b>Plain:</b> <code>info('words')</code> still works everywhere; it now draws as the card. <b>Rich:</b> <code>info({ head, body, rows, status, link })</code>.</p>
+      <div class="demo-line" id="infos"></div>
+      <div id="info-static" class="demo-pair" style="margin-top: 18px"></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-edge">
+      <div class="demo-head"><h2 class="m-label" id="h-edge">Placement</h2></div>
+      <p class="demo-what"><b>Never leaves the screen.</b> Above if it fits, else below; held inside the sides, the point still over what it explains. Try the far left and right, and scroll so one is at the top.</p>
+      <div class="demo-edge" id="edges"></div>
+    </section>
+
+    <section class="m-card" aria-labelledby="h-short">
+      <div class="demo-head"><h2 class="m-label" id="h-short">Short tips: an icon's name, a key hint</h2></div>
+      <p class="demo-what">The same card, one line (<code>.m-tip</code>). The header's icons and the day bars in Settings use it.</p>
+      <div class="demo-line">
+        <div class="demo-case"><span class="m-btn m-btn--secondary m-btn--sm" style="pointer-events:none">Search</span><span class="m-tip m-tip--below demo-short" style="position: relative; left: 0; bottom: 0; transform: none; margin-top: 10px; --m-tip-x: 20px; animation: none">Search <kbd>Ctrl K</kbd></span></div>
+        <div class="demo-case"><span class="m-btn m-btn--secondary m-btn--sm" style="pointer-events:none">Link</span><span class="m-tip m-tip--below demo-short" style="position: relative; left: 0; bottom: 0; transform: none; margin-top: 10px; animation: none">Copy a link to this view</span></div>
+      </div>
+    </section>
+
+  </div>
+  <p class="demo-note">Open from the kit's folder with <code>node scripts/serve.mjs</code>, then <code>http://localhost:5177/docs/tips-demo.html</code>. Add <code>?theme=dark</code> to start dark.</p>
+</main>
+
+<script type="module">
+import '../public/header.js';
+import { tipHtml } from '../public/info.js';
+import { info, dataSaid, dataTip } from '../src/info.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement, q = new URLSearchParams(location.search);
+function setTheme(t) { root.dataset.theme = t; $$('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === t))); }
+$$('[data-theme-set]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.themeSet)));
+if (q.get('theme')) setTheme(q.get('theme'));
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const now = new Date('2026-12-16T19:30:00Z'), HEALTH = 'https://umbrella.woolyai.org/settings/health?app=core';
+const CASES = [
+  { name: 'Current, what apps send today', state: 'fresh', loaded: '2026-12-16T17:12:00Z' },
+  { name: 'Late, with every line', state: 'late', loaded: '2026-12-16T11:02:00Z', next: '2026-12-17T11:00:00Z', sources: 8, problems: 1, source: 'Snowflake nightly' },
+  { name: 'Failed', state: 'failed', loaded: '2026-12-15T11:02:00Z', next: '2026-12-17T11:00:00Z', sources: 8, problems: 3 },
+];
+// each case: the old black tip as it was, and the new card (live on a chip you can hover, and drawn open beneath it)
+$('#chips').innerHTML = CASES.map((c, i) => {
+  const spec = dataTip({ app: 'core', ...c, href: HEALTH, now }), said = dataSaid({ state: c.state, loaded: c.loaded, open: true, now });
+  const sq = `<span class="demo-sq${c.state === 'fresh' ? '' : ` demo-sq--${c.state}`}"></span>`, chip = (c.state === 'failed' ? 'Failed' : c.state === 'late' ? '4:02 AM' : '9:12 AM');
+  return `<div class="demo-case"><span class="m-label">${esc(c.name)}: before</span><a class="demo-chip" href="#" data-m-info="${esc(said)}" aria-label="${esc(said)}">${sq}${chip}</a><div class="old-tip">${esc(said)}</div></div>
+<div class="demo-case"><span class="m-label">${esc(c.name)}: after</span><a class="demo-chip" href="#" data-m-info="${esc(said)}" data-m-tip="${esc(JSON.stringify(spec))}" aria-label="${esc(said)}">${sq}${chip}</a><div class="m-tip m-tip--info m-tip--link m-tip--below demo-static" role="dialog" aria-label="${esc(spec.head)}" style="--m-tip-x: 28px">${tipHtml(spec)}</div></div>`;
+}).join('');
+
+// info(): plain and rich
+const RICH = { head: 'Points', body: 'What a store earns on this order, before any bonus.', rows: [{ label: 'Rate', value: '2 pts / $100' }, { label: 'This order', value: '+50 pts', tone: 'pos' }], status: { tone: 'pos', text: 'Counts toward December' }, link: { label: 'How points work', href: '#' } };
+const PLAIN = 'Orders shipped in the last 30 days. Cancelled orders are not counted.';
+$('#infos').innerHTML = `<span>Plain ${info(PLAIN)}</span><span>Rich ${info(RICH)}</span><span>Head and rows only ${info({ head: 'Last visit', rows: [{ label: 'Date', value: 'Dec 11' }, { label: 'Visits, 90 days', value: '6' }] })}</span>`;
+$('#info-static').innerHTML = `<div class="demo-case"><span class="m-label">Plain: before</span><span class="demo-chip" style="cursor:default">Orders<i style="font: italic 13px/1 Georgia, serif; color: var(--m-muted)">i</i></span><div class="old-tip">${esc(PLAIN)}</div></div>
+<div class="demo-case"><span class="m-label">Plain: after</span><span class="demo-chip" style="cursor:default">Orders<i style="font: italic 13px/1 Georgia, serif; color: var(--m-muted)">i</i></span><div class="m-tip m-tip--info m-tip--below demo-static" role="tooltip" style="--m-tip-x: 60px">${tipHtml(PLAIN)}</div></div>
+<div class="demo-case demo-wide"><span class="m-label">Rich: after</span><span class="demo-chip" style="cursor:default">Points<i style="font: italic 13px/1 Georgia, serif; color: var(--m-muted)">i</i></span><div class="m-tip m-tip--info m-tip--link m-tip--below demo-static" role="dialog" aria-label="Points" style="--m-tip-x: 56px">${tipHtml(RICH)}</div></div>`;
+
+// placement: an i at each edge
+$('#edges').innerHTML = `<span>Far left ${info('Held inside the left edge of the screen, with the point still over the i.')}</span><span>Middle ${info({ head: 'Centred', body: 'Above the i, the point in the middle.' })}</span><span>Far right ${info({ head: 'Far right', body: 'Held inside the right edge of the screen, with the point still over the i.', rows: [{ label: 'Pushed in by', value: '14 px' }] })}</span>`;
+
+// for the screenshots: ?focus=chip, rich, left or right opens that live tip, as if the pointer came over it
+const LIVE = { chip: '#chips .demo-chip[data-m-tip]', left: '#edges .m-info', right: '#edges span:last-child .m-info' };
+const f = q.get('focus');
+if (f) setTimeout(() => { const el = f === 'rich' ? $$('#infos .m-info')[1] : $(LIVE[f]); el?.scrollIntoView({ block: 'center' }); setTimeout(() => el?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })), 100); }, 300);
+</script>
+</body>
+</html>

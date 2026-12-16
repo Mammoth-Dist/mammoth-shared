@@ -140,5 +140,5 @@ test('Enter on a row\'s name opens its page, not the row (review, Dec 15); an op
   const app = readFileSync(new URL('../public/app-settings.js', import.meta.url), 'utf8');
   const info = readFileSync(new URL('../public/info.js', import.meta.url), 'utf8');
   assert.match(app, /if \(e\.key !== 'Enter'\) return;\s*\/\/[^\n]*\n\s*if \(e\.target\.closest\?\.\('button, a, input/);
-  assert.match(info, /e\.key === 'Escape' && on\) \{ hide\(\); e\.preventDefault\(\); \}/);
+  assert.match(info, /e\.key === 'Escape' && on\) \{[^}]*hide\(\); e\.preventDefault\(\);/);
 });

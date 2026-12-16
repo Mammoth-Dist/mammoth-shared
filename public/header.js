@@ -17,7 +17,7 @@
 // (who's here, beside the icons). The account menu is the same in every app (Settings, Email settings, View as,
 // Language, theme, tour, sign out) and takes nothing of an app's own: its Settings opens umbrella's Settings at the
 // app's part (/settings/core; settings="rules" opens that page of it, /settings/core/rules), and settings-count puts a
-// count beside it. The data chip (data-loaded, data-state) shows the kit's tooltip on hover, focus or a tap, and a
+// count beside it. The data chip (data-loaded, data-state) shows the kit's tooltip card on hover, focus or a tap (the source, how long ago, the exact time, its status, and, when the app gives them, data-next, data-source, data-sources and data-problems), and a
 // click opens umbrella's Data health with the app picked (/settings/health?app=core). The switcher's last row is umbrella's app chooser. view-as
 // says the app does View as itself (the menu row sends mammoth:viewas). The Mammoth logo goes to the app's home screen:
 // its root, or home="<address>"; in umbrella, the app chooser.
@@ -26,7 +26,7 @@ import { icon } from './src/icons.js';
 import { animation, BASE_CSS, SWITCH_CSS } from './src/anim.js';
 import { tabTitle, time, ago } from './src/format.js';
 import { face, hasPicture, watchFaces } from './src/face.js';
-import { dataSaid } from './src/info.js';
+import { dataSaid, dataTip } from './src/info.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
 import { install as infoTips } from './info.js';   // the "i" tooltip, in every app the header is in (Dec 9), and in the header (the data chip)
 import { DEBOUNCE_MS, RECENT_KEY, asks, groupsFrom, moved, remembered } from './src/search.js';
@@ -95,9 +95,9 @@ a { color: inherit; text-decoration: none; }
 .count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; background: var(--m-navy); color: #fff; font: 600 10px/16px var(--m-sans); text-align: center; }
 .me { width: 34px; height: 34px; background: var(--m-ink); color: var(--m-page); font: 600 12px/1 var(--m-sans); margin-left: 4px; }
 .me .m-face { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: inline-flex; } .me .m-face img { width: 100%; height: 100%; object-fit: cover; display: block; } .me:has(.m-face) { padding: 0; border: 0; background: transparent; }
-.tip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #000; color: #fff; font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; opacity: 0; translate: 0 -4px; transition: opacity var(--m-dur-fast) var(--m-ease) .4s, translate var(--m-dur-fast) var(--m-ease) .4s; z-index: 30; }
-.tip::before { content: ""; position: absolute; bottom: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-bottom-color: #000; }
-.tip kbd { margin-left: 8px; padding: 0 4px; border: 1px solid #5b6170; color: #c3c6cc; font: inherit; font-size: 10.5px; }
+.tip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); box-sizing: border-box; background: var(--m-card); color: var(--m-ink); border: 1px solid var(--m-line); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); font: 500 12px/1.2 var(--m-sans); padding: 5px 9px; white-space: nowrap; pointer-events: none; opacity: 0; translate: 0 -4px; transition: opacity var(--m-dur-fast) var(--m-ease) .4s, translate var(--m-dur-fast) var(--m-ease) .4s; z-index: 30; }
+.tip::before { content: ""; position: absolute; bottom: 100%; left: 50%; width: 9px; height: 9px; margin: 0 0 -5px -5px; box-sizing: border-box; background: var(--m-card); border: solid var(--m-line); border-width: 1px 0 0 1px; transform: rotate(45deg); }
+.tip kbd { margin-left: 8px; padding: 0 4px; border: 1px solid var(--m-line); background: var(--m-sunken); color: var(--m-muted); font: inherit; font-size: 10.5px; }
 button:hover .tip, button:focus-visible .tip { opacity: 1; translate: none; }
 .menu { position: absolute; top: calc(var(--h) - 4px); z-index: 40; background: var(--m-card); border: 1px solid var(--m-line); box-shadow: 0 10px 28px rgba(0,0,0,.14); min-width: 260px; }
 .menu[hidden] { display: none; }
@@ -201,7 +201,7 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; translate: none; }
 `;
 
 class MammothHeader extends HTMLElement {
-  static get observedAttributes() { return ['tabs', 'page', 'data-loaded', 'data-state', 'settings', 'settings-count', 'view-as']; }
+  static get observedAttributes() { return ['tabs', 'page', 'data-loaded', 'data-state', 'data-next', 'data-source', 'data-sources', 'data-problems', 'settings', 'settings-count', 'view-as']; }
   constructor() { super(); this.attachShadow({ mode: 'open' }); this.me = null; this.open = null; }
   get app() { return this.getAttribute('app'); }
   get umbrella() { return (this.getAttribute('umbrella') || UMBRELLA).replace(/\/$/, ''); }
@@ -247,6 +247,9 @@ class MammothHeader extends HTMLElement {
     // error stays inside the shadow root, so it's watched here), and the button is drawn again as it is without one
     watchFaces(this.shadowRoot);
     this.shadowRoot.addEventListener('mammoth:face', () => this.render());
+    // the chip's card is redrawn as the pointer or focus reaches it (before the tip reads it)
+    const chipNow = (e) => { const c = e.target instanceof Element ? e.target.closest('.chip[data-m-tip]') : null; if (c && this.dataset.loaded) c.setAttribute('data-m-tip', JSON.stringify(this.chipTip())); };
+    for (const t of ['pointerover', 'focusin', 'click']) this.shadowRoot.addEventListener(t, chipNow, true);
     infoTips(this.shadowRoot);
     this.shadowRoot.addEventListener('click', (e) => {
       // a link in a menu or the search (Settings, a notification, an app, a result) closes it once the click has gone
@@ -357,9 +360,10 @@ class MammothHeader extends HTMLElement {
     // the data chip: the kit's tooltip says where the data stands; a click opens umbrella's Data health with this app picked
     const health = this.settingsHref() && app !== 'umbrella' ? `${this.umbrella}/settings/health?app=${encodeURIComponent(app)}` : '';
     const said = loaded ? dataSaid({ state, loaded, tz: me?.tz || undefined, open: !!health }) : '';
+    const tipJson = loaded ? esc(JSON.stringify(this.chipTip())) : '';
     const chipIn = `<span class="sq ${esc(state)}"></span>${state === 'failed' ? 'Failed' : esc(time(loaded, { tz: me?.tz || undefined }))}`;
-    const chip = !loaded ? '' : health ? `<a class="chip" href="${esc(health)}" data-m-info="${esc(said)}" aria-label="Data: ${esc(said)}">${chipIn}</a>`
-      : `<span class="chip" tabindex="0" data-m-info="${esc(said)}" aria-label="Data: ${esc(said)}">${chipIn}</span>`;
+    const chip = !loaded ? '' : health ? `<a class="chip" href="${esc(health)}" data-m-info="${esc(said)}" data-m-tip="${tipJson}" aria-label="Data: ${esc(said)}">${chipIn}</a>`
+      : `<span class="chip" tabindex="0" data-m-info="${esc(said)}" data-m-tip="${tipJson}" aria-label="Data: ${esc(said)}">${chipIn}</span>`;
     const tabHtml = (cls) => tabs.map((t) => `<a class="${cls}" href="${esc(t.href)}"${(t.active ?? here === new URL(t.href, location.href).pathname) ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`).join('');
     const bell = me?.bell || 0;
     const logo = `${KIT}img/${isDark() ? 'logo-primary-white-blue' : 'logo-primary-black'}.png`;
@@ -436,6 +440,13 @@ ${this.langHtml()}
   // Settings: umbrella's, open at this app's part (Dec 9: no app has a Settings screen of its own), in every app's menu
   // alike, whether or not the app sets settings; settings="<page>" opens that page of it. An address an app still gives
   // (#settings, /admin) opens the part. On umbrella's own pages, umbrella's Settings for an owner.
+  // what the data chip's card says (src/info.js dataTip): only what the page was given. The app's data-next, data-source,
+  // data-sources and data-problems are optional; without them those lines are left out. Redrawn as the pointer or focus
+  // arrives, so "Updated 2 h ago" is true when it is read.
+  chipTip() {
+    const d = this.dataset, health = this.settingsHref() && this.app !== 'umbrella' ? `${this.umbrella}/settings/health?app=${encodeURIComponent(this.app)}` : '';
+    return dataTip({ app: this.app, source: d.source, state: d.state || 'fresh', loaded: d.loaded, next: d.next, sources: d.sources, problems: d.problems, href: health, tz: this.me?.tz || undefined });
+  }
   settingsHref() {
     if (this.app === 'umbrella' || !this.app) return this.me?.canSettings ? `${this.umbrella}/settings` : '';
     const page = this.getAttribute('settings') || '';
