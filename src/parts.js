@@ -169,7 +169,7 @@ export const VIEWERS_BLOCK = Object.freeze({
   key: 'people', emptyText: 'No one yet.',
   columns: [{ key: 'name', label: 'Person', width: '1.1fr', format: 'person' }, { key: 'last_seen', label: 'Last seen', width: '0.9fr', format: 'when' }, { key: 'visits', label: 'Visits', width: '0.4fr', format: 'num', fit: 'mid' },
     { key: 'days', label: 'Days', width: '0.4fr', format: 'num', fit: 'wide' }, { key: '_time', label: 'Time', width: '0.5fr', fit: 'wide' }, { key: '_where', label: 'Where the time went', width: '1.6fr', fit: 'wide' },
-    { key: '_changes', label: 'Changes', width: '0.5fr', format: 'num', fit: 'wide' }],
+    { key: '_changes', label: 'Changes', width: '0.35fr', format: 'num', fit: 'wide' }],
 });
 
 export function viewersPage({ key = 'viewers', app, canEdit }) {

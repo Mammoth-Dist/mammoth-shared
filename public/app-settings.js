@@ -110,7 +110,7 @@ function cell(r, c) {
   else if (f === 'moment') out = esc(moment(v));
   else if (f === 'mono') out = `<span class="m-app__mono">${esc(v)}</span>`;
   else if (f === 'strong') out = `<b>${esc(v)}</b>`;
-  else if (f === 'app') out = `<span class="m-who">${mark(String(v), { size: 16, label: false })}${esc(v)}</span>`;
+  else if (f === 'app') out = `<span class="m-who m-who--app">${mark(String(v), { size: 16, label: false })}${esc(v)}</span>`;
   else if (f === 'person') out = `<span class="m-who">${face({ name: v, email: r.email, picture: FACES.get(String(r.email || '').toLowerCase())?.picture })}<b>${esc(v)}</b></span>`;
   else if (f === 'num') out = `<span class="m-figure">${esc(v)}</span>`;
   else if (f === 'wrap') out = `<span class="m-app__wrap">${esc(v)}</span>`;
@@ -713,7 +713,7 @@ const MERGED = {
 const MERGED_TITLE = { people: 'Everyone' };
 // each table newest first until someone sorts it
 const MERGED_SORT = { runs: 'started_at', outbox: 'created_at', people: 'last_seen', sources: 'at' };
-const APP_COL = { key: '_app', label: 'App', width: '0.55fr', format: 'app' };
+const APP_COL = { key: '_app', label: 'App', width: '0.8fr', format: 'app' };   // wide enough for 'survey' and its mark on one line (Jared, Dec 16)
 
 // a figure on an app's card: the design system's Stat
 const tileFig = (v, said, tone = '') => `<div class="m-stat"><div class="m-stat__value${tone ? ` is-${tone}` : ''}">${esc(v)}</div><div class="m-stat__label">${esc(said)}</div></div>`;

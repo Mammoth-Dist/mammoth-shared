@@ -432,6 +432,9 @@ td:has(> .m-who) .m-app__sub { padding-left: 32px; }
 /* a header cell: its name (pressing it sorts) and the icon that opens its menu (colmenu.js) */
 .m-grid th .th.m-colhead { gap: 4px; }
 .m-grid th .th.m-colhead .sortbtn { gap: 0; }
+/* an app name in a table cell stays on one line (Viewer stats, Activity) */
+.m-who--app { white-space: nowrap; }
+
 /* a row that opens under itself (Viewer stats: a person's screens, visits and changes) */
 .m-app__first { display: flex; align-items: center; gap: 8px; }
 .m-app__exp { display: inline-flex; flex: none; color: var(--m-grey); transform: rotate(-90deg); transition: transform var(--m-dur-fast) var(--m-ease); }
