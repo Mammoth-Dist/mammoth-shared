@@ -17,14 +17,19 @@ export const pageTooWide = (docWidth, winWidth) => docWidth > winWidth + 2;
 // A tap target is too small when it is shown and under TAP in either direction.
 export const tooSmall = (e) => !e.hidden && e.tappable && e.width > 0 && e.height > 0 && (e.width < TAP || e.height < TAP);
 
-// Which columns of an app's Settings table drop as it narrows (app-settings.js; Jared, Dec 15). An app may mark a column
-// in its spec with fit: 'wide' (shown at 840 px of table and over) or 'mid' (560 px and over); once any column is
-// marked, the kit takes the app's word and unmarked columns always show. Unmarked, a table of more than four columns
-// fits by itself: the row's name (its first strong or person column, else its first that isn't the App column), the
-// App column and the last column always show; of the rest, the narrowest (by its fr width) is mid, the others wide.
-// Four columns or fewer never drop: they stack under 720 px (.m-grid). Gives each column's mark (or null), which
-// column is the name (the row link that opens the row's page) and whether any column drops at all.
-export const FITS = ['wide', 'mid'];
+// Which columns of an app's Settings table drop as it narrows (app-settings.js; Jared, Dec 15; Dec 16: no sideways scroll
+// on a wide screen either). An app may mark a column in its spec with fit: 'xwide' (shown at 1100 px of table and over),
+// 'wide' (840 px and over) or 'mid' (560 px and over); once any column is marked, the kit takes the app's word and
+// unmarked columns always show. Unmarked, a table of more than four columns fits by itself: the row's name (its first
+// strong or person column, else its first that isn't the App column), the App column and the last column always show; of
+// the rest, the narrowest (by its fr width) is mid, the others wide, and with seven columns or more the later half of the
+// wide ones wait for 1100 px (Settings' page is about 1020 px wide on any computer screen, so they sit on the row's page
+// there). Four columns or fewer never drop: they stack under 720 px (.m-grid). Gives each column's mark (or null), which
+// column is the name (the row link that opens the row's page), whether any column drops at all, and whether one waits
+// for 1100 px (x: the table's row link then shows up to 1100 px, not 840).
+export const FITS = ['xwide', 'wide', 'mid'];
+// the widths of table at which a column's mark starts to show it (kit.css .m-fit)
+export const FIT_AT = Object.freeze({ mid: 560, wide: 840, xwide: 1100 });
 export function columnFit(cols = []) {
   const app = (c) => c.key === '_app';
   let name = cols.findIndex((c) => !app(c) && (c.format === 'strong' || c.format === 'person'));
@@ -37,8 +42,12 @@ export function columnFit(cols = []) {
     const rest = cols.map((_, i) => i).filter((i) => i !== name && i !== cols.length - 1 && !app(cols[i]));
     const mid = rest.reduce((m, i) => (m < 0 || fr(cols[i]) < fr(cols[m]) ? i : m), -1);
     fit = cols.map((_, i) => (!rest.includes(i) ? null : i === mid ? 'mid' : 'wide'));
+    if (cols.length >= 7) {
+      const wide = fit.map((f, i) => (f === 'wide' ? i : -1)).filter((i) => i >= 0);
+      for (const i of wide.slice(Math.ceil(wide.length / 2))) fit[i] = 'xwide';
+    }
   }
-  return { fit, name, on: fit.some(Boolean) };
+  return { fit, name, on: fit.some(Boolean), x: fit.includes('xwide') };
 }
 
 // What a page gets wrong at one width, each list with its worst first.
