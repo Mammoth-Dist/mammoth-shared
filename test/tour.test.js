@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tourKey, tourSteps, targetParts, placeCard, holeFor, clipTall, startTour, autoTour, findTarget } from '../public/tour.js';
+import { tourKey, tourSteps, targetParts, placeCard, holeFor, clipTall, startTour, autoTour, findTarget,
+  tourId, stepShows, dropSeenGroups, routeAt, sameRoute, atAddress, headerSteps, readRun, writeRun, clearRun, runMatches, wasSeen, localMarks, resumeTour, syncTours, tourSeen } from '../public/tour.js';
 
 const view = { w: 1280, h: 800 }, card = { w: 340, h: 160 };
 const box = (left, top, w, h) => ({ left, top, right: left + w, bottom: top + h, width: w, height: h });
@@ -89,4 +90,161 @@ test('on a phone (390 wide) the card docks the full width: bottom, or top when w
   assert.deepEqual(low, { x: 12, y: 56 + 12, side: 'docked', arrow: null });
   assert.equal(placeCard(null, c, phone).side, 'docked');
   assert.equal(placeCard(box(20, 120, 200, 40), card, { w: 721, h: 800 }).side, 'below', 'over 720 it sits beside');
+});
+
+// ---------- kit 1.0.41: one tour per role, across screens ----------
+const memory = (init = {}) => {
+  const m = new Map(Object.entries(init));
+  return { get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
+};
+
+test('a step with a role shows only to that role: admin means an admin or an owner; a list works', () => {
+  const steps = [{ title: 'all' }, { title: 'admin', role: 'admin' }, { title: 'lead', role: ['director', 'leadership'] }, { title: 'when', role: 'admin', when: (c) => c.goals }];
+  const names = (ctx) => tourSteps(steps, ctx).map((x) => x.title);
+  assert.deepEqual(names({ role: 'rep', admin: false }), ['all']);
+  assert.deepEqual(names({ role: 'admin', admin: true }), ['all', 'admin']);
+  assert.deepEqual(names({ role: 'admin', admin: true, goals: true }), ['all', 'admin', 'when']);
+  assert.deepEqual(names({ role: 'director', admin: false }), ['all', 'lead']);
+  assert.deepEqual(names({ owner: true }), ['all', 'admin'], 'an owner is an admin when nothing says otherwise');
+  assert.deepEqual(names({ role: 'admin' }), ['all', 'admin']);
+  assert.equal(stepShows(null, {}), false);
+  assert.equal(stepShows({ role: 'admin' }, { admin: false, owner: true }), false, 'admin: false wins');
+});
+
+test('a step with no route stays where the nearest earlier route put it', () => {
+  const steps = [{ title: 'a' }, { title: 'b', route: 'team' }, { title: 'c' }, { title: 'd', route: { page: 'goals' } }, { title: 'e' }];
+  assert.equal(routeAt(steps, 0), undefined, 'nothing yet: wherever the page is');
+  assert.equal(routeAt(steps, 1), 'team');
+  assert.equal(routeAt(steps, 2), 'team');
+  assert.deepEqual(routeAt(steps, 4), { page: 'goals' });
+  assert.deepEqual(routeAt(steps, 99), { page: 'goals' }, 'past the end looks at the last');
+  assert.equal(routeAt([], 0), undefined);
+});
+
+test('two routes are the same place when what is in them is the same', () => {
+  assert.equal(sameRoute('team', 'team'), true);
+  assert.equal(sameRoute({ a: 1, b: [1, 2] }, { a: 1, b: [1, 2] }), true);
+  assert.equal(sameRoute({ a: 1 }, { a: 2 }), false);
+  assert.equal(sameRoute({ a: 1 }, { a: 1, b: 2 }), false);
+  assert.equal(sameRoute('team', undefined), false);
+  assert.equal(sameRoute(null, undefined), false);
+});
+
+test('an address route is read off where the page is', () => {
+  const at = { pathname: '/settings/people', search: '?app=core', hash: '#x' };
+  assert.equal(atAddress('/settings/people', at), true);
+  assert.equal(atAddress('/settings/people/', at), true);
+  assert.equal(atAddress('/settings/email', at), false);
+  assert.equal(atAddress('/settings/people?app=core', at), true);
+  assert.equal(atAddress('/settings/people?app=build', at), false);
+  assert.equal(atAddress('#x', at), true);
+  assert.equal(atAddress('#y', at), false);
+  assert.equal(atAddress('/', { pathname: '/', search: '', hash: '' }), true);
+  assert.equal(atAddress('team', at), false, 'a name the app knows is not an address');
+  assert.equal(atAddress({ page: 'x' }, at), false);
+});
+
+test('a block seen once is left out of the next tour (the header, once per person)', () => {
+  const steps = [{ title: 'a' }, ...headerSteps(), { title: 'done' }];
+  assert.equal(dropSeenGroups(steps, () => false).length, 2 + 5);
+  assert.deepEqual(dropSeenGroups(steps, (g) => g === 'header').map((s) => s.title), ['a', 'done']);
+  assert.deepEqual(dropSeenGroups(steps, (g) => g === 'other').length, 7);
+  assert.deepEqual(dropSeenGroups(undefined, () => true), []);
+});
+
+test('the header block: five steps in one place, each in the header, each in the header group', () => {
+  const h = headerSteps();
+  assert.equal(h.length, 5);
+  assert.deepEqual(h.map((s) => s.at.replace('mammoth-header >>> ', '')), ['[data-act="switcher"]', '[data-act="search"]', '[data-act="link"]', '[data-act="bell"]', '[data-act="account"]']);
+  for (const s of h) {
+    assert.equal(s.group, 'header');
+    assert.match(s.at, /^mammoth-header >>> \[data-act="[a-z]+"\]$/);
+    assert.match(s.title, /^[a-z ]+$/, 'a lowercase title');
+    assert.ok(s.body.length > 10 && s.body.length < 110, 'one short sentence');
+  }
+  assert.notEqual(headerSteps()[0], headerSteps()[0], 'a fresh list each time, so an app can change its own');
+});
+
+test('where a run has got to is kept for 30 minutes, for that app, tour, person and number of steps', () => {
+  const store = memory(), t0 = 1_000_000;
+  assert.equal(readRun(store, t0), null);
+  writeRun(store, { app: 'umbrella', id: 'everyone-1', i: 4, n: 11, route: '/email-settings', from: 'auto', who: 'a@m.org' }, t0);
+  const run = readRun(store, t0 + 60_000);
+  assert.deepEqual([run.app, run.id, run.i, run.n, run.from, run.t], ['umbrella', 'everyone-1', 4, 11, 'auto', t0]);
+  assert.equal(readRun(store, t0 + 30 * 60 * 1000 + 1), null, 'ignored after 30 minutes');
+  assert.ok(readRun(store, t0 + 29 * 60 * 1000));
+  assert.equal(readRun(store, t0 - 5 * 60 * 1000), null, 'a clock set back is not trusted');
+  assert.equal(runMatches(run, { app: 'umbrella', id: 'everyone-1', who: 'A@M.org', n: 11 }), true);
+  assert.equal(runMatches(run, { app: 'core', id: 'everyone-1', n: 11 }), false, 'another app');
+  assert.equal(runMatches(run, { app: 'umbrella', id: 'salesops-1', n: 11 }), false, 'another tour');
+  assert.equal(runMatches(run, { app: 'umbrella', id: 'everyone-1', who: 'b@m.org', n: 11 }), false, 'another person');
+  assert.equal(runMatches(run, { app: 'umbrella', id: 'everyone-1', n: 9 }), false, 'the tour has changed since');
+  assert.equal(runMatches({ ...run, i: 11 }, { app: 'umbrella', id: 'everyone-1', n: 11 }), false, 'a step that no longer exists');
+  clearRun(store);
+  assert.equal(readRun(store, t0), null);
+});
+
+test('a run that is not what it should be is ignored, and a store that throws changes nothing', () => {
+  assert.equal(readRun(memory({ 'mammoth-tour-run': 'not json' })), null);
+  assert.equal(readRun(memory({ 'mammoth-tour-run': JSON.stringify({ app: 'core', id: 'x', i: -1, t: Date.now() }) })), null);
+  assert.equal(readRun(memory({ 'mammoth-tour-run': JSON.stringify({ app: 'core', id: 'x', i: 1 }) })), null, 'no time');
+  const bad = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); }, removeItem() { throw new Error('no'); } };
+  assert.equal(readRun(bad), null);
+  assert.doesNotThrow(() => { writeRun(bad, { app: 'a', id: 'b', i: 0 }); clearRun(bad); writeRun(null, {}); clearRun(null); });
+});
+
+test('seen: umbrella’s marks when it has answered with them, the browser’s own when it has not', () => {
+  const store = memory({ [tourKey('core', 'rep-1', 'a@m.org')]: JSON.stringify({ outcome: 'finished' }) });
+  assert.equal(tourId('core', 'rep-2'), 'core:rep-2');
+  assert.equal(tourId(undefined, undefined), 'app:intro-1');
+  // umbrella answered: its tours are what count (this browser's mark is sent up by syncTours, below)
+  assert.equal(wasSeen({ tours: { 'core:rep-2': { o: 'finished' } }, store, app: 'core', id: 'rep-2', who: 'a@m.org' }), true);
+  assert.equal(wasSeen({ tours: {}, store, app: 'core', id: 'rep-1', who: 'a@m.org' }), false);
+  // umbrella didn't (an older one, or the request failed): the browser's
+  assert.equal(wasSeen({ tours: undefined, store, app: 'core', id: 'rep-1', who: 'a@m.org' }), true);
+  assert.equal(wasSeen({ tours: null, store, app: 'core', id: 'rep-1', who: 'someone@else.org' }), false);
+  assert.equal(wasSeen({ tours: [], store, app: 'core', id: 'rep-1', who: 'a@m.org' }), true, 'a list is not tours');
+  assert.equal(wasSeen({ app: 'core', id: 'rep-1' }), false);
+});
+
+test('replaces: someone who saw an old tour does not get the new one on its own', () => {
+  const tours = { 'core:rep-1': { o: 'skipped' } };
+  assert.equal(wasSeen({ tours, app: 'core', id: 'rep-2' }), false);
+  assert.equal(wasSeen({ tours, app: 'core', id: 'rep-2', replaces: ['rep-1'] }), true);
+  assert.equal(wasSeen({ tours, app: 'core', id: 'rep-2', replaces: ['lead-1'] }), false);
+  assert.equal(wasSeen({ tours: {}, app: 'umbrella', id: 'everyone-1', replaces: ['hub-1', 'email-settings-1'] }), false);
+  assert.equal(wasSeen({ tours: { 'umbrella:email-settings-1': {} }, app: 'umbrella', id: 'everyone-1', replaces: ['hub-1', 'email-settings-1'] }), true);
+  const store = memory({ [tourKey('core', 'rep-1', 'a@m.org')]: '{}' });
+  assert.equal(wasSeen({ store, app: 'core', id: 'rep-2', who: 'a@m.org', replaces: ['rep-1'] }), true, 'from the browser too');
+});
+
+test('the first time a browser meets umbrella, the marks it holds for this person are found, with their blocks', () => {
+  const store = memory({
+    [tourKey('core', 'rep-1', 'A@m.org')]: JSON.stringify({ outcome: 'skipped', at: '2026-12-10T10:00:00.000Z' }),
+    [tourKey('umbrella', 'hub-1', 'a@m.org')]: JSON.stringify({ outcome: 'finished', at: '2026-12-11T10:00:00.000Z' }),
+    [tourKey('core', 'rep-1', 'b@m.org')]: JSON.stringify({ outcome: 'finished' }),
+    'mammoth-tour-group:header:a@m.org': '2026-12-12T10:00:00.000Z',
+    'mammoth-tour-run': '{}',
+    'mammoth-theme': 'dark',
+    'ecomm:tour:intro-1:7': '1',
+  });
+  assert.deepEqual(localMarks(store, 'a@m.org'), {
+    'core:rep-1': { o: 'skipped', at: '2026-12-10T10:00:00.000Z' },
+    'umbrella:hub-1': { o: 'finished', at: '2026-12-11T10:00:00.000Z' },
+    header: { o: 'finished', at: '2026-12-12T10:00:00.000Z' },
+  });
+  assert.deepEqual(localMarks(store, ''), {});
+  assert.deepEqual(localMarks(null, 'a@m.org'), {});
+  assert.deepEqual(localMarks(memory({ [tourKey('Core App', 'x', 'a@m.org')]: '{}' }), 'a@m.org'), {}, 'a name umbrella would refuse is not sent');
+});
+
+test('outside a page the new calls do nothing and throw nothing', async () => {
+  assert.equal(await resumeTour([{ app: 'core', id: 'x', steps: [{ title: 'x' }] }]), 'none');
+  assert.equal(await syncTours({ who: 'a@m.org' }), false);
+  assert.equal(tourSeen({ app: 'core', id: 'rep-1', who: 'a@m.org' }), false);
+});
+
+test('the tour file keeps to the kit’s motion rule: it animates nothing, and has no timers but its own waiting', async () => {
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../public/tour.js', import.meta.url), 'utf8'));
+  assert.doesNotMatch(src, /@keyframes|transition\s*:|animation\s*:|\.animate\(|behavior:\s*'smooth'/);
 });
