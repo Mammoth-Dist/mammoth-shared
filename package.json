@@ -25,6 +25,8 @@
     "./relay": "./src/relay.js",
     "./colmenu": "./public/colmenu.js",
     "./mail": "./src/mail.js",
+    "./mailer": "./src/mailer.js",
+    "./header-helper": "./src/header-helper.js",
     "./theme": "./src/theme.js",
     "./info": "./src/info.js",
     "./info-tip": "./public/info.js",
