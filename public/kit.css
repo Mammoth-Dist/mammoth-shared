@@ -679,6 +679,80 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
   .m-detail .m-stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 
+/* ---------- Rail: a side list with search and groups that folds away (Jared, Dec 16; public/rail.js, docs/rail.md) ----------
+   core's customer list as a kit piece, used first by survey for a rep's shops. The app draws the shell and rail.js fills
+   the aside from data (a name, a small detail line, an optional tag, an optional done mark; groups with counts), with the
+   search, the keyboard and the folded state:
+     <div class="m-railed"><div class="m-railed__main">the open row's page</div><aside class="m-rail"></aside></div>
+   The rail is on the right, as core has it; .m-railed--left puts it on the left. It sticks below --m-rail-top (16px; an
+   app with a frozen bar sets more) and scrolls its list inside itself. Folding is the card's grow (--m-dur, sideways):
+   instant for reduced motion. Up to 720 px (a phone) it is the list page: a row opens its page (m-detail) in its place,
+   data-page on .m-railed says which one shows, and [data-rail-back] or Escape returns. No fold there, nothing sideways. */
+.m-railed { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; }
+.m-railed--left { grid-template-columns: auto minmax(0, 1fr); }
+.m-railed--left > .m-rail { order: -1; }
+.m-railed__main { min-width: 0; }
+.m-rail { position: sticky; top: var(--m-rail-top, 16px); box-sizing: border-box; display: flex; flex-direction: column; width: var(--m-rail-w, 300px);
+  max-height: calc(100vh - var(--m-rail-top, 16px) - 16px); max-height: calc(100dvh - var(--m-rail-top, 16px) - 16px);
+  overflow: hidden; background: var(--m-card); border: 1px solid var(--m-line); color: var(--m-body); transition: width var(--m-dur) var(--m-ease); }
+.m-rail--folded { width: 40px; min-height: 180px; }
+.m-rail__panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: calc(var(--m-rail-w, 300px) - 2px);
+  transition: opacity var(--m-dur-fast) var(--m-ease), visibility 0s linear 0s; }
+.m-rail--folded .m-rail__panel { visibility: hidden; opacity: 0; transition: opacity var(--m-dur-fast) var(--m-ease), visibility 0s linear var(--m-dur); }
+.m-rail__head { display: flex; align-items: center; gap: 8px; padding: 10px 6px 6px 12px; }
+.m-rail__count { font: 500 12px/1 var(--m-mono); color: var(--m-muted); font-variant-numeric: tabular-nums; }
+.m-rail__fold { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin-left: auto; cursor: pointer; color: var(--m-muted); }
+.m-rail__fold:hover { background: var(--m-sunken); color: var(--m-ink); }
+.m-rail__fold:focus-visible, .m-rail__strip:focus-visible { box-shadow: inset 0 0 0 2px var(--m-navy); }
+.m-railed--left .m-rail__fold svg, .m-railed--left .m-rail__arrow svg { transform: scaleX(-1); }
+.m-rail__tools { position: relative; padding: 2px 12px 10px; border-bottom: 1px solid var(--m-line); }
+.m-rail__search { display: block; width: 100%; }
+.m-rail__kbd { position: absolute; top: 50%; right: 22px; margin-top: -8px; padding: 0 5px; border: 1px solid var(--m-line); color: var(--m-muted); font: 500 11px/16px var(--m-mono); pointer-events: none; }
+.m-rail__search:focus ~ .m-rail__kbd, .m-rail__search:not(:placeholder-shown) ~ .m-rail__kbd { display: none; }
+.m-rail__list { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.m-rail__ghead { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: 8px; padding: 8px 12px 6px; background: var(--m-sunken); border-top: 1px solid var(--m-line); border-bottom: 1px solid var(--m-line);
+  font: 600 10.5px/1 var(--m-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+.m-rail__list > :first-child > .m-rail__ghead { border-top: 0; }
+.m-rail__gname { color: var(--m-ink); }
+.m-rail__gcount { font: 500 11px/1 var(--m-mono); letter-spacing: 0; }
+.m-rail__gmeta { margin-left: auto; font: 400 12px/1 var(--m-sans); letter-spacing: 0; text-transform: none; }
+.m-rail__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px 8px 9px; border-left: 3px solid transparent; border-bottom: 1px solid var(--m-line); cursor: pointer; color: var(--m-body); }
+.m-rail__row:hover { background: var(--m-sunken); }
+.m-rail__row:focus-visible { box-shadow: inset 0 0 0 2px var(--m-navy); }
+.m-rail__row[aria-current="true"] { border-left-color: var(--m-navy); background: var(--m-navy-tint); }
+.m-rail__row.m-just-added { animation: mJustAdded var(--m-dur-glow) ease-out 1; }   /* all: unset above would take the kit's own away */
+.m-rail__text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.m-rail__name { font: 600 13.5px/1.25 var(--m-sans); color: var(--m-ink); overflow-wrap: anywhere; }
+.m-rail__detail { font: 400 12px/1.35 var(--m-sans); color: var(--m-muted); overflow-wrap: anywhere; }
+.m-rail .m-tag { flex: none; padding: 0 6px; font-size: 11px; line-height: 1.6; }
+.m-rail__done { display: inline-flex; flex: none; width: 16px; height: 16px; color: var(--m-ok); }
+.m-rail__none { padding: 16px 12px; font: 400 13px/1.45 var(--m-sans); color: var(--m-muted); }
+/* folded: a slim strip with the list's name down it; pressing it opens the list again */
+.m-rail__strip { all: unset; box-sizing: border-box; position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; color: var(--m-muted);
+  visibility: hidden; opacity: 0; transition: opacity var(--m-dur-fast) var(--m-ease), visibility 0s linear var(--m-dur); }
+.m-rail--folded .m-rail__strip { visibility: visible; opacity: 1; transition-delay: 0s; }
+.m-rail__strip:hover { background: var(--m-sunken); color: var(--m-ink); }
+.m-rail__arrow { display: inline-flex; }
+.m-rail__stripname, .m-rail__strip .m-rail__count { writing-mode: vertical-rl; white-space: nowrap; }
+.m-rail__stripname { color: var(--m-ink); letter-spacing: .12em; }
+/* an iPad: a slimmer list, so the page keeps its room (fold it for more) */
+@media (max-width: 1024px) { .m-rail, .m-rail__panel { --m-rail-w: 260px; } }
+@media (max-width: 720px) {
+  .m-railed, .m-railed--left { display: block; }
+  .m-railed:not([data-page]) > .m-railed__main { display: none; }
+  .m-railed[data-page] > .m-rail { display: none; }
+  .m-rail, .m-rail--folded { position: static; width: auto; max-height: none; overflow: visible; transition: none; }
+  .m-rail__panel, .m-rail--folded .m-rail__panel { width: auto; visibility: visible; opacity: 1; transition: none; }
+  .m-rail__strip, .m-rail__fold { display: none; }
+  .m-rail__kbd { display: none; }
+  .m-rail__tools { position: sticky; top: 0; z-index: 2; background: var(--m-card); }
+  .m-rail__list { overflow: visible; }
+  .m-rail__ghead { position: static; }
+}
+@media (pointer: coarse) { .m-rail__row { min-height: 48px; } .m-rail__fold { width: 40px; height: 40px; } .m-rail__kbd { display: none; } }
+/* the back button on a row's page is for a phone: on a computer or an iPad the list is beside the page */
+@media (min-width: 721px) { .m-railed [data-rail-back] { display: none; } }
+
 /* touch: a finger needs a bigger target than a pointer, and iPhones zoom into a box whose text is under 16 px */
 @media (pointer: coarse) {
   .m-btn { min-height: 40px; } .m-btn--sm { min-height: 36px; }

@@ -25,7 +25,7 @@ One rule. For a device that asks (`prefers-reduced-motion: reduce`) the kit sets
 | # | Moment | Use | Does | Time |
 |---|---|---|---|---|
 | 1 | Just added or saved | `m-just-added` on the row, card or item; `mJustAdded(el)` adds it and scrolls it into view | navy tint and left bar, fades once | 1800 |
-| 2 | Card open or close | `.m-grow` wrapping ONE child, `.m-grow--open` (or `mGrow(el, open)`); `.m-caret` for the chevron | grows to its height, content fades; chevron turns 90 degrees | 200 both ways (caret 120) |
+| 2 | Card open or close | `.m-grow` wrapping ONE child, `.m-grow--open` (or `mGrow(el, open)`); `.m-caret` for the chevron; the side rail's fold is the same moment sideways (`.m-rail--folded`, docs/rail.md) | grows to its height, content fades; chevron turns 90 degrees | 200 both ways (caret 120) |
 | 3 | Menu, column menu, info tip | `.m-pop` on the menu (`.m-tip` and `.m-colmenu` have it already; the header's menus too) | fades in and settles 4 px; closing is instant | 120 |
 | 4 | Dialog or drawer | `.m-dialog` (already), `<dialog class="m-drawer">` | dialog fades and rises 8 px; drawer slides 24 px from the right; the dim fades; closing instant | 200 |
 | 5 | A row's own page | `.m-detail--in` when the page opens; `.m-detail--back` on the list when it returns | slides in 24 px from the right / the list from the left | 200 |

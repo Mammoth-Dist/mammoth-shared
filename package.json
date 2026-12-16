@@ -1,6 +1,6 @@
 {
   "name": "@mammoth/shared",
-  "version": "1.0.36",
+  "version": "1.0.37",
   "description": "What every Mammoth app shares: the one sign-in, marks and icons, colours and scales, number and date rules, the email kit, and the header (served from umbrella).",
   "type": "module",
   "private": true,
@@ -30,6 +30,8 @@
     "./info-tip": "./public/info.js",
     "./tour": "./public/tour.js",
     "./motion": "./public/motion.js",
+    "./rail": "./src/rail.js",
+    "./rail-ui": "./public/rail.js",
     "./tokens.css": "./public/tokens.css"
   },
   "files": [

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rail demo - the kit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../public/kit.css">
+<style>
+/* the demo's own layout only: kit classes and --m- variables, no colour of its own */
+body { margin: 0; background: var(--m-page); color: var(--m-body); font: 400 14px/1.45 var(--m-sans); }
+[hidden] { display: none !important; }
+main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 20px; padding: 10px 14px; border: 1px solid var(--m-line); background: var(--m-sunken); }
+.demo-bar label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.demo-bar .grow { flex: 1; }
+.demo-body { display: flex; flex-direction: column; gap: 16px; }
+.demo-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.demo-note { margin: 0; color: var(--m-muted); font-size: 13px; }
+.demo-keys { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; color: var(--m-muted); font-size: 12.5px; }
+.demo-keys kbd { padding: 0 5px; border: 1px solid var(--m-line); color: var(--m-ink); font: 500 11px/16px var(--m-mono); }
+</style>
+</head>
+<body>
+<mammoth-header app="survey" page="rail demo" umbrella="http://127.0.0.1:1/no-umbrella-here"></mammoth-header>
+<main>
+  <div class="m-set__head"><h1 class="m-set__title">rail</h1><span class="m-tag m-tag--navy">for review</span></div>
+  <p class="m-set__lede">core's customer list as a kit piece: search, groups with counts, the open row marked, the keyboard, and a fold that is remembered. Made-up shops, in order of 6-month revenue.</p>
+
+  <div class="demo-bar" role="group" aria-label="Demo settings">
+    <label><button type="button" class="m-switch" id="groups" role="switch" aria-checked="false" aria-label="Group by tier"></button> Group by tier</label>
+    <label><button type="button" class="m-switch" id="left" role="switch" aria-checked="false" aria-label="Rail on the left"></button> Rail on the left</label>
+    <label><button type="button" class="m-switch" id="rm" role="switch" aria-checked="false" aria-label="Simulate reduced motion"></button> Simulate reduced motion</label>
+    <span class="m-levels" role="group" aria-label="Theme"><button type="button" data-theme-set="light" aria-pressed="true">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></span>
+    <span class="grow"></span>
+    <span id="state" class="m-tag m-tag--state"></span>
+  </div>
+
+  <div class="m-railed" id="railed">
+    <div class="m-railed__main" id="page"></div>
+    <aside class="m-rail" id="rail"></aside>
+  </div>
+</main>
+
+<script type="module">
+import '../public/header.js';
+import { railMount } from '../public/rail.js';
+import { mReduced } from '../public/motion.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement, q = new URLSearchParams(location.search);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// made-up shops, highest 6-month revenue first, each with its tier
+const NAMES = ['Green Leaf', 'Sunset Dispensary', 'High Tide', 'The Roots', 'Coastal Collective', 'Ojai Wellness', 'Canyon Cannabis', 'Mission Greens', 'Pacific Remedy', 'Harbor Herb', 'Oak & Ember', 'Lotus Garden', 'Verde Market', 'Sierra Smoke', 'Blue Door', 'Casa Flora', 'Eastside Leaf', 'Golden Hour', 'Highland Supply', 'Juniper', 'Kindred', 'Lighthouse', 'Moonrise', 'North Shore Naturals', 'Old Town Botanical', 'Palm Court', 'Quiet Pines', 'Redwood Reserve', 'Salt & Sage', 'Tidepool', 'Union Collective', 'Valley Bloom', 'West End Wellness', 'Yucca', 'Zephyr'];
+const CITIES = ['Ventura', 'Oxnard', 'Santa Barbara', 'Goleta', 'Ojai', 'Camarillo', 'Thousand Oaks', 'Simi Valley', 'Carpinteria', 'Port Hueneme', 'Santa Paula'];
+const TIERS = ['C4', 'C4', 'C4', 'C3', 'C3', 'C3', 'C3', 'C2', 'C2', 'C2', 'C2', 'C2', 'C1'];
+const shops = NAMES.map((name, i) => ({ id: `10${String(i + 1).padStart(2, '0')}`, name, city: CITIES[(i * 5) % CITIES.length], tier: TIERS[Math.min(TIERS.length - 1, Math.floor(i / 2.7))],
+  revenue: Math.round(184000 / (1 + i * 0.28)), answered: i % 7 === 0 ? 8 : i % 3 === 0 ? 3 : i % 5 === 0 ? 5 : 0, last: `2026-12-${String(1 + (i % 14)).padStart(2, '0')}` }));
+const QS = 8;
+let current = shops[0].id, groupsOn = false, rail = null;
+const done = (s) => s.answered >= QS;
+const items = () => shops.map((s) => ({ id: s.id, name: s.name, detail: `${s.city}, ${done(s) ? 'all' : s.answered ? `${s.answered} of ${QS}` : 'none'} answered`, tag: { text: s.tier, tone: s.tier === 'C4' || s.tier === 'C3' ? 'navy' : 'state' },
+  done: done(s), group: groupsOn ? s.tier : null, keys: s.id }));
+
+function drawPage() {
+  const s = shops.find((x) => x.id === current);
+  $('#page').innerHTML = `<div class="m-detail">
+    <button type="button" class="m-detail__back" data-rail-back>shops</button>
+    <div><span class="m-label">${esc(s.tier)} shop</span><h2 class="m-detail__title">${esc(s.name)}</h2><div class="m-detail__sub">${esc(s.city)} &middot; <span class="m-figure">${esc(s.id)}</span></div></div>
+    <div class="m-stats" style="--n: 3">
+      <div class="m-stat"><div class="m-stat__value">$${s.revenue.toLocaleString('en-US')}</div><div class="m-stat__label">6-month revenue</div></div>
+      <div class="m-stat"><div class="m-stat__value">${s.answered}<span class="m-stat__sub"> of ${QS}</span></div><div class="m-stat__label">answered</div></div>
+      <div class="m-stat"><div class="m-stat__value is-quiet">${esc(s.last)}</div><div class="m-stat__label">last order</div></div>
+    </div>
+    <section class="m-card"><div class="demo-body">
+      <p class="demo-note">${done(s) ? 'Every question is answered.' : 'Answering saves as you go. This button stands in for the last answer.'}</p>
+      <div class="demo-line"><button type="button" class="m-btn m-btn--primary" id="finish">${done(s) ? 'Mark not done' : 'Answer the last question'}</button></div>
+      <ul class="demo-keys" aria-label="Keyboard"><li><kbd>/</kbd> search</li><li><kbd>&darr;</kbd> <kbd>&uarr;</kbd> move</li><li><kbd>Enter</kbd> open</li><li><kbd>Esc</kbd> clear</li></ul>
+    </div></section>
+  </div>`;
+  $('#finish').addEventListener('click', () => { s.answered = done(s) ? 3 : QS; drawPage(); rail.set({ items: items() }); if (done(s)) rail.justAdded(s.id); });
+}
+
+function mount(page) {
+  rail = railMount($('#rail'), { app: 'rail-demo', title: 'shops', noun: ['shop', 'shops'], items: items(), current, page,
+    groupOrder: ['C4', 'C3', 'C2', 'C1'], groupMeta: (g, rows) => { const n = rows.filter((r) => r.done).length; return n ? `${n} done` : ''; },
+    onOpen: (it) => { current = it.id; drawPage(); rail.set({ current }); window.scrollTo(0, 0); }, folded: q.get('folded') === '1' });
+}
+
+// the demo's own settings
+const setSwitch = (el, on) => el.setAttribute('aria-checked', String(on));
+function status() { $('#state').textContent = mReduced() ? 'Reduced motion' : 'Motion on'; $('#state').className = `m-tag ${mReduced() ? 'm-tag--late' : 'm-tag--state'}`; }
+$('#groups').addEventListener('click', (e) => { groupsOn = e.currentTarget.getAttribute('aria-checked') !== 'true'; setSwitch(e.currentTarget, groupsOn); rail.set({ items: items() }); });
+$('#left').addEventListener('click', (e) => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true'; setSwitch(e.currentTarget, on); $('#railed').classList.toggle('m-railed--left', on); });
+$('#rm').addEventListener('click', (e) => { const on = root.dataset.motion !== 'reduce'; if (on) root.dataset.motion = 'reduce'; else root.removeAttribute('data-motion'); setSwitch(e.currentTarget, on); status(); });
+function setTheme(t) { root.dataset.theme = t; $$('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === t))); }
+$$('[data-theme-set]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.themeSet)));
+
+if (q.get('theme')) setTheme(q.get('theme'));
+if (q.get('groups') === '1') { groupsOn = true; setSwitch($('#groups'), true); }
+if (q.get('left') === '1') { $('#railed').classList.add('m-railed--left'); setSwitch($('#left'), true); }
+if (q.get('motion') === 'reduce') { root.dataset.motion = 'reduce'; setSwitch($('#rm'), true); }
+if (q.get('current')) current = q.get('current');
+status();
+drawPage();
+mount(q.get('page') === '1');
+</script>
+</body>
+</html>
