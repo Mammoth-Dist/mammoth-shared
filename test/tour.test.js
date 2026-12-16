@@ -137,6 +137,8 @@ test('an address route is read off where the page is', () => {
   assert.equal(atAddress('/settings/email', at), false);
   assert.equal(atAddress('/settings/people?app=core', at), true);
   assert.equal(atAddress('/settings/people?app=build', at), false);
+  assert.equal(atAddress('/?apps', { pathname: '/', search: '?apps&from=core', hash: '' }), true, 'a query part it names is there; others do not matter');
+  assert.equal(atAddress('/?apps', { pathname: '/', search: '', hash: '' }), false);
   assert.equal(atAddress('#x', at), true);
   assert.equal(atAddress('#y', at), false);
   assert.equal(atAddress('/', { pathname: '/', search: '', hash: '' }), true);

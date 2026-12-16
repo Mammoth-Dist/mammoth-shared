@@ -132,14 +132,16 @@ export function sameRoute(a, b) {
   return ka.length === kb.length && ka.every((k) => sameRoute(a[k], b[k]));
 }
 
-/** is the page at this address-route ('/settings/people', '/p?app=core', '#team')? loc: { pathname, search, hash } */
+/** is the page at this address-route ('/settings/people', '/?apps', '/p?app=core', '#team')? loc: { pathname, search, hash }.
+ *  The path is the same ignoring a last slash; every query part the route names is there (others don't matter). */
 export function atAddress(route, loc) {
   if (typeof route !== 'string' || !loc) return false;
   if (route[0] === '#') return loc.hash === route;
   if (route[0] !== '/') return false;
   const m = route.match(/^([^?#]*)(\?[^#]*)?(#.*)?$/);
   const same = (x, y) => (x.replace(/\/+$/, '') || '/') === (y.replace(/\/+$/, '') || '/');
-  return same(m[1], loc.pathname || '/') && (!m[2] || m[2] === loc.search) && (!m[3] || m[3] === loc.hash);
+  const has = (want, have) => { const w = new URLSearchParams(want), h = new URLSearchParams(have || ''); return [...w].every(([k, v]) => h.has(k) && h.get(k) === v); };
+  return same(m[1], loc.pathname || '/') && (!m[2] || has(m[2], loc.search)) && (!m[3] || m[3] === loc.hash);
 }
 
 /** 'host >>> inner >>> deeper': each part looked up inside the shadow root of the one before */
