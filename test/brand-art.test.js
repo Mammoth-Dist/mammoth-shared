@@ -81,6 +81,7 @@ test('the eyebrow: the mark, the full name, a qualifier; the label\'s capitals c
   assert.match(e, /^<span class="m-eyebrow"><span class="m-art m-art--mark">.*<\/span><span class="m-eyebrow__name">Almora Farm<\/span><span class="m-eyebrow__q">tier 1<\/span><\/span>$/);
   assert.match(brandEyebrow('AF', { block: true }), /^<span class="m-eyebrow m-eyebrow--block">/);
   assert.doesNotMatch(brandEyebrow('AF'), /m-eyebrow__q/);
+  assert.match(brandEyebrow('AF', { className: 'eyebrow "x' }), /^<span class="m-eyebrow eyebrow &quot;x">/);
 });
 
 test('no mark, no cut-down one: the name alone, as with a brand that has only a logo', () => {

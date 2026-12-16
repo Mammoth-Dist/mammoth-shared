@@ -855,7 +855,7 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 /* Brand art (Dec 16, public/brand-art.js, docs/brand-art.md): a brand's mark or logo as umbrella serves it, and build's eyebrow.
    brandArt() draws the light and the dark picture and this shows the one for the theme (the media query is the system's, the
    attribute the account menu's pick); a brand with one picture only has it on a chip where it would not read (the chip is --m-ink:
-   white in the dark theme, black in the light). An eyebrow is the label's look (E2) with the 14 px mark in front. */
+   white in the dark theme, black in the light). An eyebrow is the label's look (E2) in the accent (navy, as build's and core's are) with the 14 px mark in front. */
 .m-art { display: inline-flex; align-items: center; flex: none; vertical-align: -3px; line-height: 0; }
 .m-art__i { display: block; flex: none; max-width: none; object-fit: contain; }
 .m-art--logo .m-art__i { width: auto; }
@@ -872,7 +872,7 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .m-art--chip-l { background: var(--m-ink); padding: 2px; } }
 .m-art--broken { display: none; }
 .m-art__name { margin-left: 6px; }
-.m-eyebrow { font-family: var(--m-mono); font-weight: 400; font-size: 11px; line-height: 1.3; letter-spacing: .14em; text-transform: uppercase; color: var(--m-muted); overflow-wrap: anywhere; }
+.m-eyebrow { font-family: var(--m-mono); font-weight: 400; font-size: 11px; line-height: 1.3; letter-spacing: .14em; text-transform: uppercase; color: var(--m-navy); overflow-wrap: anywhere; }
 .m-eyebrow--block { display: block; }
 .m-eyebrow .m-art { margin-right: 6px; }
 .m-eyebrow__q::before { content: "\00b7"; margin: 0 .6em; }

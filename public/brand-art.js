@@ -120,12 +120,14 @@ export function brandArt(x, { kind = 'mark', size, theme = 'auto', name = false 
  *   name       the full name to say when the manifest does not know the brand (before it has come, umbrella down)
  *   size       the mark's px (default 14)
  *   block      true: its own line (display: block), as over a title
+ *   className  more classes for the span, for an app's own spacing (escaped)
  */
-export function brandEyebrow(x, { qualifier = '', name, size = 14, block = false } = {}) {
+export function brandEyebrow(x, { qualifier = '', name, size = 14, block = false, className = '' } = {}) {
   const full = brandName(x, name);
   const mark = brandArt(x, { kind: 'mark', size });
   const q = String(qualifier ?? '').trim();
-  return `<span class="m-eyebrow${block ? ' m-eyebrow--block' : ''}">${mark}<span class="m-eyebrow__name">${esc(full)}</span>${q ? `<span class="m-eyebrow__q">${esc(q)}</span>` : ''}</span>`;
+  const extra = String(className || '').trim();
+  return `<span class="m-eyebrow${block ? ' m-eyebrow--block' : ''}${extra ? ` ${esc(extra)}` : ''}">${mark}<span class="m-eyebrow__name">${esc(full)}</span>${q ? `<span class="m-eyebrow__q">${esc(q)}</span>` : ''}</span>`;
 }
 
 // a picture that does not load (signed out, umbrella down) is taken away, never a broken-image box. One listener on the

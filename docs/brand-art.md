@@ -30,7 +30,7 @@ kit?.brandEyebrow('HH', { qualifier: '3 codes', name: 'Heavy Hitters' });
 | `brandName(x, fallback)` | the full name: the manifest's, else `fallback`, else `x` |
 | `brandHas(x, 'mark' \| 'logo')` | is there a picture of that kind |
 | `brandArt(x, { kind, size, theme, name })` | the picture as markup, `''` where there is none |
-| `brandEyebrow(x, { qualifier, name, size, block })` | build's eyebrow, as markup |
+| `brandEyebrow(x, { qualifier, name, size, block, className })` | build's eyebrow, as markup |
 | `brandKey(text)` | lower case, letters and digits: how brands are matched |
 
 `x` is the **Acumatica brand code** (`HH`, `AF`, `PB`) or the brand's name as ecomm and leads have it ("Heavy Hitters"): found by
@@ -42,7 +42,7 @@ build's `BRAND_CODES` (server/umbrella-brand-art.mjs). There is no "also known a
   always that. A brand with only one picture shows it on a chip (`m-art--chip-d`, `-l`) where it would not read. `name: true` puts the
   name beside a logo, unless the logo spells it (`spells`: the logo alone); with no logo it is the name alone. A mark is decorative
   (`alt=""`); a logo on its own says the name.
-- **`brandEyebrow`**: the label's look (mono, capitals, `.14em`) with the 14 px mark in front, then the full name, then the
+- **`brandEyebrow`**: the label's look (mono, capitals, `.14em`, in the accent navy as build's and core's eyebrows are) with the 14 px mark in front, then the full name, then the
   qualifier after a dot. `block: true` for its own line over a title. Pass `name` so a brand the manifest does not know yet (or
   umbrella is down) still says its full name.
 - **No mark, no cut-down one** (Jared, Dec 16): a brand without a mark shows its name alone in the same look. A mark build cut out of a
