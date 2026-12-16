@@ -61,16 +61,16 @@ Set attributes whenever suits the app: changes made together are drawn once, and
 
 ## The tour
 
-`/kit/v1/tour.js` is the tour every app uses: the page dimmed except for what a step shows, and a black card beside it with Back, Next and Skip tour. An app keeps its steps as data and opens it from the menu's Take the tour (`mammoth:tour`), and once on its own:
+`/kit/v1/tour.js` is the tour every app uses: the page dimmed except for what a step shows, and a black card beside it with Back, Next and Skip tour. One tour per role per app, walking across that role's screens. An app keeps its steps as data and opens it from the menu's Take the tour (`mammoth:tour`), and once on its own:
 
 ```js
-const { startTour, autoTour } = await import(`${umbrella}/kit/v1/tour.js`);
-const tour = { app: 'spiff', id: 'rep-1', steps: [{ title: 'welcome to spiff', body: 'Your spiff this month.' }, { at: '.hero', title: 'your orders', body: 'Orders this month.' }] };
+const { startTour, autoTour, headerSteps } = await import(`${umbrella}/kit/v1/tour.js`);
+const tour = { app: 'spiff', id: 'rep-2', steps: [{ title: 'welcome to spiff', body: 'Your spiff this month.' }, { at: '.hero', title: 'your orders', body: 'Orders this month.' }, ...headerSteps()] };
 header.addEventListener('mammoth:tour', () => startTour({ ...tour, from: 'menu' }));
-autoTour(tour);   // once per person, app and tour
+autoTour(tour);   // once per person, app and tour; call it on every screen's boot
 ```
 
-A step: `at` (a selector, a list, or a function; `'mammoth-header >>> [data-act="account"]'` reaches into the header), `title`, `body` (one or two short sentences), and optionally `before` (switch screens first), `leave`, `optional` and `when(ctx)`. `words` translates the buttons. An app that keeps who has seen it on its own server passes `seen` to `autoTour` and saves in `onEnd(outcome, step)`. On a phone (720 px and under) the card docks full width to the bottom of the window, or the top when the step points low down. Nothing in it animates.
+A step: `at` (a selector, a list, or a function; `'mammoth-header >>> [data-act="account"]'` reaches into the header), `title`, `body` (one or two short sentences), and optionally `route` (where it lives; the kit calls `go(route)`, or loads the page), `screen` (a label for the count), `group`, `role` (`'admin'` for admin-only steps), `before`, `leave`, `optional` and `when(ctx)`. `words` translates the buttons; `replaces` names older tour ids; `startAt` opens partway. A run survives a page load (it resumes on the next page's `autoTour`), and seen is kept per person in umbrella (`/api/me` `tours`, `PUT /api/me/tours`), with the browser's own mark as the fallback. On a phone (720 px and under) the card docks full width to the bottom of the window, or the top when the step points low down. Nothing in it animates. Everything is in `docs/tours.md`.
 
 ## Tests
 
