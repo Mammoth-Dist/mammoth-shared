@@ -26,7 +26,7 @@
 //   autoTour(tour);   // once per person, app and tour, then never on its own again. Call it on EVERY screen's boot.
 // Options on startTour and autoTour: app, id, steps, who, words, from ('menu' | 'auto'), ctx, onStep, onEnd,
 //   go(route), isAt(route)   the app's way to show a route, and how it knows it is there (else the last route it went to)
-//   startAt                  the step to open on (after filtering)
+//   startAt                  the step to open on (after filtering); reached: the blocks already shown, for a run picked up after a page load
 //   replaces: ['rep-1']      older ids; someone who has seen one does not get this one on their own
 //   viewing                  true (or a function) while someone is viewed as: the tour runs, and nothing is saved
 // The same are on window.mammothTour, for a page that loads this with a script tag.
@@ -434,11 +434,11 @@ export function startTour(opts = {}) {
   let i = start, target = null, busy = false, raf = 0, done = false, resolve, left = -1, safe = 0, loading = false, went = false;
   let arrivedNow = !!opts.arrived;   // the page just loaded to show step `start`: it is there, whatever its address says
   let here = arrivedNow ? routeAt(steps, start) : undefined;   // the last route the kit went to
-  const reached = new Set();   // the blocks a step of which was shown: seen once the tour ends
+  const reached = new Set(Array.isArray(opts.reached) ? opts.reached : []);   // the blocks a step of which was shown (before a page load too): seen once the tour ends
   const finished = new Promise((res) => { resolve = res; });
   const shown = () => steps[i];
   const store = runStore();
-  const saveRun = (at, extra = {}) => { if (!isViewing(opts)) writeRun(store, { app: opts.app, id, i: at, n: steps.length, route: routeAt(steps, at), from: opts.from || '', who: who0, ...extra }); };
+  const saveRun = (at, extra = {}) => { if (!isViewing(opts)) writeRun(store, { app: opts.app, id, i: at, n: steps.length, route: routeAt(steps, at), from: opts.from || '', who: who0, groups: [...reached], ...extra }); };
   // the step shown is being left: what its before opened is closed
   const leave = async () => { if (left === i) return; left = i; const s = steps[i]; if (typeof s?.leave === 'function') { try { await s.leave(); } catch { /* the app's to mind */ } } };
 
@@ -599,7 +599,7 @@ function pickUp(opts, who) {
   if (run.app !== opts.app || run.id !== id) return null;
   const n = tourSteps(opts.steps, ctxFor(opts)).filter((s) => run.from === 'menu' || !s.group || !groupSeen(s.group, who)).length;
   if (!runMatches(run, { app: opts.app, id, who, n })) { clearRun(store); return null; }
-  return { ...opts, who, from: run.from || undefined, startAt: run.i, arrived: run.nav === run.i || undefined };
+  return { ...opts, who, from: run.from || undefined, startAt: run.i, arrived: run.nav === run.i || undefined, reached: Array.isArray(run.groups) ? run.groups : [] };
 }
 
 /**

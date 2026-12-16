@@ -170,9 +170,10 @@ test('the header block: five steps in one place, each in the header, each in the
 test('where a run has got to is kept for 30 minutes, for that app, tour, person and number of steps', () => {
   const store = memory(), t0 = 1_000_000;
   assert.equal(readRun(store, t0), null);
-  writeRun(store, { app: 'umbrella', id: 'everyone-1', i: 4, n: 11, route: '/email-settings', from: 'auto', who: 'a@m.org' }, t0);
+  writeRun(store, { app: 'umbrella', id: 'everyone-1', i: 4, n: 11, route: '/email-settings', from: 'auto', who: 'a@m.org', groups: ['header'] }, t0);
   const run = readRun(store, t0 + 60_000);
   assert.deepEqual([run.app, run.id, run.i, run.n, run.from, run.t], ['umbrella', 'everyone-1', 4, 11, 'auto', t0]);
+  assert.deepEqual(run.groups, ['header'], 'the blocks shown so far go with it: the header is marked seen when the tour ends on another page');
   assert.equal(readRun(store, t0 + 30 * 60 * 1000 + 1), null, 'ignored after 30 minutes');
   assert.ok(readRun(store, t0 + 29 * 60 * 1000));
   assert.equal(readRun(store, t0 - 5 * 60 * 1000), null, 'a clock set back is not trusted');
