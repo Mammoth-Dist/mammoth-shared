@@ -160,7 +160,9 @@ export function encodeView(view, { plain = [] } = {}) {
  */
 export function parseView(hash) {
   const h = String(hash ?? '').replace(/^#/, '');
-  if (!h || h.length > LIMITS.hash || !h.includes('=')) return null;
+  // a route with words after it (survey's `#c/C1&c=12`, a comment's thread; core's `#team&c=12`) is the app's own address, not a link:
+  // a link starts with a word (`at=...`)
+  if (!h || h.length > LIMITS.hash || !h.split('&')[0].includes('=')) return null;
   let p;
   try { p = new URLSearchParams(h); } catch { return null; }
   const raw = { f: [], x: {} }, tables = {};

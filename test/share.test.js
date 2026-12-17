@@ -34,6 +34,12 @@ test('parseView: no words is null; build\'s older addresses (plus for a space, i
   assert.deepEqual(parseView('#at=a&x.card=kpi-3').x, { card: 'kpi-3' });
   // a hash with none of the kit's words is not a link (build's #tour=builder, a stray #utm=1)
   assert.equal(parseView('#tour=builder'), null);
+  // a route with words after it (a comment's thread on a hash-route app) is the app's own address
+  assert.equal(parseView('#c/C1&c=12'), null);
+  assert.equal(parseView('#rep/devin.park%40mammoth.org/c/C9&c=3'), null);
+  assert.equal(parseView('#team&c=12'), null);
+  assert.equal(isShareHash('#c/C1&c=12'), false);
+  assert.equal(parseView('#at=team&c=12').c, '12');
   assert.equal(parseView('#utm=1&sel=line:a'), null);
   assert.equal(parseView('#x.card=kpi-3').x.card, 'kpi-3');
   // an app's own words may be written bare
