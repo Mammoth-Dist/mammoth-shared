@@ -1,5 +1,5 @@
-// Brand logos and marks in every app (Dec 16; docs/brand-art.md, audits/brand-art.md): build's art, set in umbrella's
-// Settings > build > Brand logos, kept and served by umbrella, drawn here.
+// Brand logos and marks in every app (Dec 16; docs/brand-art.md, audits/brand-art.md): set in umbrella's Settings > Brands
+// (Dec 17; they were build's until then), kept and served by umbrella, drawn here.
 //
 //   brandArtLoad()                       asks umbrella once a page (GET /api/brands, the session cookie) and tells the page
 //                                        with a `mammoth:brand-art` event on window when it has the answer
@@ -7,8 +7,8 @@
 //   brandEyebrow(code, { qualifier, name })       build's eyebrow: [14 px mark] FULL NAME  . qualifier, in the label style
 //   brandOf(code), brandHas(code, kind), brandName(code, fallback), brandKey(text)
 //
-// `code` is the Acumatica brand code (HH, AF, PB), or the brand's name as ecomm and leads have it ("Heavy Hitters"): a brand
-// is found by its code or its name, not minding case or punctuation (brandKey). With no art, no mark: the name alone in
+// `code` is the brand's name as the products table has it ("Heavy Hitters", "Papa's Select"), or its code (heavyhitters): a brand
+// is found by either, not minding case or punctuation (brandKey). With no art, no mark: the name alone in
 // the label style (Jared, Dec 16: no cut-down marks), and the same before the manifest has come, or if umbrella is down.
 //
 // Self-contained (imports nothing), like info.js, and safe to import in node (nothing touches the page until it is asked
