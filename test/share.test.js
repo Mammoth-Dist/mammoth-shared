@@ -339,3 +339,16 @@ test('bindShare plain: an app\'s own words are written bare in the copied addres
   await shareLink(bar, { note() {}, win, doc, nav: { clipboard: { writeText: async (t) => copied.push(t) } } });
   assert.deepEqual(copied, ['https://build.woolyai.org/#at=kpi&b=hh&card=hh-slow&sel=line:a']);
 });
+
+test('build\'s own addresses read through the kit and write back the same words', () => {
+  const plain = ['sel', 'line', 'card', 'promo', 'ptab', 'cfg', 'issue', 'item'];
+  const pairs = (h) => [...new URLSearchParams(h.slice(1)).entries()].map(([k, v]) => `${k}=${v}`).sort().join('&');
+  for (const h of [
+    '#at=items&b=hh&sel=line%3Ahh-slow&tab=supply&m=Sep+2026&win=6~Jan+26~Jun+26&view=table&q=green+leaf&f=tier%3A1&f=type%3AFlower',
+    '#at=kpi&b=hh&card=hh-slow&line=a%3Ab&sort=name&win=custom~Jan+19~Feb+19',
+    '#at=promos&promo=ev-12&ptab=rules&c=st9',
+    '#at=config&cfg=supply',
+    '#at=issues&issue=ex%2F7&c=abc',
+    '#at=build&item=1042&c=th1&f=status%3AShort',
+  ]) assert.equal(pairs(encodeView(parseView(h), { plain })), pairs(h), h);
+});
