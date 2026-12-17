@@ -4,7 +4,8 @@ Set once in umbrella Settings > Brands, a general page of Settings (Sales Ops, t
 logo and square mark, light and dark, with the image field (a logo 72 px high, a mark 96 px square). umbrella keeps them in its own
 table (`umbrella.brands`, one row a brand, keyed by the products table's brand name) and serves them; `public/brand-art.js` draws them.
 No app reads Snowflake or build for them. (Until Dec 17 they were build's, at Settings > build > Brand logos, and umbrella asked build;
-for the move umbrella still asks build's `GET /api/umbrella/brand-art` for a brand that has no pictures of its own yet.)
+for the move, the first time umbrella reads them it copies build's `GET /api/umbrella/brand-art` into its own table, once, for each brand
+whose pictures were never set or cleared on Settings > Brands: no button, and a logo someone takes away stays away.)
 
 ```
 umbrella  Settings > Brands                (Sales Ops, admins)       the brand list, names, Acumatica code, logos and marks; umbrella.brands
