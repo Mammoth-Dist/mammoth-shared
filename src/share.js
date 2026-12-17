@@ -325,6 +325,12 @@ export function pinTo(pin, { doc, win, wait = 4000 } = {}) {
 /* ---------- the page's half ---------- */
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// the toast is the header's (window.mammoth.note): a page that opens a link as it boots may be ahead of header.js, so wait for it
+async function tell(text, win, wait = 5000) {
+  const t0 = Date.now();
+  while (!win.mammoth?.note) { if (Date.now() - t0 >= wait) return; await sleep(100); }
+  win.mammoth.note(text, { tone: 'navy' });
+}
 // the kit's tables (public/tables.js, window.mammoth.tables.apply) are drawn after the page: tried again until each is there
 async function applyTables(map, win, lost, wait = 4000) {
   const t0 = Date.now();
@@ -388,7 +394,7 @@ export function bindShare({ read, apply, said, plain, tables = true, tidy = true
     // the words are for opening, not for keeping: gone from the address, unless the app has written its own there
     if (tidy && win.location.hash === stamp) win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search);
     const said_ = lostSaid(lost);
-    if (said_) win.mammoth?.note?.(said_, { tone: 'navy' });
+    if (said_) await tell(said_, win);
   };
   const changed = () => { if (parseView(win.location.hash)) open(); };
   win.addEventListener?.('hashchange', changed);
