@@ -62,6 +62,10 @@ Call it after the first screen is drawn. `apply` may return a list of what it le
 4. Computed at the click, not kept in the address.
 5. Untrusted input. The page keeps no state from a link it did not check.
 
+## One spot, for the right-click menu (1.0.44)
+
+`docs/context-menu.md`'s Copy link and Open in new tab ask for the address of **one element**, not of the page. `shareLink(bar, { target })` and `shareAddress(bar, { target })` (`src/share.js`) take `target = { rec?, open?, pin? }`: the same `mammoth:share` event goes to the page with `detail.target`, and `bindShare` composes the view with `viewForTarget(pageView, target)`: a record (`rec`, `open`) is named alone (no filters, tab or search of this screen, so the link opens that record the way a person arriving would see it); a `pin` keeps the page's own view and adds the pin. The copy, the honest "Link copied", the by-hand fallback and the one "left out" toast are the link icon's; an app's `read` is not called for a record. Nothing changes for an app that does not mark spots.
+
 ## What the kit does
 
 - **The icon** (`shareLink`): sends `mammoth:share` on the header with `detail = { view, url, said, wait }`; waits for whatever a page pushed on `wait`; builds the address (`shareUrl`: this page's path and query, the view's words after `#`, or the page's own `#` where the view has none); cleans it (`cleanShare`: this site only, https or the dev host, nothing in `STRIP`, 4,000 characters); copies it. A page that never answers gets today's behaviour, cleaned.

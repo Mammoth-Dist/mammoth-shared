@@ -163,3 +163,9 @@ test('what umbrella copies: public/rail.js imports only files the kit has, and t
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.exports['./rail'], './src/rail.js'); assert.equal(pkg.exports['./rail-ui'], './public/rail.js');
 });
+
+test('a row may carry its record (rec), which is the row\'s data-rec: the right-click menu\'s Copy link and Add a comment find it there', () => {
+  assert.match(rowHtml(railItem({ id: '1001', name: 'Green Leaf', rec: 'store:C1001' })), /<button type="button" class="m-rail__row" data-id="1001" data-rec="store:C1001" tabindex="-1">/);
+  assert.doesNotMatch(rowHtml(railItem({ id: '1001', name: 'Green Leaf' })), /data-rec/);
+  assert.match(rowHtml(railItem({ id: '1', name: 'x', rec: 'store:"><b>' })), /data-rec="store:&quot;&gt;&lt;b&gt;"/, 'escaped');
+});

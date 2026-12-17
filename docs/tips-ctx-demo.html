@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tooltips and the right-click menu - the kit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../public/kit.css">
+<style>
+/* the demo's own layout only: kit classes and --m- variables. .old-title redraws the browser's own tooltip as a browser draws it
+   (the real one is the operating system's and cannot be seen in a screenshot), so it can sit beside the card. */
+body { margin: 0; background: var(--m-page); color: var(--m-body); font: 400 14px/1.45 var(--m-sans); }
+[hidden] { display: none !important; }
+main { box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 20px; padding: 10px 14px; border: 1px solid var(--m-line); background: var(--m-sunken); }
+.demo-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.demo-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.demo-head { margin: 0 0 6px; } .demo-head h2 { margin: 0; }
+.demo-what { margin: 0 0 14px; color: var(--m-muted); font-size: 13px; } .demo-what b { color: var(--m-ink); font-weight: 600; }
+.demo-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px 24px; }
+.demo-pair > div > .m-label { display: block; margin: 0 0 8px; }
+.demo-case--live > :not(.m-label) { margin-top: 44px; }   /* room above the button for the card */
+.demo-case { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 0 6px; min-height: 96px; }
+.demo-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.old-title { box-sizing: border-box; width: max-content; max-width: 280px; padding: 2px 6px; background: #f1f1f1; color: #222; border: 1px solid #767676; font: 400 12px/1.3 system-ui, "Segoe UI", sans-serif; white-space: pre-line; }
+:root[data-theme="dark"] .old-title { background: #2b2b2b; color: #eee; border-color: #8a8a8a; }
+.demo-note { margin: 18px 0 0; color: var(--m-muted); font-size: 12.5px; }
+.demo-cut { display: block; width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--m-line); padding: 4px 8px; }
+.demo-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.demo-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.demo-big { font: 600 28px/1.1 var(--m-mono); color: var(--m-ink); letter-spacing: -0.01em; }
+.demo-rowhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.m-grid td { vertical-align: middle; }
+.m-railed { margin-top: 0; }
+</style>
+</head>
+<body>
+<mammoth-header app="core" page="tips and menu demo" umbrella="http://127.0.0.1:1/no-umbrella-here" data-loaded="2026-12-17T15:40:00Z" data-state="fresh"></mammoth-header>
+<main>
+  <div class="m-set__head"><h1 class="m-set__title">tooltips and the right-click menu</h1><span class="m-tag m-tag--navy">for review</span></div>
+  <p class="m-set__lede">Two kit changes for 1.0.44. One tooltip system: a native <code>title</code> on app content now draws as the kit's card. And a small right-click menu on records and cards: Copy link, Add a comment, Open in new tab. Hover, tab, right-click, or press the context-menu key (or Shift+F10) on a focused row.</p>
+
+  <div class="demo-bar" role="group" aria-label="Demo settings">
+    <span class="m-seg" role="group" aria-label="Theme"><button type="button" data-theme-set="light" aria-pressed="true">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></span>
+    <span class="m-app__hint">Made-up stores. The page stands in for umbrella: its comment counts and an empty thread are faked.</span>
+  </div>
+
+  <div class="demo-grid">
+
+    <section class="m-card" aria-labelledby="h-title">
+      <div class="demo-head"><h2 class="m-label" id="h-title">A native title, before and after</h2></div>
+      <p class="demo-what"><b>Before:</b> the browser's own box (drawn here as a browser draws it), after a second or so, never on keyboard focus. <b>After:</b> the kit's card after 0.4 s on hover, at once on keyboard focus. The markup is the same <code>title="..."</code>.</p>
+      <div class="demo-pair" id="titles">
+        <div class="demo-case"><span class="m-label">Before</span><button type="button" class="m-btn m-btn--secondary m-btn--sm">Core only</button><div class="old-title">Show only core in the tables</div></div>
+        <div class="demo-case demo-case--live"><span class="m-label">After (live: hover or tab to it)</span><button type="button" class="m-btn m-btn--secondary m-btn--sm" id="t-core" title="Show only core in the tables">Core only</button></div>
+        <div class="demo-case"><span class="m-label">Before: more than one line</span><span class="m-tag m-tag--late">Not ready</span><div class="old-title">Needs a photo
+Needs a description</div></div>
+        <div class="demo-case demo-case--live"><span class="m-label">After (live)</span><span class="m-tag m-tag--late" id="t-badge" tabindex="0" title="Needs a photo&#10;Needs a description">Not ready</span></div>
+      </div>
+      <div class="demo-line" style="margin-top: 14px">
+        <span>Left alone:</span>
+        <input class="m-input" style="width: 160px" title="A form field keeps its own hint" aria-label="Field" placeholder="a form field">
+        <button type="button" class="m-btn m-btn--secondary m-btn--sm" data-native-title title="Marked data-native-title">native</button>
+        <span>Name cut short, shown only when it is cut: <span class="demo-cut" data-tip="Heavy Hitters 3.5g Infused Pre-roll 5 pack, Blue Dream" data-tip-cut tabindex="0">Heavy Hitters 3.5g Infused Pre-roll 5 pack, Blue Dream</span></span>
+      </div>
+    </section>
+
+    <section class="demo-two">
+      <div class="m-card" aria-labelledby="h-rail" style="padding: 0">
+        <div class="demo-head" style="padding: 16px 20px 0"><h2 class="m-label" id="h-rail">A store row (core's store list, the kit's rail)</h2></div>
+        <p class="demo-what" style="padding: 0 20px">Right-click a row: Copy link and Open in new tab, from the row's <code>data-rec</code>.</p>
+        <div class="m-railed" id="railed"><div class="m-railed__main" id="page" hidden></div><aside class="m-rail" id="rail"></aside></div>
+      </div>
+      <div class="demo-layout">
+        <div class="m-card" aria-labelledby="h-table">
+          <div class="demo-head"><h2 class="m-label" id="h-table">A store table row</h2></div>
+          <p class="demo-what">Rows with a record and a comment button get all three.</p>
+          <table class="m-grid" id="stores"><thead><tr><th>Store</th><th>Tier</th><th>Last order</th><th><span class="sr-only">Comments</span></th></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="m-card" id="goal" data-pin="goal-card" aria-labelledby="h-goal">
+          <div class="demo-card-head"><h2 class="m-label" id="h-goal">December goal</h2><span id="goal-btn"></span></div>
+          <div class="demo-big">$184,200</div>
+          <p class="demo-what" style="margin: 8px 0 0">of $240,000, 77% of goal, 14 days left. A card with a comment button and a <code>data-pin</code> links to this spot on the page.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+  <p class="demo-note">Open from the kit's folder with <code>node scripts/serve.mjs</code>, then <code>http://localhost:5177/docs/tips-ctx-demo.html</code>. Add <code>?theme=dark</code> to start dark. On a phone, long-press a row or card.</p>
+</main>
+
+<script type="module">
+// the page stands in for umbrella: comment counts, an empty thread, a person
+const real = window.fetch.bind(window);
+window.fetch = (url, opts = {}) => {
+  const u = String(url), json = (o) => Promise.resolve(new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+  if (u.includes('/api/comments/counts')) { const ids = JSON.parse(opts.body || '{}').ids || []; return json({ counts: Object.fromEntries(ids.map((id, i) => [id, { open: i % 3 === 0 ? 2 : i % 3 === 1 ? 0 : 1, resolved: 1, named: i === 0 ? 1 : 0 }])) }); }
+  if (u.includes('/api/comments/thread')) return json({});
+  if (u.includes('/api/comments?')) return json({ threads: [], hidden: 0, canWrite: true });
+  if (u.includes('/api/me/settings')) return json({ apps: {} });
+  if (u.includes('/api/me')) return json({ email: 'sandip.amin@mammoth.org', name: 'Sandip Amin', tz: 'America/Los_Angeles', role: 'sales-ops', apps: [{ app: 'core', role: 'sales-ops', url: location.origin }], tours: {} });
+  if (u.includes('/api/people')) return json({ people: [{ email: 'drew.cavanagh@mammoth.org', name: 'Drew Cavanagh', roles: { core: 'rep' } }] });
+  return real(url, opts);
+};
+await import('../public/header.js');
+const { railMount } = await import('../public/rail.js');
+const { commentButton, commentButtons, buttonHtml } = await import('../public/comments.js');
+const { bindShare } = await import('../src/share.js');
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement, q = new URLSearchParams(location.search);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function setTheme(t) { root.dataset.theme = t; $$('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === t))); }
+$$('[data-theme-set]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.themeSet)));
+if (q.get('theme')) setTheme(q.get('theme'));
+
+// made-up stores
+const NAMES = ['Green Leaf', 'Sunset Dispensary', 'High Tide', 'The Roots', 'Coastal Collective', 'Ojai Wellness', 'Canyon Cannabis', 'Mission Greens', 'Pacific Remedy', 'Harbor Herb'];
+const CITIES = ['Ventura', 'Oxnard', 'Santa Barbara', 'Goleta', 'Ojai', 'Camarillo', 'Thousand Oaks'];
+const stores = NAMES.map((name, i) => ({ id: `C0104${String(40 + i)}`, name, city: CITIES[(i * 3) % CITIES.length], tier: ['C4', 'C4', 'C3', 'C3', 'C2'][Math.floor(i / 2)], last: `Dec ${14 - (i % 9)}` }));
+
+// the rail: each row says which record it is (rec), which is all the menu needs for Copy link
+railMount($('#rail'), { app: 'ctx-demo', title: 'stores', noun: ['store', 'stores'], current: stores[0].id,
+  items: stores.map((s) => ({ id: s.id, name: s.name, detail: `${s.city}, last order ${s.last}`, tag: s.tier, rec: `store:${s.id}` })), onOpen() {} });
+
+// a table: each row is a record and holds its comment button
+$('#stores tbody').innerHTML = stores.slice(0, 5).map((s) => `<tr data-rec="store:${s.id}" tabindex="0"><td>${esc(s.name)}</td><td><span class="m-tag m-tag--state">${s.tier}</span></td><td><span class="m-figure">${s.last}</span></td><td>${buttonHtml({ app: 'core', kind: 'store', id: s.id, label: s.name })}</td></tr>`).join('');
+commentButton($('#goal-btn'), { app: 'core', kind: 'rep-month', id: 'drew-2026-12', label: 'Drew, December goal', pin: 'goal-card' });
+commentButtons(document);
+
+// the page's half of the link grabber: what the page is looking at now
+bindShare({ read: () => ({ at: 'team', m: '2026-12' }), said: (v) => (v.rec ? `It opens ${stores.find((s) => `store:${s.id}` === v.rec)?.name ?? 'the store'}.` : v.pin ? 'It lights the spot.' : '') });
+</script>
+</body>
+</html>

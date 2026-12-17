@@ -358,3 +358,61 @@ test('build\'s own addresses read through the kit and write back the same words'
     '#at=build&item=1042&c=th1&f=status%3AShort',
   ]) assert.equal(pairs(encodeView(parseView(h), { plain })), pairs(h), h);
 });
+
+// ---- Dec 17: the context menu's Copy link and Open in new tab, for one spot on the page (docs/context-menu.md) ----
+import { viewForTarget, shareAddress } from '../src/share.js';
+
+test('viewForTarget: a record or something that opens is named alone; a spot to light is the page as it is, with the pin', () => {
+  const page = { at: 'team', rep: 'drew', m: '2026-11', c: '12', open: 'so:SO9', tables: { t1: { sort: { col: 'Total', dir: 'desc' } } } };
+  assert.deepEqual(viewForTarget(page, { rec: 'store:C010447' }), { rec: 'store:C010447' });
+  assert.deepEqual(viewForTarget(page, { open: 'so:SO123' }), { open: 'so:SO123' });
+  assert.deepEqual(viewForTarget(page, { rec: 'store:C1', open: 'so:SO1', pin: 'goal-card' }), { rec: 'store:C1', open: 'so:SO1' }, 'a record has no spot of the page to light');
+  // a pin keeps the page's own view, but not an open thread or a dialog that happens to be open
+  assert.deepEqual(viewForTarget(page, { pin: 'goal-card' }), { at: 'team', rep: 'drew', m: '2026-11', tables: page.tables, pin: 'goal-card' });
+  assert.deepEqual(viewForTarget(null, { pin: 'goal-card' }), { pin: 'goal-card' });
+  // nothing to say: the page's view stays as it was
+  assert.deepEqual(viewForTarget(page, {}), page);
+  assert.equal(viewForTarget(null, {}), null);
+  // caps and shapes are the link grabber's: a record that is not kind:key is left out when it is written
+  assert.equal(encodeView(viewForTarget(null, { rec: 'C010447' })), '');
+});
+
+test('Copy link on a spot: the page is asked, the record is named alone, the copy and the toast are the link icon\'s', async () => {
+  const win = fakeWin('https://core.woolyai.org/#at=team&rep=drew'), bar = fakeBar(), doc = fakeDoc(bar);
+  const told = [], copied = [], reads = [];
+  const nav = { clipboard: { writeText: async (t) => copied.push(t) } };
+  const note = (text, o) => told.push([text, o]);
+  bindShare({ read: () => { reads.push(1); return { at: 'team', rep: 'drew', m: '2026-11' }; }, said: (v) => (v.rec ? `It opens ${v.rec}.` : 'It opens the team.') }, doc, win);
+  let r = await shareLink(bar, { note, win, doc, nav, target: { rec: 'store:C010447' } });
+  assert.equal(copied.pop(), 'https://core.woolyai.org/#rec=store:C010447');
+  assert.deepEqual(told.pop(), ['Link copied. It opens store:C010447.', { tone: 'navy' }]);
+  assert.equal(reads.length, 0, 'a record is named alone: the page\'s own view is not read');
+  assert.equal(r.copied, true);
+  // a spot to light: the page's own view, then the pin
+  await shareLink(bar, { note, win, doc, nav, target: { pin: 'goal-card' } });
+  assert.equal(copied.pop(), 'https://core.woolyai.org/#at=team&rep=drew&m=2026-11&pin=goal-card');
+  assert.equal(reads.length, 1);
+  told.length = 0;
+  // the icon itself is as it was
+  await shareLink(bar, { note, win, doc, nav });
+  assert.equal(copied.pop(), 'https://core.woolyai.org/#at=team&rep=drew&m=2026-11');
+  // the browser refuses: the address is shown to copy by hand, as for the icon
+  told.length = 0;
+  r = await shareLink(bar, { note, win, doc, nav: { clipboard: { writeText: async () => { throw new Error('denied'); } } }, target: { rec: 'store:C1' } });
+  assert.equal(r.copied, false);
+  assert.deepEqual(told.pop(), ['Copy this link', { tone: 'navy', field: 'https://core.woolyai.org/#rec=store:C1', stay: true }]);
+});
+
+test('Open in new tab: shareAddress gives the same address without copying; a page that never answers still gets the spot', async () => {
+  const win = fakeWin('https://core.woolyai.org/stores?from=umbrella#leadership'), bar = fakeBar(), doc = fakeDoc(bar);
+  // no bindShare: the page's own path, the spot's words, nothing from View as or where they came from
+  let a = await shareAddress(bar, { win, doc, target: { open: 'so:SO123' } });
+  assert.equal(a.url, 'https://core.woolyai.org/stores#open=so:SO123');
+  assert.equal(a.said, '');
+  // a spot that has nothing to say is the page's own address
+  a = await shareAddress(bar, { win, doc });
+  assert.equal(a.url, 'https://core.woolyai.org/stores#leadership');
+  // too long to make safe: null
+  a = await shareAddress(bar, { win, doc, target: { pin: 'x'.repeat(200) } });
+  assert.ok(a.url === null || a.url.length < 4000);
+});

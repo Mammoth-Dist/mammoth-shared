@@ -116,3 +116,100 @@ test('kit.css: the tooltip is a card in the kit’s own variables (no black, no 
   assert.doesNotMatch(css, /[^\x00-\x7f]/);
   assert.match(css, /\r\n/);
 });
+
+// ---- Dec 17: one tooltip system: data-tip, and a native title upgraded to the card (docs/tips.md) ----
+import { tipWordsOf, upgradable, keptAs, isCut, upgradeTitle } from '../public/info.js';
+
+// an element, faked just enough: attributes, its text, what it sits in
+function el(tag, attrs = {}, { text = '', inside = [], ns = 'http://www.w3.org/1999/xhtml' } = {}) {
+  const a = new Map(Object.entries(attrs));
+  return {
+    tagName: tag.toUpperCase(), namespaceURI: ns, textContent: text,
+    getAttribute: (k) => (a.has(k) ? a.get(k) : null), setAttribute: (k, v) => a.set(k, String(v)), removeAttribute: (k) => a.delete(k), hasAttribute: (k) => a.has(k),
+    closest: (sel) => (sel === '[data-native-title]' && (a.has('data-native-title') || inside.includes('data-native-title')) ? {} : null),
+    attrs: a,
+  };
+}
+
+test('title upgrade: a title on app content moves to data-tip, and its words are kept for a screen reader', () => {
+  // an icon button: no text, no name: the title becomes its name
+  const b = el('button', { title: 'Open the store' });
+  assert.equal(upgradeTitle(b), 'Open the store');
+  assert.equal(b.attrs.get('data-tip'), 'Open the store');
+  assert.equal(b.attrs.has('title'), false, 'the browser\'s own box is gone');
+  assert.equal(b.attrs.get('aria-label'), 'Open the store');
+  // a button with words keeps its name; the title is its description (a hidden copy of the words, pointed at)
+  const made = [];
+  const t = el('button', { title: 'Show only core in the tables' }, { text: 'Core' });
+  upgradeTitle(t, { describe: (w) => { made.push(w); return 'd1'; } });
+  assert.equal(t.attrs.get('aria-label'), undefined);
+  assert.equal(t.attrs.get('aria-describedby'), 'd1');
+  assert.deepEqual(made, ['Show only core in the tables']);
+  // an element that already points at something keeps it
+  const p = el('span', { title: 'More', 'aria-describedby': 'x' }, { text: 'n' });
+  upgradeTitle(p, { describe: () => 'd2' });
+  assert.equal(p.attrs.get('aria-describedby'), 'x d2');
+  upgradeTitle(p, { describe: () => 'd2' });   // (title already gone: nothing happens again)
+  assert.equal(p.attrs.get('aria-describedby'), 'x d2');
+  // no way to make a hidden copy: aria-description
+  const q = el('span', { title: 'More' }, { text: 'n' });
+  upgradeTitle(q, {});
+  assert.equal(q.attrs.get('aria-description'), 'More');
+  // an img with an alt is named by it
+  const im = el('img', { title: 'A photo of Heavy Hitters', alt: 'Heavy Hitters' });
+  upgradeTitle(im, { describe: () => 'd3' });
+  assert.equal(im.attrs.get('aria-label'), undefined);
+  assert.equal(im.attrs.get('aria-describedby'), 'd3');
+});
+
+test('title upgrade: form fields, the browser\'s own elements, SVG, data-native-title and empty titles are left alone', () => {
+  for (const tag of ['input', 'textarea', 'select', 'option', 'iframe', 'object', 'embed', 'html', 'meta', 'link', 'script', 'style', 'title']) {
+    const x = el(tag, { title: 'hint' });
+    assert.equal(upgradeTitle(x), '', tag);
+    assert.equal(x.attrs.get('title'), 'hint', `${tag} keeps its title`);
+  }
+  const marked = el('button', { title: 'native please', 'data-native-title': '' });
+  assert.equal(upgradeTitle(marked), '');
+  assert.equal(marked.attrs.get('title'), 'native please');
+  const within = el('span', { title: 'inside a marked card' }, { inside: ['data-native-title'] });
+  assert.equal(upgradeTitle(within), '', 'anything inside a data-native-title');
+  assert.equal(upgradeTitle(el('path', { title: 'x' }, { ns: 'http://www.w3.org/2000/svg' })), '');
+  assert.equal(upgradeTitle(el('span', { title: '   ' })), '', 'a blank title stays (it keeps a parent\'s tooltip off, as the browser does)');
+  assert.equal(upgradeTitle(el('span', {})), '');
+  assert.equal(upgradeTitle(null), '');
+  assert.equal(upgradable({ tag: 'button', title: 'a' }), true);
+  assert.equal(upgradable({ tag: 'BUTTON', title: 'a', native: true }), false);
+});
+
+test('title upgrade: a data-tip already there wins; a page with its own engine gets data-m-title instead', () => {
+  const both = el('span', { 'data-tip': 'The kit\'s', title: 'The browser\'s' }, { text: 'x' });
+  upgradeTitle(both);
+  assert.equal(both.attrs.get('data-tip'), 'The kit\'s');
+  assert.equal(both.attrs.has('title'), false);
+  const own = el('button', { title: 'Words' });
+  upgradeTitle(own, { attr: 'data-m-title' });
+  assert.equal(own.attrs.get('data-m-title'), 'Words');
+  assert.equal(own.attrs.has('data-tip'), false);
+});
+
+test('title words: spaces tidied, line breaks kept; an icon is named, a labelled button is described; a cut name is found', () => {
+  assert.equal(tipWordsOf('  Not ready:\n  no photo \u00a0\n  no copy '), 'Not ready:\nno photo\nno copy');
+  assert.equal(tipWordsOf(null), '');
+  assert.equal(keptAs({}), 'label');
+  assert.equal(keptAs({ hasName: true }), 'describe');
+  assert.equal(keptAs({ hasText: true }), 'describe');
+  assert.equal(isCut({ scrollWidth: 120, clientWidth: 100 }), true);
+  assert.equal(isCut({ scrollWidth: 100, clientWidth: 100 }), false);
+  assert.equal(isCut({ scrollWidth: 100, clientWidth: 100, children: [{ scrollWidth: 140, clientWidth: 100 }] }), true, 'a child that runs out counts');
+});
+
+test('kit.css: the day card and the comment button no longer draw their own CSS cards; the one card is a popover with its own defaults put back', () => {
+  const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.doesNotMatch(css, /\.m-vday[^{]*:hover::after/);
+  assert.doesNotMatch(css, /\.m-cmt-btn[^{]*::after/);
+  assert.match(css, /\.m-tip\[popover\] \{ inset: auto; margin: 0; overflow: visible; \}/);
+  assert.match(css, /\.m-tip--info \.m-tip__body \{ white-space: pre-line; \}/);
+  // the engine itself: hover waits, the keyboard does not, a modal dialog gets the tip inside it, a touch tap is not a title
+  const js = readFileSync(new URL('../public/info.js', import.meta.url), 'utf8');
+  for (const w of ['const HOVER = 400', 'showPopover', "dialog[open]", 'focus-visible', 'data-tip-cut', 'appTip', 'data-own-tips', 'window.__mammothInfo = 2']) assert.ok(js.includes(w), w);
+});

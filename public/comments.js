@@ -439,7 +439,7 @@ function makePane(host, cfg) {
     }
     if (cfg.chrome) {
       const newBox = host.querySelector('[data-box="new:"] textarea');
-      (!s.threads.length && newBox ? newBox : host.querySelector('#m-cmt-title'))?.focus({ preventScroll: true });
+      ((!s.threads.length || cfg.compose) && newBox ? newBox : host.querySelector('#m-cmt-title'))?.focus({ preventScroll: true });
     }
   });
   if (!single) timer = setInterval(() => { if (!document.hidden && !s.busy && !s.error) load(); }, POLL_MS);
@@ -450,7 +450,8 @@ function makePane(host, cfg) {
 let drawer = null;
 /**
  * The kit's drawer on a record's threads. o: { app, kind, id, label, pin? (the spot a new thread is pinned to), focus? (a thread
- * to bring into view), from? (what to give the focus back to), viewAs? }. Returns { el, close() }.
+ * to bring into view), from? (what to give the focus back to), compose? (start in the new-thread box, as the context menu's "Add a
+ * comment" does), viewAs? }. Returns { el, close() }.
  */
 export function openThreads(o = {}) {
   const rec = recordOf(o);
@@ -462,7 +463,7 @@ export function openThreads(o = {}) {
   dlg.setAttribute('aria-labelledby', 'm-cmt-title');
   document.body.append(dlg);
   const opener = o.from || document.activeElement;
-  const pane = makePane(dlg, { rec, label: rec.label, pin: o.pin ?? rec.pin, focus: o.focus, chrome: true, onClose: () => dlg.close() });
+  const pane = makePane(dlg, { rec, label: rec.label, pin: o.pin ?? rec.pin, focus: o.focus, compose: !!o.compose, chrome: true, onClose: () => dlg.close() });
   const api = { el: dlg, thread: o.focus ? String(o.focus) : null, close: () => dlg.close() };
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // the dimmed page beside it
   dlg.addEventListener('close', () => { pane.destroy(); dlg.remove(); if (drawer === api) drawer = null; if (opener?.isConnected) opener.focus?.({ preventScroll: true }); });
@@ -470,6 +471,8 @@ export function openThreads(o = {}) {
   drawer = api;
   return api;
 }
+// the page has the kit's comments: the context menu (public/context-menu.js) opens the drawer from here, and hides "Add a comment" while the page is read only
+window.mammoth = Object.assign(window.mammoth || {}, { comments: { open: openThreads, readOnly: () => !!viewAs } });
 /** Opens the drawer on a thread by its number (what c=<id> in a link is), on the record it is on. Resolves the drawer, or null. */
 export async function openThread(id) {
   let t;

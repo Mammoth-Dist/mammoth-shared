@@ -101,12 +101,11 @@ test('every app has every piece: roles, mark files, animations, email strip, swi
   }
 });
 
-test('Viewer stats: a day card on a phone wraps and hangs inward at the ends, so it cannot widen the page (390 px)', () => {
+test('Viewer stats: a day bar\'s card is the kit\'s one tooltip card (placed on the screen, so it cannot widen the page at 390 px)', () => {
   const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const phone = css.match(/@media \(max-width: 720px\) \{\n  \.m-vday:hover::after \{[^}]*\}[\s\S]*?\n\}/);
-  assert.ok(phone, 'the phone block for .m-vday:hover::after is missing');
-  assert.match(phone[0], /white-space: normal/);
-  assert.match(phone[0], /nth-child\(-n\+8\):hover::after \{ left: 0/);
-  assert.match(phone[0], /nth-child\(n\+22\):hover::after \{ left: auto; right: 0/);
+  // until 1.0.43 the day card was a CSS ::after hung inward by bar number; info.js draws data-tip now and holds it inside the screen (place())
+  assert.doesNotMatch(css, /\.m-vday[^{]*::after/);
+  const js = readFileSync(new URL('../public/app-settings.js', import.meta.url), 'utf8');
+  assert.match(js, /class="m-vday[^"]*"[^>]*data-tip="/);
   assert.ok(!/[^\x00-\x7f]/.test(css), 'kit.css must stay ASCII');
 });

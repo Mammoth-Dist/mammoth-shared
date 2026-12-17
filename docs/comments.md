@@ -28,12 +28,14 @@ commentButtons(tableBody);
 
 ## The drawer
 
-`openThreads({ app, kind, id, label, pin?, focus?, from? })` opens the kit's `<dialog class="m-drawer m-cmt">` (the kit's slide, 200 ms; instant for reduced motion) on the record's threads: each with its comments, **reply**, **resolve** or **open again**, **edit** and **delete** on your own (an admin deletes anyone's: umbrella says which, in `can`), a new-thread box under the list, resolved threads folded behind "show N resolved", and older ones (untouched six months) behind "Show them". Writing:
+`openThreads({ app, kind, id, label, pin?, focus?, from?, compose? })` opens the kit's `<dialog class="m-drawer m-cmt">` (the kit's slide, 200 ms; instant for reduced motion) on the record's threads: each with its comments, **reply**, **resolve** or **open again**, **edit** and **delete** on your own (an admin deletes anyone's: umbrella says which, in `can`), a new-thread box under the list, resolved threads folded behind "show N resolved", and older ones (untouched six months) behind "Show them". Writing:
 
 - `@` opens the **picker** (umbrella's people: on the list, active, Sales Ops or in this app and not switched off; never yourself). Up and Down, Enter or Tab picks, Escape closes it; the name goes in as `@Name ` and is sent as an address. Naming someone who cannot see the record is refused by umbrella (409), and the drawer says so and keeps what was typed.
 - Ctrl or Cmd + Enter sends; Escape cancels a reply or an edit (and closes the drawer from the new-thread box). What was typed and not sent is kept while the page lives, per record.
 - A thread says who it names ("names you"), who resolved it and when. A new comment lights with the kit's `m-just-added` where it sits. The drawer asks again every 30 seconds while it is open; the bell is the quick way to hear.
 - Errors are said inside the drawer (the toast would sit under the dimmed page). A person named gets a bell line, and an email only if their switch and umbrella's mode allow: "Emailed Maya." or "Saved. The email to Maya did not go: why." says what became of it.
+
+Also registered as `window.mammoth.comments = { open: openThreads, readOnly() }` (1.0.44) so other kit code can open the drawer without importing this file: the right-click menu's "Add a comment" (`docs/context-menu.md`) does, with `compose: true` (the new-thread box is focused) and `readOnly()` true while View as is on.
 
 ## Pins: the spot on a record
 
@@ -89,7 +91,7 @@ Check the key with `checkAppKey(header, secret, app)` (401 if wrong). Decide as 
 
 ## Classes (kit.css "Comments")
 
-`.m-cmt-btn` (`--open`, `--named`, `__n` the badge, `data-tip` its card), the drawer `.m-cmt` on `.m-drawer` with `__in`, `__head`, `__title`, `__x`, `__as` (the View as line), `__said`, `__list`, `__new`; a thread `__thread` (`--done`), `__names`, `__c` (a comment), `__h`, `__t`, `__act`, `__sure`, `__p`, `__at` (a name marked), `__done`, `__acts`, `__spot`, `__toggle`; a box `__box`, `__ta`, `__foot`, `__named`, `__hint`, `__cancel`, `__pickhost`, `__pick`, `__opt`; my threads `.m-thr` with `__heads`, `__col`, `__n`, `__old`, `__head`, `__where`. The text buttons are 24 px to tap (32 on a touch screen). `fitCheck()` says "fits" at 390, 768, 1024 and 1440, light and dark, on the drawer (open, with the picker, read only) and on my threads (the list, a thread).
+`.m-cmt-btn` (`--open`, `--named`, `__n` the badge, `data-tip` its card, drawn by the one tooltip engine in `info.js` since 1.0.44; the CSS card it had is gone), the drawer `.m-cmt` on `.m-drawer` with `__in`, `__head`, `__title`, `__x`, `__as` (the View as line), `__said`, `__list`, `__new`; a thread `__thread` (`--done`), `__names`, `__c` (a comment), `__h`, `__t`, `__act`, `__sure`, `__p`, `__at` (a name marked), `__done`, `__acts`, `__spot`, `__toggle`; a box `__box`, `__ta`, `__foot`, `__named`, `__hint`, `__cancel`, `__pickhost`, `__pick`, `__opt`; my threads `.m-thr` with `__heads`, `__col`, `__n`, `__old`, `__head`, `__where`. The text buttons are 24 px to tap (32 on a touch screen). `fitCheck()` says "fits" at 390, 768, 1024 and 1440, light and dark, on the drawer (open, with the picker, read only) and on my threads (the list, a thread).
 
 ## Tests and checking
 

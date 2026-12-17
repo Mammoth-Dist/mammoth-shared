@@ -182,6 +182,19 @@ export function parseView(hash) {
   return Object.keys(v).length ? v : null;
 }
 
+/**
+ * The view for one spot on the page (the context menu's Copy link; docs/context-menu.md). A record (rec) or something that opens
+ * (open) is named alone, the way a link names a thing and not the sender's way to it; a spot to light (pin) is the page as it is now
+ * with that pin (never the open thread or dialog). target: { rec, open, pin } as the element carries them (data-rec, data-open, data-pin).
+ */
+export function viewForTarget(base, target = {}) {
+  const rec = text(target.rec, LIMITS.rec), open = text(target.open, LIMITS.rec), pin = text(target.pin, LIMITS.pin);
+  if (rec || open) return { ...(rec ? { rec } : {}), ...(open ? { open } : {}) };
+  if (!pin) return base || null;
+  const { c: _thread, open: _open, ...rest } = base || {};
+  return { ...rest, pin };
+}
+
 /** Whether an address's "#" is a link of the kit's (so an app's router can leave it to bindShare). */
 export const isShareHash = (hash) => !!parseView(hash);
 
@@ -278,21 +291,32 @@ export async function copyText(str, { nav, doc, win } = {}) {
  * "Link copied" is only said when the copy really happened; otherwise the link is shown to copy by hand.
  * Resolves { url, copied }, or null when the address could not be made safe (too long, or not this site).
  */
-export async function shareLink(bar, { note, win, doc, nav } = {}) {
+export async function shareLink(bar, { note, win, doc, nav, target } = {}) {
   win = win ?? window; doc = doc ?? win.document; nav = nav ?? win.navigator;
-  const detail = { view: null, url: '', said: '', plain: undefined, wait: [] };
+  const got = await shareAddress(bar, { win, doc, target });
+  if (!got.url) { note?.('That link is too long to copy.', { tone: 'bad' }); return null; }
+  const copied = await copyText(got.url, { nav, doc, win });
+  if (copied) note?.(got.said ? `Link copied. ${got.said}` : 'Link copied', { tone: 'navy' });
+  else note?.('Copy this link', { tone: 'navy', field: got.url, stay: true });
+  return { url: got.url, copied };
+}
+/**
+ * The address the link icon would copy, and what the page said about it ({ url (null when it could not be made safe), said }), without
+ * copying: the context menu's Open in new tab uses it too. target { rec, open, pin } asks for one spot on the page instead of the
+ * page's view (viewForTarget): the page is still asked, so its words (said) and tables are the same.
+ */
+export async function shareAddress(bar, { win, doc, target } = {}) {
+  win = win ?? window; doc = doc ?? win.document;
+  const detail = { view: null, url: '', said: '', plain: undefined, wait: [], target: target || null, composed: false };
   try {
     const Ev = win.CustomEvent || CustomEvent;
     bar?.dispatchEvent(new Ev('mammoth:share', { detail }));
     await Promise.all(detail.wait);
   } catch { detail.view = null; detail.url = ''; detail.said = ''; }   // a page that fails to answer: the address as it is
+  if (target && !detail.composed) detail.view = viewForTarget(detail.view, target);
   const href = win.location.href, origin = win.location.origin;
   const url = detail.url ? cleanShare(detail.url, { origin }) : shareUrl(detail.view, { href, origin, plain: detail.plain });
-  if (!url) { note?.('That link is too long to copy.', { tone: 'bad' }); return null; }
-  const copied = await copyText(url, { nav, doc, win });
-  if (copied) note?.(detail.said ? `Link copied. ${detail.said}` : 'Link copied', { tone: 'navy' });
-  else note?.('Copy this link', { tone: 'navy', field: url, stay: true });
-  return { url, copied };
+  return { url: url || null, said: detail.said };
 }
 
 /* ---------- the pin ---------- */
@@ -365,9 +389,11 @@ export function bindShare({ read, apply, said, plain, tables = true, tidy = true
     const d = e.detail;
     if (!d || typeof d !== 'object') return;
     const job = (async () => {
-      let view = (await read?.()) || null;
-      const t = tables ? win.mammoth?.tables?.read?.() : null;
+      const spot = d.target && (d.target.rec || d.target.open);   // a record or something that opens is named alone: the page's own view isn't part of it
+      let view = spot ? null : (await read?.()) || null;
+      const t = tables && !spot ? win.mammoth?.tables?.read?.() : null;
       if (t && Object.keys(t).length) view = { ...(view || {}), tables: { ...(view?.tables || {}), ...t } };
+      if (d.target) { view = viewForTarget(view, d.target); d.composed = true; }
       d.view = view;
       if (plain) d.plain = plain;
       const said_ = view && said ? said(cleanView(view)) : '';

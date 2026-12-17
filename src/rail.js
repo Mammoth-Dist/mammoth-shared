@@ -39,7 +39,7 @@ export function railItem(it) {
   return {
     id: String(it.id), name: String(it.name ?? ''), detail: it.detail == null ? '' : String(it.detail), detailHtml: it.detailHtml == null ? '' : String(it.detailHtml),
     tag: t && String(t.text ?? '') ? { text: String(t.text), tone: TONES.includes(t.tone) ? t.tone : 'state' } : null,
-    done: !!it.done, marked: typeof it.done === 'boolean', group: it.group == null || it.group === '' ? null : String(it.group), keys: String(keys), raw: it,
+    rec: it.rec == null ? '' : String(it.rec), done: !!it.done, marked: typeof it.done === 'boolean', group: it.group == null || it.group === '' ? null : String(it.group), keys: String(keys), raw: it,
   };
 }
 
@@ -140,7 +140,7 @@ export const searchWords = (words) => words.search || `Find a ${words.noun[0]}`;
 
 /** One row. tab: whether it holds the tab stop; current: whether it is the open one. */
 export function rowHtml(it, { tab = false, current = false, words = WORDS, slot = false } = {}) {
-  return `<button type="button" class="m-rail__row" data-id="${esc(it.id)}" tabindex="${tab ? 0 : -1}"${current ? ' aria-current="true"' : ''}>`
+  return `<button type="button" class="m-rail__row" data-id="${esc(it.id)}"${it.rec ? ` data-rec="${esc(it.rec)}"` : ''} tabindex="${tab ? 0 : -1}"${current ? ' aria-current="true"' : ''}>`
     + `<span class="m-rail__text"><span class="m-rail__name">${esc(it.name)}</span>${it.detailHtml ? `<span class="m-rail__detail">${it.detailHtml}</span>` : it.detail ? `<span class="m-rail__detail">${esc(it.detail)}</span>` : ''}</span>`
     + (it.tag ? `<span class="m-tag m-tag--${it.tag.tone}">${esc(it.tag.text)}</span>` : '')
     + (it.done ? `<span class="m-rail__done" role="img" aria-label="${esc(words.done)}">${icon('check', { size: 16 })}</span>` : slot ? '<span class="m-rail__done" aria-hidden="true"></span>' : '')

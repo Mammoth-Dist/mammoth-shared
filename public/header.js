@@ -29,6 +29,7 @@ import { face, hasPicture, watchFaces } from './src/face.js';
 import { dataSaid, dataTip } from './src/info.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
 import { install as infoTips } from './info.js';   // the "i" tooltip, in every app the header is in (Dec 9), and in the header (the data chip)
+import './context-menu.js';   // the right-click menu on a marked record or card (Dec 17, docs/context-menu.md); nothing happens until an app marks one
 import { DEBOUNCE_MS, RECENT_KEY, asks, groupsFrom, moved, remembered } from './src/search.js';
 import { shareLink, deniedUrl, signInHref } from './src/share.js';   // the link icon asks the page what it is looking at (docs/share.md)
 import { mReduced, mDur, mRetime, mJustAdded } from './motion.js';   // the kit's motion rule: tokens, and one reduced-motion check (docs/motion.md)

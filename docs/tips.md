@@ -16,6 +16,28 @@ Placement (`place()` in `public/info.js`): above the thing if it fits, else belo
 
 Keyboard and touch: hover, keyboard focus or a tap opens it; a second tap, Escape, a scroll that moves it or a tap elsewhere closes it. A tip with a link is `role="dialog"` (others `role="tooltip"`), and the pointer can move into it (it waits 140 ms before it goes); Tab from the i goes to the link, Escape returns to the i.
 
+## One system (Dec 17, for 1.0.44)
+
+Jared: "review tooltips throughout to ensure they are nicely styled like the data chip tooltip". Every tooltip an app can write now draws as the same card, from the one engine in `public/info.js` (the header loads it everywhere):
+
+| You write | The card | Wait |
+|---|---|---|
+| `info(...)` / `data-m-info` (the italic i) | rich or plain, opened by click, tap, hover or focus | hover and focus at once (as before) |
+| `data-tip="words"` on anything | one plain card, `role="tooltip"`; the same attribute the day bars and the comment button used to draw with CSS `::after` (those CSS cards are gone) | 400 ms on hover, at once on keyboard focus (`:focus-visible`) |
+| `title="words"` on anything in the page | the browser's box is replaced: the first time a person hovers or focuses it the engine moves `title` to `data-tip` and shows the card (`upgradeTitle`) | as `data-tip` |
+| `data-tip-cut` with `data-tip` | the card only when the text is cut short (an ellipsis); the way a name or SKU in a narrow cell says the rest | as `data-tip` |
+
+What the upgrade does and leaves alone:
+- **Screen readers.** A `title` on a button or icon that has no name becomes its `aria-label`; one that already has a name or text becomes its description (`aria-describedby`, a hidden copy in `#m-tip-descs`, or `aria-description`). Nothing a person could hear before is lost; a tip that is open points `aria-describedby` at its card for the i.
+- **Left to the browser.** Form fields (`input`, `textarea`, `select`, `option`), `iframe`, `object`, `embed`, SVG (its `<title>` is not a `title` attribute), the browser's own elements, an empty `title` (it stops a parent's tip, as ever), and anything in `data-native-title`.
+- **Touch.** A phone has no hover, so `title` gets no card there (the browser has none either). A tap shows a `data-tip` on something that does nothing else (a bar, a label); on anything that opens or presses, the tap does its job. Words that matter on a phone belong in `info()` or in the page.
+- **Reduced motion, themes, edges.** The card is `.m-tip` with `.m-pop` (instant under reduced motion), the card's variables in light and dark, `place()` above, below or beside and held inside the screen, so it cannot widen a page. It is a `popover="manual"`, so it shows above a modal dialog (and sits inside the open `dialog` so the dialog's focus rules hold).
+- **The old engine in core.** A page that bundled the 1.0.37 `info.js` installs first; the new copy sees `window.__mammothInfo` and only adds the `data-tip` and `title` half.
+- **An app's own tooltip engine** (build's and ecomm's `tipInit`, `#appTip`): the kit leaves `data-tip` to it (`ownEngine()`: a `#appTip` on the page, or `<html data-own-tips>`). A `title` there still moves, to `data-m-title`, so the kit's card shows it. Retire the app's engine page by page (`audits/tooltips.md`).
+- **Playwright and CSS selectors on `[title]`** see the words as `data-tip` after the first hover.
+
+`docs/tips-ctx-demo.html` shows a native title before and after.
+
 ## info() (`src/info.js`)
 
 ```js
@@ -39,8 +61,10 @@ The words also sit in `data-m-info` (and the aria-label), the card as JSON in `d
 | `info()` / `data-m-info` (`info.js`) | the card |
 | Header icon names (`.tip`, in the header's shadow root) | the same card, one line, with the pointer |
 | `.m-tip` with `kbd` (key hints) | the same card |
-| Day bars in Settings (`.m-vday`, `data-tip`) | the card's colours and border |
-| `title="..."` on buttons, tiles, chips, column menus | the browser's own tooltip; it can't be styled. Where the words matter, use `data-m-info` (or `info()`) instead |
+| Day bars in Settings (`.m-vday`, `data-tip`), the comment button (`.m-cmt-btn`, `data-tip`) | the card (until 1.0.43 each drew its own CSS card) |
+| `data-tip="..."` anywhere | the card (see One system) |
+| `title="..."` on buttons, tiles, chips, column menus | the card, after the first hover or focus (Dec 17); form fields, iframes, SVG and `data-native-title` keep the browser's own |
+| Right-click menu (`.m-ctx`, `docs/context-menu.md`) | not a tooltip: a small menu in the same card colours |
 | Tour card (`tour.js`) | its own black card, not a tooltip; left alone |
 
-For 1.0.38, or merged into 1.0.37 (another branch is preparing it).
+The card went into 1.0.37; one system for `data-tip` and `title` is for 1.0.44.
