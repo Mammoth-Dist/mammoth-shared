@@ -32,6 +32,13 @@ test('parseView: no words is null; build\'s older addresses (plus for a space, i
   assert.deepEqual(old.x, { sel: 'line:hh-slow', card: 'kpi-3' });
   // x.<name> and <name> are the same word
   assert.deepEqual(parseView('#at=a&x.card=kpi-3').x, { card: 'kpi-3' });
+  // a hash with none of the kit's words is not a link (build's #tour=builder, a stray #utm=1)
+  assert.equal(parseView('#tour=builder'), null);
+  assert.equal(parseView('#utm=1&sel=line:a'), null);
+  assert.equal(parseView('#x.card=kpi-3').x.card, 'kpi-3');
+  // an app's own words may be written bare
+  assert.equal(encodeView({ at: 'kpi', x: { card: 'hh-slow', other: '1' } }, { plain: ['card'] }), '#at=kpi&card=hh-slow&x.other=1');
+  assert.equal(shareUrl({ at: 'kpi', x: { card: 'c1' } }, { href: 'https://b.woolyai.org/', origin: 'https://b.woolyai.org', plain: ['card'] }), 'https://b.woolyai.org/#at=kpi&card=c1');
   assert.equal(isShareHash('#at=team'), true);
   assert.equal(isShareHash('#team'), false);
 });
@@ -323,4 +330,12 @@ test('header.js asks the page through shareLink, and its toasts can hold a link 
   assert.match(src, /glow: \(el\) => mJustAdded\(el/);
   const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8');
   assert.match(css, /\.m-note__field \{/);
+});
+
+test('bindShare plain: an app\'s own words are written bare in the copied address', async () => {
+  const win = fakeWin('https://build.woolyai.org/#leadership'), bar = fakeBar(), doc = fakeDoc(bar);
+  const copied = [];
+  bindShare({ read: () => ({ at: 'kpi', b: 'hh', x: { card: 'hh-slow', sel: 'line:a' } }), plain: ['card', 'sel'] }, doc, win);
+  await shareLink(bar, { note() {}, win, doc, nav: { clipboard: { writeText: async (t) => copied.push(t) } } });
+  assert.deepEqual(copied, ['https://build.woolyai.org/#at=kpi&b=hh&card=hh-slow&sel=line:a']);
 });

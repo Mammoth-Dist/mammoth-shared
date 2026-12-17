@@ -27,6 +27,8 @@ Files: `src/share.js` (everything; pure or taking `doc` / `win`, tested in `test
 | `x.<name>` | anything only that app needs | 16 of them, value 200 |
 | `ts`, `tf` | a table's sort and filters (the kit writes these) | below |
 
+An app that had its own words before the kit's (build's `card=`, `sel=`, `promo=`) keeps them: it puts them in `x` and names them in `bindShare({ plain: ['card', 'sel', 'promo'] })`, and they are written bare, so every address it ever sent is still the one it writes. A hash with none of the kit's words is not a link (build's `#tour=builder` is left alone).
+
 `parseView` caps every part and leaves out anything of the wrong shape; the app's `apply` is the only thing that opens a record. A word that is not the kit's (build's older `card=`, `sel=`) is read as `x.<name>`, so every link already sent still opens. Never in a link: `from`, `next`, `denied`, `as`, `view-as`, `viewas`, `token`, `id_token`, `access_token`, `code`, `state` (in the query or in the words). View as never goes into a link.
 
 Tables: `ts=<id>/<column>:asc|desc` and `tf=<id>/<column>:keep,Open,Late` (a list), `:range,5,90` (a range, either end blank) or `:has,text`. The table's id is its `data-share` (give one to a table that matters) or `t1`, `t2`... among the page's `.tbl`; the column is its header's words, so a link still fits a table whose columns moved. A table is only picked up if the kit's `tables.js` tends it (a table with its own header controls, ecomm's and spiff's team, hands its own state to `read()` as `f` and `sort`).

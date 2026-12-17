@@ -133,8 +133,11 @@ function readFilter(w, into) {
   (into[m[1]] ||= { filters: [] }).filters.push({ col: m[2], filter });
 }
 
-/** A view as the part of an address after "#": readable words, in a fixed order, '' when it has nothing to say. */
-export function encodeView(view) {
+/**
+ * A view as the part of an address after "#": readable words, in a fixed order, '' when it has nothing to say. `plain` names
+ * the app's own words (x.card) that are written bare (card=...), as the app wrote them before the kit had one format.
+ */
+export function encodeView(view, { plain = [] } = {}) {
   const v = cleanView(view);
   const out = [];
   const put = (k, val) => out.push(`${k}=${enc(val)}`);
@@ -146,7 +149,7 @@ export function encodeView(view) {
     if (t.sort) put('ts', sortWord(id, t.sort));
     for (const f of t.filters || []) put('tf', filterWord(id, f));
   }
-  for (const [k, val] of Object.entries(v.x || {})) put(`x.${k}`, val);
+  for (const [k, val] of Object.entries(v.x || {})) put(plain.includes(k) ? k : `x.${k}`, val);
   return out.length ? `#${out.join('&')}` : '';
 }
 
@@ -161,15 +164,17 @@ export function parseView(hash) {
   let p;
   try { p = new URLSearchParams(h); } catch { return null; }
   const raw = { f: [], x: {} }, tables = {};
+  let known = false;   // a hash with none of the kit's words (#tour=builder, #utm=1) is not a link
   for (const [k, val] of p.entries()) {
     const own = k.startsWith('x.') ? k.slice(2) : k;
     if (STRIP.includes(own)) continue;
-    if (k === 'f') { const i = val.indexOf(':'); if (i > 0) raw.f.push([val.slice(0, i), val.slice(i + 1)]); continue; }
-    if (k === 'ts') { readSort(val, tables); continue; }
-    if (k === 'tf') { readFilter(val, tables); continue; }
-    if (WORDS.includes(k)) { if (raw[k] === undefined) raw[k] = val; continue; }
-    if (own !== 'f' && !WORDS.includes(own) && NAME.test(own) && !(own in raw.x)) raw.x[own] = val;
+    if (k === 'f') { known = true; const i = val.indexOf(':'); if (i > 0) raw.f.push([val.slice(0, i), val.slice(i + 1)]); continue; }
+    if (k === 'ts') { known = true; readSort(val, tables); continue; }
+    if (k === 'tf') { known = true; readFilter(val, tables); continue; }
+    if (WORDS.includes(k)) { known = true; if (raw[k] === undefined) raw[k] = val; continue; }
+    if (own !== 'f' && !WORDS.includes(own) && NAME.test(own) && !(own in raw.x)) { if (k.startsWith('x.')) known = true; raw.x[own] = val; }
   }
+  if (!known) return null;
   if (Object.keys(tables).length) raw.tables = tables;
   const v = cleanView(raw);
   return Object.keys(v).length ? v : null;
@@ -210,11 +215,11 @@ export function cleanShare(href, { origin } = {}) {
   return out.length > MAX_URL ? null : out;
 }
 /** The address of a view: this page's path and query, the view's words after the "#" (the page's own "#" where it has none). */
-export function shareUrl(view, { href, origin } = {}) {
+export function shareUrl(view, { href, origin, plain } = {}) {
   const at = String(href ?? '');
   const i = at.indexOf('#');
   const base = i < 0 ? at : at.slice(0, i), here = i < 0 ? '' : at.slice(i);
-  const words = view ? encodeView(view) : '';
+  const words = view ? encodeView(view, { plain }) : '';
   return cleanShare(base + (words || here), { origin });
 }
 /** Umbrella's front door for someone this app is not theirs yet: ?denied=<app>&next=<where they were going, cleaned>. */
@@ -273,14 +278,14 @@ export async function copyText(str, { nav, doc, win } = {}) {
  */
 export async function shareLink(bar, { note, win, doc, nav } = {}) {
   win = win ?? window; doc = doc ?? win.document; nav = nav ?? win.navigator;
-  const detail = { view: null, url: '', said: '', wait: [] };
+  const detail = { view: null, url: '', said: '', plain: undefined, wait: [] };
   try {
     const Ev = win.CustomEvent || CustomEvent;
     bar?.dispatchEvent(new Ev('mammoth:share', { detail }));
     await Promise.all(detail.wait);
   } catch { detail.view = null; detail.url = ''; detail.said = ''; }   // a page that fails to answer: the address as it is
   const href = win.location.href, origin = win.location.origin;
-  const url = detail.url ? cleanShare(detail.url, { origin }) : shareUrl(detail.view, { href, origin });
+  const url = detail.url ? cleanShare(detail.url, { origin }) : shareUrl(detail.view, { href, origin, plain: detail.plain });
   if (!url) { note?.('That link is too long to copy.', { tone: 'bad' }); return null; }
   const copied = await copyText(url, { nav, doc, win });
   if (copied) note?.(detail.said ? `Link copied. ${detail.said}` : 'Link copied', { tone: 'navy' });
@@ -340,11 +345,12 @@ async function applyTables(map, win, lost, wait = 4000) {
  * whenever a link's words arrive in the address): check each part against what this person can see, say what you leave out
  * with can.lost('a filter you cannot use') (or return a list), and `can.pin(key)` lights the spot yourself (otherwise the
  * view's pin is lit after apply). `said(view)` is an optional line for the copy toast: "It opens Green Leaf, Dec goals."
+ * `plain` names the app's own words (x.card) written bare (card=...), for an app whose addresses were its own before the kit's.
  * Call it after the first screen is drawn. The words are taken out of the address once applied, unless the app has put its
  * own address there (a hash route). Returns the undo.
- * @param {{ read?: () => any, apply?: (view: any, can: { lost: (what: string) => void, pin: (key: string) => Promise<any> }) => any, said?: (view: any) => string, tables?: boolean, tidy?: boolean }} o
+ * @param {{ read?: () => any, apply?: (view: any, can: { lost: (what: string) => void, pin: (key: string) => Promise<any> }) => any, said?: (view: any) => string, plain?: string[], tables?: boolean, tidy?: boolean }} o
  */
-export function bindShare({ read, apply, said, tables = true, tidy = true } = {}, doc, win) {
+export function bindShare({ read, apply, said, plain, tables = true, tidy = true } = {}, doc, win) {
   doc = doc ?? document; win = win ?? window;
   const bar = doc.querySelector?.('mammoth-header') ?? null;
   const onShare = (e) => {
@@ -355,6 +361,7 @@ export function bindShare({ read, apply, said, tables = true, tidy = true } = {}
       const t = tables ? win.mammoth?.tables?.read?.() : null;
       if (t && Object.keys(t).length) view = { ...(view || {}), tables: { ...(view?.tables || {}), ...t } };
       d.view = view;
+      if (plain) d.plain = plain;
       const said_ = view && said ? said(cleanView(view)) : '';
       if (said_) d.said = said_;
     })();
