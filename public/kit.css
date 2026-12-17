@@ -870,7 +870,7 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 .m-cmt__h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 28px; font: 400 13px/1.3 var(--m-sans); }
 .m-cmt__h b { color: var(--m-ink); font-weight: 600; }
 .m-cmt__t { margin-right: auto; color: var(--m-muted); font-size: 12px; }
-.m-cmt__act { font-size: 12px; }
+.m-cmt__act, .m-cmt__spot { font-size: 12px; }
 .m-cmt__act--bad { color: var(--m-bad); }
 .m-cmt__sure { display: inline-flex; align-items: center; gap: 8px; color: var(--m-muted); font-size: 12px; }
 .m-cmt__p { margin: 2px 0 0; color: var(--m-body); font: 400 13px/1.5 var(--m-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
