@@ -17,6 +17,7 @@
     "./anim": "./src/anim.js",
     "./email": "./src/email.js",
     "./umbrella": "./src/umbrella.js",
+    "./share": "./src/share.js",
     "./umbrella-server": "./src/umbrella-server.js",
     "./parts": "./src/parts.js",
     "./search": "./src/search.js",

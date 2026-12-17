@@ -28,6 +28,7 @@ Each function that binds something returns the function that undoes it, so a Rea
 | `bindLang(set)` | The language each person picks: now, on `mammoth:me`, on `mammoth:lang`. Returns undo |
 | `bindLinks(go)` | A notification's link to one of the app's pages opens in place via `go(path)`. Returns undo |
 | `setData({ loaded, state, next?, source?, sources?, problems? })` | The data chip. With no `loaded` or `state` it is cleared. Returns undo |
+| `bindShare({ read, apply, said? })` | The link icon: `read()` is the view for the click, `apply(view, can)` opens a link (docs/share.md). Returns undo |
 | `bindTour(onTour)` | Take the tour. Returns undo |
 | `bindSettingsNav(el, { pages, current, shared?, onPick })` | The kit's `<mammoth-settings-nav>`: pages in, picked page out. Returns undo |
 

@@ -19,8 +19,13 @@
 //   bindLang           the language each person picks, kept by umbrella
 //   bindLinks          a notification's link to one of the app's pages opens in place
 //   setData            the data chip: when the data loaded, and fresh, late or failed
+//   bindShare          the header's link icon: read the view for it, and apply a link that is opened (share.js)
 //   bindTour           the account menu's Take the tour
 //   bindSettingsNav    the kit's <mammoth-settings-nav>: the app's pages in, a picked page out
+
+import { deniedUrl, signInHref, parseView } from './share.js';
+
+export { bindShare, pinTo, parseView, encodeView, isShareHash, shareLink } from './share.js';   // the link icon's other half (docs/share.md)
 
 const trim = (at) => String(at ?? '').replace(/\/+$/, '');
 
@@ -61,8 +66,11 @@ export function settingsUrl(at, app, section, sharedAt = {}) {
   return `${trim(at)}/settings/${where}`;
 }
 
-/** Umbrella's front door: to sign in and come back to `here`, or (denied) to say this app isn't theirs yet. */
-export const signInUrl = (at, app, { denied = false, here = '' } = {}) => `${trim(at)}/?${denied ? `denied=${app}` : `next=${encodeURIComponent(here)}`}`;
+/**
+ * Umbrella's front door: to sign in and come back to `here`, or (denied) to say this app isn't theirs yet, with where they
+ * were going in `next`. `here` is cleaned first (no from, View as or tokens; this site only).
+ */
+export const signInUrl = (at, app, { denied = false, here = '' } = {}) => (denied ? deniedUrl(at, app, here) : signInHref(at, here));
 
 /** Off to umbrella. Never resolves (the page is leaving). */
 export function toUmbrella(at, app, denied = false, win = window) {
@@ -132,10 +140,10 @@ export function bindLang(set, doc = document) {
 
 /**
  * A link in the header to one of the app's own pages (a notification's) opens in place, without loading the page:
- * `go('/path?query')`. Links to another origin, to /api/, with a modifier key, or already handled are left alone.
+ * `go('/path?query', '#words')`. Links to another origin, to /api/, with a modifier key, or already handled are left alone.
  * Returns the undo.
  */
-export function bindLinks(go, doc = document, win = window) {
+export function bindLinks(go, doc = document, win = window) {   // go(path, hash): the link's own words (docs/share.md) come as the second argument
   const bar = headerEl(doc);
   if (!bar) return () => undefined;
   const click = (e) => {
@@ -145,7 +153,9 @@ export function bindLinks(go, doc = document, win = window) {
     const u = new URL(a.href);
     if (u.origin !== win.location.origin || u.pathname.startsWith('/api/')) return;
     e.preventDefault();
-    go(u.pathname + u.search);
+    go(u.pathname + u.search, u.hash);
+    // a link's words open the view once the page is there (bindShare listens for the address's "#" to change)
+    if (parseView(u.hash)) setTimeout(() => { win.location.hash = u.hash; }, 0);
   };
   bar.addEventListener('click', click);
   return () => bar.removeEventListener('click', click);

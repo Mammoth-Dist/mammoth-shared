@@ -71,6 +71,9 @@ test('settingsUrl: the app\'s part, a page of it, or the shared page an old sect
 test('signInUrl and toUmbrella: sign in and come back, or denied', () => {
   assert.equal(signInUrl('https://u.test/', 'leads', { here: 'https://leads.test/a?b=1' }), 'https://u.test/?next=https%3A%2F%2Fleads.test%2Fa%3Fb%3D1');
   assert.equal(signInUrl('https://u.test', 'leads', { denied: true }), 'https://u.test/?denied=leads');
+  // denied carries where they were going (cleaned: no from, View as or tokens), so the view is not lost
+  assert.equal(signInUrl('https://u.test', 'leads', { denied: true, here: 'https://leads.test/lead/7?from=umbrella&as=a#at=x' }), 'https://u.test/?denied=leads&next=' + encodeURIComponent('https://leads.test/lead/7#at=x'));
+  assert.equal(signInUrl('https://u.test', 'leads', { here: 'https://leads.test/a?from=core&b=1' }), 'https://u.test/?next=' + encodeURIComponent('https://leads.test/a?b=1'));
   const win = { location: { href: 'https://leads.test/x' } };
   toUmbrella('https://u.test', 'leads', false, win);
   assert.equal(win.location.href, 'https://u.test/?next=https%3A%2F%2Fleads.test%2Fx');
@@ -141,7 +144,7 @@ test('bindLang: the language already known, when the header learns who it is, an
   assert.equal(bar.count('mammoth:me') + bar.count('mammoth:lang'), 0);
 });
 
-test('bindLinks: the app\'s own pages open in place; other origins, /api/ and modified clicks are left to the browser', () => {
+test('bindLinks: the app\'s own pages open in place; other origins, /api/ and modified clicks are left to the browser', async () => {
   const { doc, bar } = withHeader();
   const win = { location: { origin: 'https://leads.test' } };
   const went = [];
@@ -155,6 +158,14 @@ test('bindLinks: the app\'s own pages open in place; other origins, /api/ and mo
   assert.equal(click('https://leads.test/a', { defaultPrevented: true }), false);
   assert.equal(click('https://leads.test/no-anchor', { composedPath: () => [{ tagName: 'SPAN' }] }), false);
   assert.deepEqual(went, ['/board?m=NY']);
+  // a link's own words come as the second argument, and are then handed to the page (bindShare listens for them)
+  const seen = [];
+  const win2 = { location: { origin: 'https://leads.test', set hash(v) { seen.push(v); } } };
+  const undo2 = bindLinks((p, h) => went.push(p + '|' + h), doc, win2);
+  click.call(null, 'https://leads.test/lead/7/notes#at=lead&rec=lead:7');
+  assert.equal(went.at(-1), '/lead/7/notes|#at=lead&rec=lead:7');
+  await new Promise((r) => setTimeout(r, 5));
+  undo2();
   undo();
   assert.equal(bar.count('click'), 0);
 });

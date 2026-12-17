@@ -12,7 +12,7 @@
 // (from two characters, once typing pauses), groups what comes back by kind with each app's mark, and moves with the
 // arrow keys; Enter opens, Esc closes.
 // Events it sends (on the element, bubbling): mammoth:search {q}, mammoth:tour, mammoth:save, mammoth:me {me},
-// mammoth:viewas, mammoth:lang {lang}.
+// mammoth:viewas, mammoth:lang {lang}, mammoth:share {view, url, said, wait} (the link icon: the page answers with bindShare).
 // An app's own pieces go in as light children: slot="tabs" (its screens, in the middle of the bar) and slot="presence"
 // (who's here, beside the icons). The account menu is the same in every app (Settings, Email settings, View as,
 // Language, theme, tour, sign out) and takes nothing of an app's own: its Settings opens umbrella's Settings at the
@@ -30,7 +30,8 @@ import { dataSaid, dataTip } from './src/info.js';
 import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } from './src/theme.js';
 import { install as infoTips } from './info.js';   // the "i" tooltip, in every app the header is in (Dec 9), and in the header (the data chip)
 import { DEBOUNCE_MS, RECENT_KEY, asks, groupsFrom, moved, remembered } from './src/search.js';
-import { mReduced, mDur, mRetime } from './motion.js';   // the kit's motion rule: tokens, and one reduced-motion check (docs/motion.md)
+import { shareLink, deniedUrl, signInHref } from './src/share.js';   // the link icon asks the page what it is looking at (docs/share.md)
+import { mReduced, mDur, mRetime, mJustAdded } from './motion.js';   // the kit's motion rule: tokens, and one reduced-motion check (docs/motion.md)
 
 // one line about each app, under its name in the switcher
 export const ABOUT = { build: 'forecast, stock and the build plan', core: 'core retail slots and goals', ecomm: 'listings, copy and photos', leads: 'new doors and win-backs', spiff: 'goal and payout', survey: 'store questions' };
@@ -56,7 +57,7 @@ function leaveNote(n) {
 }
 
 // pop-up messages, bottom left, coloured by outcome: ok (with Undo, ten seconds), bad (stays until closed), navy
-export function note(text, { tone = 'ok', undo, action, onAction } = {}) {
+export function note(text, { tone = 'ok', undo, action, onAction, field, stay } = {}) {
   let box = document.querySelector('.m-notes');
   if (!box) { box = document.createElement('div'); box.className = 'm-notes'; box.setAttribute('role', 'status'); document.body.append(box); }
   const n = document.createElement('div');
@@ -64,9 +65,11 @@ export function note(text, { tone = 'ok', undo, action, onAction } = {}) {
   n.innerHTML = `<span>${esc(text)}</span>`;
   const act = undo ? 'Undo' : action;
   if (act) { const b = document.createElement('button'); b.type = 'button'; b.textContent = act; b.onclick = () => { (undo || onAction)?.(); leaveNote(n); }; n.append(b); }
-  if (tone === 'bad') { const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = icon('close', { size: 12 }); x.onclick = () => leaveNote(n); n.append(x); }
+  // a link to copy by hand (field): shown in a box that is selected, and kept until closed
+  if (field) { const i = document.createElement('input'); i.className = 'm-note__field'; i.readOnly = true; i.value = field; i.setAttribute('aria-label', text); i.onfocus = () => i.select(); n.append(i); setTimeout(() => { i.focus(); i.select(); }, 0); }
+  if (tone === 'bad' || stay) { const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = icon('close', { size: 12 }); x.onclick = () => leaveNote(n); n.append(x); }
   box.append(n);
-  if (tone !== 'bad') setTimeout(() => leaveNote(n), 10000);
+  if (tone !== 'bad' && !stay) setTimeout(() => leaveNote(n), 10000);
   return n;
 }
 
@@ -278,10 +281,10 @@ class MammothHeader extends HTMLElement {
   async loadMe() {
     try {
       const res = await fetch(`${this.umbrella}/api/me?app=${encodeURIComponent(this.app)}`, { credentials: 'include', headers: { Accept: 'application/json' } });
-      if (res.status === 401) { location.href = `${this.umbrella}/?next=${encodeURIComponent(location.href)}`; return; }
+      if (res.status === 401) { location.href = signInHref(this.umbrella, location.href, location.origin); return; }
       if (!res.ok) throw new Error(String(res.status));
       this.me = await res.json();
-      if (this.app !== 'umbrella' && !this.me.apps?.find((a) => a.app === this.app && a.role)) { location.href = `${this.umbrella}/?denied=${encodeURIComponent(this.app)}`; return; }
+      if (this.app !== 'umbrella' && !this.me.apps?.find((a) => a.app === this.app && a.role)) { location.href = deniedUrl(this.umbrella, this.app, location.href, location.origin); return; }
       this.syncTheme();
       this.render();
       this.dispatchEvent(new CustomEvent('mammoth:me', { detail: { me: this.me }, bubbles: true }));
@@ -587,7 +590,7 @@ ${this.langHtml()}
     if (['switcher', 'bell', 'account'].includes(what)) { this.open = this.open === what ? null : what; if (what === 'bell' && this.open) await this.loadNotes(); if (what === 'switcher' && this.open) this.warm(); this.render(); return; }
     if (what === 'search') { this.openSearch(); return; }
     if (what === 'recent') { const input = this.shadowRoot.querySelector('.panel input'); if (input) { input.value = el.dataset.q; input.focus(); this.search(el.dataset.q); } return; }
-    if (what === 'link') { await navigator.clipboard?.writeText(location.href); note('Link copied', { tone: 'navy' }); return; }
+    if (what === 'link') { await shareLink(this, { note }); return; }
     if (what === 'theme') { saveTheme(el.dataset.theme, this.umbrella); this.render(); this.putTheme(el.dataset.theme); return; }
     if (what === 'tour') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:tour', { bubbles: true })); return; }
     if (what === 'viewas') { this.close(); this.dispatchEvent(new CustomEvent('mammoth:viewas', { bubbles: true })); return; }
@@ -617,4 +620,4 @@ ${this.langHtml()}
 }
 
 if (!customElements.get('mammoth-header')) customElements.define('mammoth-header', MammothHeader);
-window.mammoth = Object.assign(window.mammoth || {}, { note, applyTheme });
+window.mammoth = Object.assign(window.mammoth || {}, { note, applyTheme, glow: (el) => mJustAdded(el, { scroll: true }) });   // glow: the pin of a link (src/share.js pinTo)

@@ -178,6 +178,39 @@ function tend(tbl) {
   tbl._mt = t;
 }
 
+// The link grabber (docs/share.md): every table's sort and filters, for the address, and put back from one. A table is named
+// by its data-share (an app can give one) or t1, t2... among the page's .tbl; a column by its header's words, so a link
+// still fits a table whose columns moved. bindShare (src/share.js) reads and applies these through window.mammoth.tables.
+export function tablesRead(root = document) {
+  const out = {};
+  [...root.querySelectorAll('.tbl')].forEach((tbl, i) => {
+    const t = tbl._mt, s = tbl.dataset.mtKey ? states.get(tbl.dataset.mtKey) : null;
+    if (!t || !s || !tooled(s)) return;
+    const one = {};
+    if (s.sort && t.heads[s.sort.col]) one.sort = { col: labelOf(t.heads[s.sort.col]), dir: s.sort.dir };
+    const fs = Object.entries(s.filters).filter(([c, f]) => isOn(f) && t.heads[c]).map(([c, f]) => ({ col: labelOf(t.heads[c]), filter: f }));
+    if (fs.length) one.filters = fs;
+    if (one.sort || one.filters) out[tbl.dataset.share || `t${i + 1}`] = one;
+  });
+  return out;
+}
+// Puts a read set back. A table not drawn yet comes back in `pending` (ask again); a column that is not there is in `lost`.
+export function tablesApply(map, root = document) {
+  const pending = {}, lost = [];
+  const tbls = [...root.querySelectorAll('.tbl')];
+  for (const [id, e] of Object.entries(map || {})) {
+    const tbl = tbls.find((x, i) => (x.dataset.share || `t${i + 1}`) === id);
+    if (!tbl || !tbl._mt || !tbl.dataset.mtKey) { pending[id] = e; continue; }
+    const t = tbl._mt, s = stateOf(tbl.dataset.mtKey);
+    const at = (col) => t.heads.findIndex((h) => labelOf(h) === col);
+    s.sort = null; s.filters = {};
+    if (e.sort) { const c = at(e.sort.col); if (c >= 0) s.sort = { col: c, dir: e.sort.dir === 'desc' ? 'desc' : 'asc' }; else lost.push('a sort on a column that is not here'); }
+    for (const f of e.filters || []) { const c = at(f.col); if (c >= 0) s.filters[c] = f.filter; else lost.push('a filter on a column that is not here'); }
+    tend(tbl);
+  }
+  return { pending, lost };
+}
+
 export function tendAll(root = document) { for (const tbl of root.querySelectorAll('.tbl')) { try { tend(tbl); } catch (e) { console.error('tables:', e); } } }
 
 function act(tbl, change) {
@@ -190,6 +223,7 @@ function act(tbl, change) {
 export function start() {
   if (typeof document === 'undefined' || document.documentElement.dataset.mtTables) return;
   document.documentElement.dataset.mtTables = '1';
+  window.mammoth = Object.assign(window.mammoth || {}, { tables: { read: tablesRead, apply: tablesApply } });   // for the link icon (bindShare)
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }));
   const colOf = (el) => { const h = el.closest('.c[data-mt]'); return h ? { h, col: Number(h.dataset.mtCol), tbl: h.closest('.tbl') } : null; };
   document.addEventListener('click', (e) => {
