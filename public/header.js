@@ -434,6 +434,7 @@ ${items.length ? group('Today', t) + group('Earlier', e) : '<div class="row" sty
 <div class="row who"><b>${esc(me?.person?.name || '')}</b><span class="role">${esc(this.roleLine())}</span></div>
 ${this.settingsShown() ? `<a class="row" href="${esc(this.settingsHref())}">${icon('sliders', { size: 16 })}Settings${this.settingsCount()}</a>` : ''}
 <a class="row" href="${this.umbrella}/email-settings">${icon('bell', { size: 16 })}Email settings</a>
+<a class="row" href="${this.umbrella}/threads">${icon('comment', { size: 16 })}My threads</a>
 ${this.hasAttribute('view-as') ? `<button class="row" data-act="viewas">${icon('eye', { size: 16 })}View as</button>` : me?.canViewAs ? `<a class="row" href="${this.umbrella}/view-as?app=${esc(this.app)}">${icon('eye', { size: 16 })}View as</a>` : ''}
 ${this.langHtml()}
 <div class="row">Theme<span class="seg">${seg}</span></div>

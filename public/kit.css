@@ -822,6 +822,91 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
   .m-switch, .m-switch.m-switch--sm { width: 44px; height: 24px; } .m-switch::after, .m-switch.m-switch--sm::after { width: 20px; height: 20px; }   /* .m-switch.m-switch--sm: above an app's own --sm size */
 }
 
+/* ---------- Comments (Jared, Dec 16; public/comments.js, docs/comments.md) ----------
+   One place keeps every app's comments (umbrella) and this is how a page shows them: a count button on a record (.m-cmt-btn,
+   its badge quiet for open threads and filled, marked "@", when one names this person), the kit's drawer holding the record's
+   threads (.m-cmt on .m-drawer: comments, replies, the @mention picker, the box), and "my threads" (.m-thr) on the rail, its
+   filters in the column heads. Kit colours only; the drawer is the kit's drawer (200 ms in), a new comment lights with
+   m-just-added, and the picker is .m-pop. Nothing scrolls sideways: words wrap, the list scrolls inside the drawer. */
+.m-cmt-btn { all: unset; position: relative; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-width: 28px; height: 28px; padding: 0 6px; vertical-align: middle; cursor: pointer; color: var(--m-muted);
+  transition: color var(--m-dur-fast) var(--m-ease), background-color var(--m-dur-fast) var(--m-ease); }
+.m-cmt-btn[hidden] { display: none; }
+.m-cmt-btn:hover { color: var(--m-ink); background: var(--m-sunken); }
+.m-cmt-btn:focus-visible { box-shadow: var(--m-focus); }
+.m-cmt-btn:hover::after, .m-cmt-btn:focus-visible::after { content: attr(data-tip); position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 5px 9px; background: var(--m-card); color: var(--m-ink); border: 1px solid var(--m-line); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); font: 500 12px/1.3 var(--m-sans); white-space: nowrap; pointer-events: none; animation: mPop var(--m-dur-fast) var(--m-ease) backwards; }   /* its own card: data-m-info would take the press */
+.m-cmt-btn:not([data-tip]):hover::after { content: none; }
+.m-cmt-btn--open { color: var(--m-navy); }
+.m-cmt-btn__n { display: inline-flex; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px; align-items: center; justify-content: center; border: 1px solid var(--m-navy); color: var(--m-navy); font: 600 10px/1 var(--m-sans); }
+.m-cmt-btn__n:empty { display: none; }
+.m-cmt-btn--named .m-cmt-btn__n { background: var(--m-navy); color: var(--m-page); }
+.m-cmt-btn--named .m-cmt-btn__n::before { content: "@"; margin-right: 1px; }
+@media (pointer: coarse) { .m-cmt-btn { min-width: 44px; height: 44px; } .m-cmt-btn:hover::after { content: none; } }
+/* the drawer: its head, the list that scrolls, the box that stays under it */
+.m-cmt[open] { display: flex; flex-direction: column; overflow: hidden; }
+.m-cmt__in { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
+.m-cmt__head { display: flex; align-items: flex-start; gap: 8px; padding: 16px 8px 12px 16px; border-bottom: 1px solid var(--m-line); }
+.m-cmt__ttl { display: flex; flex-direction: column; flex: 1 1 auto; gap: 4px; min-width: 0; }
+.m-cmt__title { margin: 0; font: 600 18px/1.2 var(--m-display); letter-spacing: -.01em; color: var(--m-ink); overflow-wrap: anywhere; }
+.m-cmt__title:focus, .m-cmt__title:focus-visible { outline: none; box-shadow: none; }   /* focus lands here as the drawer opens; it is not a control */
+.m-cmt__x { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; cursor: pointer; color: var(--m-muted); }
+.m-cmt__x:hover { color: var(--m-ink); background: var(--m-sunken); }
+.m-cmt__x:focus-visible { box-shadow: var(--m-focus); }
+@media (pointer: coarse) { .m-cmt__x { width: 44px; height: 44px; } }
+.m-cmt__as { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 16px; background: var(--m-navy-tint); color: var(--m-navy-ink); border-bottom: 1px solid var(--m-line); font: 400 12.5px/1.4 var(--m-sans); }
+.m-cmt__as svg { flex: none; }
+.m-cmt__said { margin: 0; padding: 8px 16px; font: 400 12.5px/1.4 var(--m-sans); border-bottom: 1px solid var(--m-line); }
+.m-cmt__said--ok { background: var(--m-ok-tint); color: var(--m-ok-ink); }
+.m-cmt__said--bad { background: var(--m-bad-tint); color: var(--m-bad-ink); }
+.m-cmt__list { display: flex; flex-direction: column; flex: 1 1 auto; gap: 12px; min-height: 0; padding: 12px 16px 16px; overflow-y: auto; overscroll-behavior: contain; }
+.m-cmt__none { margin: 8px 0; color: var(--m-muted); font: 400 13px/1.45 var(--m-sans); }
+.m-cmt__toggle { align-self: flex-start; font-size: 12px; }
+.m-cmt__new { flex: none; padding: 12px 16px 16px; background: var(--m-sunken); border-top: 1px solid var(--m-line); }
+/* a thread: its comments, then reply and resolve */
+.m-cmt__thread { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 12px; background: var(--m-card); border: 1px solid var(--m-line); }
+.m-cmt__thread--done { background: var(--m-sunken); }
+.m-cmt__thread--done .m-cmt__p { color: var(--m-muted); }
+.m-cmt__names { align-self: flex-start; }
+.m-cmt__c { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; }
+.m-cmt__h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 28px; font: 400 13px/1.3 var(--m-sans); }
+.m-cmt__h b { color: var(--m-ink); font-weight: 600; }
+.m-cmt__t { margin-right: auto; color: var(--m-muted); font-size: 12px; }
+.m-cmt__act { font-size: 12px; }
+.m-cmt__act--bad { color: var(--m-bad); }
+.m-cmt__sure { display: inline-flex; align-items: center; gap: 8px; color: var(--m-muted); font-size: 12px; }
+.m-cmt__p { margin: 2px 0 0; color: var(--m-body); font: 400 13px/1.5 var(--m-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-cmt__at { padding: 0 2px; background: var(--m-navy-tint); color: var(--m-navy-ink); }
+.m-cmt__done { margin: 0; padding-left: 38px; color: var(--m-muted); font: 400 12px/1.4 var(--m-sans); }
+.m-cmt__acts { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-left: 38px; }
+.m-cmt__thread > .m-cmt__box { margin-left: 38px; }
+.m-cmt__b > .m-cmt__box { margin-top: 4px; }
+.m-cmt__act, .m-cmt__spot, .m-cmt__toggle, .m-cmt__cancel, .m-thr__heads > .m-link { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; }   /* a text button is still a target: 24 px, 32 on a touch screen */
+@media (pointer: coarse) { .m-cmt__act, .m-cmt__spot, .m-cmt__toggle, .m-cmt__cancel, .m-thr__heads > .m-link { min-height: 32px; } }
+/* a box: the words, who it names, send; the picker opens over it */
+.m-cmt__box { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.m-cmt__ta { display: block; width: 100%; min-height: 64px; resize: vertical; font-size: 13px; line-height: 1.45; }
+.m-cmt__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.m-cmt__named { flex: 1 1 140px; min-width: 0; color: var(--m-body); font: 400 12px/1.4 var(--m-sans); overflow-wrap: anywhere; }
+.m-cmt__hint { color: var(--m-muted); }
+.m-cmt__cancel { font-size: 12px; }
+.m-cmt__pickhost { position: relative; z-index: 2; height: 0; margin-top: -8px; }
+.m-cmt__pickhost--up { margin: 0 0 -8px; }
+.m-cmt__pick { position: absolute; left: 0; right: 0; top: 2px; max-height: 240px; margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; background: var(--m-card); border: 1px solid var(--m-line); box-shadow: 0 10px 28px rgba(0, 0, 0, .14); }
+.m-cmt__pickhost--up .m-cmt__pick { top: auto; bottom: 4px; }
+.m-cmt__opt { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; color: var(--m-ink); font: 400 13px/1.3 var(--m-sans); }
+.m-cmt__opt[aria-selected="true"], .m-cmt__opt:hover { background: var(--m-navy-tint); }
+.m-cmt__optn { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.m-cmt__optr { flex: none; color: var(--m-muted); font-size: 12px; }
+/* my threads: the filters in the column heads, then the rail beside the open thread (a phone: the rail is the list, the thread the row's page) */
+.m-thr__heads { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin: 0 0 16px; padding: 10px 0; border-bottom: 1px solid var(--m-line); }
+.m-thr__col { display: inline-flex; align-items: center; gap: 4px; }
+.m-thr__n { margin-left: auto; color: var(--m-muted); font-size: 12px; }
+.m-thr__old { flex: 1 1 100%; color: var(--m-muted); font: 400 12.5px/1.4 var(--m-sans); }
+.m-thr__head { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
+.m-thr__where { display: inline-flex; align-items: center; gap: 6px; }
+.m-thr .m-cmt__thread { max-width: 720px; }
+.m-thr .m-cmt__list { overflow: visible; padding: 0; }
+.m-thr .m-detail__title { margin-top: 0; }
+
 /* ---------- Image field (kit 1.0.39; public/image-field.js, docs/image-field.md) ----------
    A Settings field that crops a picture (build's brand logos). In a row's dialog it is a thumbnail and buttons (.m-image);
    choosing a file opens the crop in its own .m-dialog--wide (the whole screen on a phone): the stage with its frame, the

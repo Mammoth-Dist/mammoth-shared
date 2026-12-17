@@ -35,6 +35,8 @@
     "./motion": "./public/motion.js",
     "./rail": "./src/rail.js",
     "./rail-ui": "./public/rail.js",
+    "./comments": "./src/comments.js",
+    "./comments-ui": "./public/comments.js",
     "./tokens.css": "./public/tokens.css"
   },
   "files": [
