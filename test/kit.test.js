@@ -100,3 +100,13 @@ test('every app has every piece: roles, mark files, animations, email strip, swi
     assert.ok(CARD_ORDER.includes(a), `${a}: its place in the morning email`);
   }
 });
+
+test('Viewer stats: a day card on a phone wraps and hangs inward at the ends, so it cannot widen the page (390 px)', () => {
+  const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const phone = css.match(/@media \(max-width: 720px\) \{\n  \.m-vday:hover::after \{[^}]*\}[\s\S]*?\n\}/);
+  assert.ok(phone, 'the phone block for .m-vday:hover::after is missing');
+  assert.match(phone[0], /white-space: normal/);
+  assert.match(phone[0], /nth-child\(-n\+8\):hover::after \{ left: 0/);
+  assert.match(phone[0], /nth-child\(n\+22\):hover::after \{ left: auto; right: 0/);
+  assert.ok(!/[^\x00-\x7f]/.test(css), 'kit.css must stay ASCII');
+});

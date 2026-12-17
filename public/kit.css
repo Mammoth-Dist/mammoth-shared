@@ -488,6 +488,12 @@ tr.is-open > td { background: var(--m-sunken); }
 .m-vday--l:hover::after { left: 0; transform: none; }
 .m-vday--r:hover::after { left: auto; right: 0; transform: none; }
 .m-vdays__axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--m-muted); }
+/* a phone: a day's card wraps and stays over the plot (a 300 px one-line card on a bar near the right edge pushed the page 49 px wider at 390): the first eight bars hang it to the right, the last eight to the left, the rest centre it */
+@media (max-width: 720px) {
+  .m-vday:hover::after { white-space: normal; width: 168px; text-align: center; }
+  .m-vday:nth-child(-n+8):hover::after { left: 0; right: auto; transform: none; }
+  .m-vday:nth-child(n+22):hover::after { left: auto; right: 0; transform: none; }
+}
 /* a small table in an opened row: build's table, dense */
 table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-card); border: 1px solid var(--m-line); font: 400 13px/1.3 var(--m-sans); }
 .m-grid .m-app__mini th, .m-app__mini th { background: var(--m-card); text-align: left; padding: 8px 10px; font: 600 10px/1 var(--m-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--m-muted); border-bottom: 1px solid var(--m-ink); white-space: nowrap; }
