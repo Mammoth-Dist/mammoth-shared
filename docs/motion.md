@@ -48,6 +48,7 @@ On the same tokens and the same reduced-motion rule:
 - **Tour glide**: `mTween(..., { ms: mDur('glide') })`.
 - **Figures that count up**: `mCountUp`, `--m-dur-count`; a change after the first draw uses `--m-dur`.
 - **Build's forecast chart morph**: `mTween(..., { ms: mDur('morph') })`.
+- **Figures that fly (Jared, Dec 17; for the next kit version)**: when a card opens or shuts and its headline figures end up in new places, each figure moves from where it was to where it is now, a FLIP: note each figure's position before the change, draw the new layout, put each figure back where it was with a transform, and let it go with `el.animate([{ transform: 'translate(dx, dy)' }, { transform: 'none' }], { duration: mDur(), easing: 'cubic-bezier(.2, 0, 0, 1)' })`. `--m-dur` (200 ms) on `--m-ease`, no delay, no stagger, no overshoot; the lists that appear fade in on the same time (the `m-swap` moment). Instant under reduced motion (`mDur()` is 0, `mReduced()` is true: skip the snapshot too). core's orders card ("today's priorities") is the first user (`flySnap` / `flyRun` in core's `ui.js`); a kit helper (`mFly`) can take it over when a second app wants it.
 
 ## What changed in the kit (v1.0.35 candidate)
 
