@@ -33,8 +33,8 @@ kit?.brandEyebrow('Heavy Hitters', { qualifier: '3 codes' });
 | `brandOf(x)` | `{ code, name, spells, hash, logo: { light, dark }, mark: { light, dark } }` or `null` |
 | `brandName(x, fallback)` | the full name: the manifest's, else `fallback`, else `x` |
 | `brandHas(x, 'mark' \| 'logo')` | is there a picture of that kind |
-| `brandArt(x, { kind, size, theme, name })` | the picture as markup, `''` where there is none |
-| `brandEyebrow(x, { qualifier, name, size, block, className })` | build's eyebrow, as markup |
+| `brandArt(x, { kind, size, theme, name })` | the picture as markup, alone (its `title` and `aria-label` are the name), `''` where there is none |
+| `brandEyebrow(x, { qualifier, name, size, block, className })` | the eyebrow, as markup: the mark alone, or the name where there is no mark |
 | `brandKey(text)` | lower case, letters and digits: how brands are matched |
 
 `x` is the brand's name as the products table has it (`GLD_PRODUCTS.BRAND`: "Heavy Hitters", "Papa & Barkley", "Papa's Select"), or its
@@ -46,11 +46,13 @@ brands are matched on. No app reads the others yet.
 
 - **`brandArt`**: `kind` is `'mark'` (square, `size` px, default 14) or `'logo'` (`size` px high, default 16; 22 in a header). `theme: 'auto'`
   (default) draws the light and the dark picture and the kit's CSS shows the page's; `'light'` or `'dark'` picks one for a surface that is
-  always that. A brand with only one picture shows it on a chip (`m-art--chip-d`, `-l`) where it would not read. `name: true` puts the
-  name beside a logo, unless the logo spells it (`spells`: the logo alone); with no logo it is the name alone. A mark is decorative
-  (`alt=""`); a logo on its own says the name.
-- **`brandEyebrow`**: the label's look (mono, capitals, `.14em`, in the accent navy as build's and core's eyebrows are) with the 14 px mark in front, then the full name, then the
-  qualifier after a dot. `block: true` for its own line over a title. Pass `name` so a brand the manifest does not know yet (or
+  always that. A brand with only one picture shows it on a chip (`m-art--chip-d`, `-l`) where it would not read. **Art stands alone,
+  never beside its written name** (Jared, Dec 18: the eyebrows are there to take items off the screen): the span carries
+  `role="img"`, `aria-label` and `title` with the full name, the `<img>` has `alt=""`. `name: true` only matters where the brand has no
+  picture of that kind: then the name alone in the label style (`m-art__name m-label`); without it, `''`. (Before 1.0.46 `name: true` put the
+  name beside a logo.)
+- **`brandEyebrow`**: the label's look (mono, capitals, `.14em`, in the accent navy as build's and core's eyebrows are): the 14 px mark alone
+  (its title and aria-label are the full name), then the qualifier after a dot. A brand with no mark: the full name in that look, then the qualifier. `block: true` for its own line over a title. Pass `name` so a brand the manifest does not know yet (or
   umbrella is down) still says its full name.
 - **No mark, no cut-down one** (Jared, Dec 16): a brand without a mark shows its name alone in the same look. A mark build cut out of a
   logo is not sent at all; the real one is uploaded in Settings > Brands.

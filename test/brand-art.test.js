@@ -39,7 +39,7 @@ test('the full name: the manifest\'s, else the one the app gives, else what was 
 
 test('a mark in both themes is both pictures, the page\'s CSS shows one; the address carries the hash', () => {
   const m = brandArt('AF', { kind: 'mark' });
-  assert.match(m, /^<span class="m-art m-art--mark"><img class="m-art__i m-art__l" src="https:\/\/umbrella\.test\/api\/brands\/AF\/mark-light\.png\?v=a1" alt="" width="14" height="14" decoding="async"><img class="m-art__i m-art__d" src="https:\/\/umbrella\.test\/api\/brands\/AF\/mark-dark\.png\?v=a1" alt="" width="14" height="14" decoding="async"><\/span>$/);
+  assert.match(m, /^<span class="m-art m-art--mark"[^>]*><img class="m-art__i m-art__l" src="https:\/\/umbrella\.test\/api\/brands\/AF\/mark-light\.png\?v=a1" alt="" width="14" height="14" decoding="async"><img class="m-art__i m-art__d" src="https:\/\/umbrella\.test\/api\/brands\/AF\/mark-dark\.png\?v=a1" alt="" width="14" height="14" decoding="async"><\/span>$/);
   assert.match(brandArt('AF', { size: 20 }), /width="20" height="20"/);
 });
 
@@ -52,39 +52,43 @@ test('a brand with one picture has it on a chip where it would not read: a light
   assert.match(darkOnly, /mark-dark\.png/);
 });
 
-test('a logo is as high as the size says; it says the name unless the name is beside it; one that spells the name stands alone', () => {
-  assert.match(brandArt('HH', { kind: 'logo' }), /alt="Heavy Hitters" height="16"/);
+test('a logo is as high as the size says; art stands alone, never beside its name, which is its title and aria-label (Dec 18)', () => {
+  assert.match(brandArt('HH', { kind: 'logo' }), /title="Heavy Hitters"/);
+  assert.match(brandArt('HH', { kind: 'logo' }), /height="16"/);
   assert.match(brandArt('AF', { kind: 'logo', size: 22 }), /height="22"/);
-  const beside = brandArt('AF', { kind: 'logo', name: true });
-  assert.match(beside, /alt=""/);
-  assert.match(beside, /<span class="m-art__name">Almora Farm<\/span>$/);
-  const spells = brandArt('HH', { kind: 'logo', name: true });
-  assert.doesNotMatch(spells, /m-art__name/);
-  assert.match(spells, /alt="Heavy Hitters"/);
+  for (const o of [{}, { name: true }]) {
+    const a = brandArt('AF', { kind: 'logo', ...o });
+    assert.doesNotMatch(a, /m-art__name/, 'no name beside the picture');
+    assert.match(a, /^<span class="m-art m-art--logo[^"]*" role="img" aria-label="Almora Farm" title="Almora Farm">/);
+    assert.match(a, /alt=""/);
+  }
+  assert.doesNotMatch(brandArt('HH', { kind: 'logo', name: true }), /m-art__name/);
+  assert.match(brandArt('AF', { kind: 'mark' }), /aria-label="Almora Farm" title="Almora Farm"/);
 });
 
 test('nothing to draw is nothing, or the name when asked for it; never a broken box', () => {
   assert.equal(brandArt('HH', { kind: 'mark' }), '');
   assert.equal(brandArt('nope'), '');
-  assert.equal(brandArt('HH', { kind: 'mark', name: true }), '<span class="m-art__name">Heavy Hitters</span>');
+  assert.equal(brandArt('HH', { kind: 'mark', name: true }), '<span class="m-art__name m-label">Heavy Hitters</span>');
   assert.equal(brandArt('AF', { kind: 'banner' }).includes('m-art--mark'), true, 'an unknown kind is a mark');
 });
 
 test('a theme given picks that picture, else the other, with no chip', () => {
-  assert.match(brandArt('AF', { kind: 'mark', theme: 'dark' }), /^<span class="m-art m-art--mark"><img class="m-art__i" src="[^"]*mark-dark\.png/);
+  assert.match(brandArt('AF', { kind: 'mark', theme: 'dark' }), /^<span class="m-art m-art--mark"[^>]*><img class="m-art__i" src="[^"]*mark-dark\.png/);
   assert.match(brandArt('AF', { kind: 'logo', theme: 'dark' }), /logo-light\.png/);
   assert.doesNotMatch(brandArt('AF', { kind: 'mark', theme: 'light' }), /m-art__l|m-art__d/);
 });
 
-test('the eyebrow: the mark, the full name, a qualifier; the label\'s capitals come from the CSS', () => {
+test('the eyebrow: the mark alone (the name is its title), a qualifier; the label\'s capitals come from the CSS', () => {
   const e = brandEyebrow('AF', { qualifier: 'tier 1' });
-  assert.match(e, /^<span class="m-eyebrow"><span class="m-art m-art--mark">.*<\/span><span class="m-eyebrow__name">Almora Farm<\/span><span class="m-eyebrow__q">tier 1<\/span><\/span>$/);
+  assert.match(e, /^<span class="m-eyebrow"><span class="m-art m-art--mark"[^>]*title="Almora Farm">.*<\/span><span class="m-eyebrow__q">tier 1<\/span><\/span>$/);
+  assert.doesNotMatch(e, /m-eyebrow__name/);
   assert.match(brandEyebrow('AF', { block: true }), /^<span class="m-eyebrow m-eyebrow--block">/);
   assert.doesNotMatch(brandEyebrow('AF'), /m-eyebrow__q/);
   assert.match(brandEyebrow('AF', { className: 'eyebrow "x' }), /^<span class="m-eyebrow eyebrow &quot;x">/);
 });
 
-test('no mark, no cut-down one: the name alone, as with a brand that has only a logo', () => {
+test('no mark, no cut-down one: only then the name, in the label style, as with a brand that has only a logo', () => {
   assert.equal(brandEyebrow('HH'), '<span class="m-eyebrow"><span class="m-eyebrow__name">Heavy Hitters</span></span>');
   assert.equal(brandEyebrow('papasselect', { qualifier: '3 codes' }), '<span class="m-eyebrow"><span class="m-eyebrow__name">Papa&#39;s Select</span><span class="m-eyebrow__q">3 codes</span></span>');
 });
