@@ -9,6 +9,7 @@ const SECRET = 'x'.repeat(40);
 function world(theirs) {
   const rows = [{ id: 'a', email: 'ann@mammoth.org', name: 'Ann', role: 'admin', active: true }, { id: 'b', email: 'bo@mammoth.org', name: 'Bo', role: 'rep', active: true }];
   const sent = [];
+  const hooks = [];
   const fetch = async (url, init) => ({
     ok: true,
     json: async () => (String(url).endsWith('/api/app-people') ? { people: theirs } : (sent.push(JSON.parse(init.body)), { ok: true })),
@@ -18,13 +19,15 @@ function world(theirs) {
       for (const s of steps) {
         if (s.sql.startsWith('INSERT')) rows.push({ id: 'new', email: s.params[0], name: s.params[1], role: s.params[2], active: true });
         else if (s.sql.includes('active = FALSE')) rows.find((r) => r.id === s.params[1]).active = false;
+        else if (s.sql.includes('SET email')) { const r = rows.find((x) => x.id === s.params[3]); r.email = s.params[0]; r.role = s.params[1]; r.active = true; }
+        else if (s.sql === 'HOOK') hooks.push(s.params);
         else { const r = rows.find((x) => x.id === s.params[2]); r.role = s.params[0]; r.active = true; }
       }
     },
   };
   const options = { url: 'https://umbrella.test', secret: SECRET, app: 'core', fetch };
   const c = { options, roles: ['admin', 'rep'], readRows: async () => rows.map((r) => ({ ...r })), insertStep: (u) => ({ sql: 'INSERT', params: [u.email, u.name, u.role] }), log: { log() {}, error() {} } };
-  return { rows, sent, db, c };
+  return { rows, sent, hooks, db, c };
 }
 
 test('people follow umbrella: sent once, new ones added, roles changed, the rest switched off', async () => {
@@ -37,6 +40,53 @@ test('people follow umbrella: sent once, new ones added, roles changed, the rest
   assert.ok(w.rows.find((r) => r.email === 'cy@mammoth.org'));
   assert.equal(await sync(w.db, new Date()), true);   // within the minute: nothing asked
   assert.equal(w.sent.length, 1);
+});
+
+// An address changed in umbrella (was: the old addresses): the app's row for it is renamed, so what the app keeps under
+// the row's id stays with the person.
+test('a changed address renames the row: same id, new address, role and on; not switched off or added again', async () => {
+  const w = world([{ email: 'ann@mammoth.org', name: 'Ann', role: 'admin' }, { email: 'bobby@mammoth.org', name: 'Bo', role: 'admin', was: ['bo@mammoth.org'] }]);
+  w.rows.find((r) => r.id === 'b').active = false;   // off in the app until now: the rename switches them on with the new role
+  const logged = [];
+  await peopleSync({ ...w.c, log: { log: (m) => logged.push(m), error() {} } })(w.db, new Date());
+  assert.equal(w.rows.length, 2);   // no row added
+  const bo = w.rows.find((r) => r.id === 'b');
+  assert.deepEqual([bo.email, bo.role, bo.active], ['bobby@mammoth.org', 'admin', true]);
+  assert.equal(w.rows.find((r) => r.id === 'a').active, true);
+  assert.ok(!logged.some((m) => /both/.test(m)));
+});
+
+test('the rename lets the app add its own steps in the same batch', async () => {
+  const w = world([{ email: 'ann@mammoth.org', name: 'Ann', role: 'admin' }, { email: 'bobby@mammoth.org', name: 'Bo', role: 'rep', was: ['bo@mammoth.org', 'older@mammoth.org'] }]);
+  const asked = [];
+  await peopleSync({ ...w.c, renamed: (r) => { asked.push(r); return [{ sql: 'HOOK', params: [r.from, r.to] }]; } })(w.db, new Date());
+  assert.deepEqual(asked.map((r) => [r.id, r.from, r.to]), [['b', 'bo@mammoth.org', 'bobby@mammoth.org']]);
+  assert.deepEqual(w.hooks, [['bo@mammoth.org', 'bobby@mammoth.org']]);
+  assert.equal(w.rows.find((r) => r.id === 'b').email, 'bobby@mammoth.org');
+});
+
+test('both addresses already have rows: nothing renamed, the note is logged once, the old one is switched off', async () => {
+  const w = world([{ email: 'ann@mammoth.org', name: 'Ann', role: 'admin' }, { email: 'bobby@mammoth.org', name: 'Bo', role: 'rep', was: ['bo@mammoth.org'] }]);
+  w.rows.push({ id: 'b2', email: 'bobby@mammoth.org', name: 'Bo', role: 'rep', active: true });
+  const logged = [];
+  const sync = peopleSync({ ...w.c, now: () => 0, log: { log: (m) => logged.push(m), error() {} } });
+  await sync(w.db, new Date());
+  assert.deepEqual(w.rows.map((r) => [r.id, r.email, r.active]), [['a', 'ann@mammoth.org', true], ['b', 'bo@mammoth.org', false], ['b2', 'bobby@mammoth.org', true]]);
+  assert.equal(logged.filter((m) => /both bo@mammoth.org and bobby@mammoth.org/.test(m)).length, 1);
+  await sync(w.db, new Date(), true);   // the old row is off now: nothing more to say
+  assert.equal(logged.filter((m) => /both/.test(m)).length, 1);
+});
+
+test('an old address that is someone else\'s now is left alone; two old rows are not guessed between', async () => {
+  const w = world([{ email: 'bo@mammoth.org', name: 'New Bo', role: 'rep' }, { email: 'bobby@mammoth.org', name: 'Bo', role: 'rep', was: ['bo@mammoth.org'] }]);
+  await peopleSync(w.c)(w.db, new Date());
+  assert.equal(w.rows.find((r) => r.id === 'b').email, 'bo@mammoth.org');   // still the one who has bo@ now
+  assert.ok(w.rows.find((r) => r.email === 'bobby@mammoth.org' && r.id === 'new'));   // the changed person gets their own row
+  const v = world([{ email: 'cy@mammoth.org', name: 'Cy', role: 'rep', was: ['bo@mammoth.org', 'ann@mammoth.org'] }]);
+  const logged = [];
+  await peopleSync({ ...v.c, log: { log: (m) => logged.push(m), error() {} } })(v.db, new Date());
+  assert.ok(v.rows.find((r) => r.email === 'cy@mammoth.org' && r.id === 'new'));
+  assert.ok(logged.some((m) => /not renamed/.test(m)));
 });
 
 test('nobody switched off when umbrella says nobody has the app', async () => {
