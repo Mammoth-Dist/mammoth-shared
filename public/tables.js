@@ -19,14 +19,14 @@ import { colButton, openColMenu, closeColMenu } from './colmenu.js';
 const CSS = `
 .tbl[data-mt-on] { display: flex; flex-direction: column; }
 .tbl[data-mt-on] > [data-mt-out] { display: none !important; }
-.tbl > .tr.th > .c[data-mt] { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; cursor: pointer; user-select: none; }
+.tbl > .tr.th > .c[data-mt] { display: flex; flex-wrap: wrap; align-items: center; gap: 2px .25rem; cursor: pointer; user-select: none; }
 .tbl > .tr.th > .c.n[data-mt] { justify-content: flex-end; }
 /* a column of figures keeps its label flush right, over the figures: its arrow and icon sit before the label */
 .tbl > .tr.th > .c.n[data-mt] > .mt-arrow, .tbl > .tr.th > .c.n[data-mt] > .m-colbtn { order: -1; }
 .tbl > .tr.th > .c[data-mt]:hover, .tbl > .tr.th > .c[data-mt][data-mt-dir] { color: var(--m-ink, #000); }
-.mt-arrow { font-size: 8px; display: none; color: var(--m-navy, #24337a); }
+.mt-arrow { font-size: .5rem; display: none; color: var(--m-navy, #24337a); }
 .c[data-mt][data-mt-dir] > .mt-arrow { display: inline; }
-.mt-count { flex: 1 0 100%; font-size: 10px; letter-spacing: .08em; color: var(--m-navy, #24337a); }
+.mt-count { flex: 1 0 100%; font-size: .625rem; letter-spacing: .08em; color: var(--m-navy, #24337a); }
 .c.n > .mt-count { text-align: right; }
 
 `;

@@ -4,7 +4,7 @@ Jared, Dec 15: nothing scrolls sideways, on any device. On a phone or iPad, a he
 
 ## Check
 
-1. Open the page at **390** (iPhone), **768** and **1024** (iPad), and **1440** px wide, in **light and dark**. Open every popup, menu and row page in turn.
+1. Open the page at **390** (iPhone), **768** and **1024** (iPad), **1440** and **1920** px wide, in **light and dark**. Open every popup, menu and row page in turn.
 2. In the console at each width:
    ```js
    const { fitCheck } = await import('https://umbrella.woolyai.org/kit/v1/fit-check.js'); fitCheck();
@@ -12,13 +12,13 @@ Jared, Dec 15: nothing scrolls sideways, on any device. On a phone or iPad, a he
    It lists every box that scrolls sideways (worst first), whether the page itself is too wide, and tap targets under 24 px. In a local demo, import `/kit/v1/fit-check.js` from wherever the demo serves the kit.
 3. By eye: nothing cut off mid-word, nothing squeezed, every number readable, the first thing on a phone is the thing the page is for.
 
-Done when `fitCheck()` says "fits" at all four widths and the eye check passes.
+Done when `fitCheck()` says "fits" at all five widths and the eye check passes. From 1280 px up the kit steps the page's type up by 15% (docs/scale.md), so a table that fitted at 1280 may now drop a column there: let it (`m-fit`), never scroll it.
 
 ## Fix, in this order
 
 1. **A dense table of figures drops columns as it narrows.** Wrap it in `.m-fit`. Mark each cell, header and rows alike:
-   - `data-fit="wide"`: shown only when the table is 840 px wide or more (codes, budgets, history columns);
-   - `data-fit="mid"`: shown only at 560 px or more (price, goal, a second figure);
+   - `data-fit="wide"`: shown only when the table is 840 px wide or more, at the root size (52.5rem: it needs 15% more room from 1280 px up) (codes, budgets, history columns);
+   - `data-fit="mid"`: shown only at 560 px or more, 35rem (price, goal, a second figure);
    - unmarked: always shown (what the row is, and the one or two figures the page is for).
 
    A grid table (`.tbl > .tr > .c`) gives its columns in `--cols`, and for narrower widths `--cols-md` and `--cols-sm`, with as many tracks as cells left showing. A `<table>` needs nothing more. The table's own width decides, not the window's, so a table in a popup or half a page narrows the same way.

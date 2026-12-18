@@ -622,7 +622,7 @@ class People extends HTMLElement {
     return `<div class="m-requests">${this.s.requests.map((r) => {
       const p = byEmail.get(r.email);
       return `<div class="m-request">${mark(r.app, { size: 20, label: false })}<span class="grow"><b>${esc(p?.name || r.email)}</b> asked for <b>${esc(r.app)}</b> <span class="when">${esc(ago(r.asked_at))}</span></span>
-      <select class="m-input" style="width:auto;height:30px;padding:0 8px" data-give-role="${esc(r.email)}|${r.app}" aria-label="Role in ${r.app}">${this.s.roles[r.app].map((x, i) => `<option value="${x}"${i === this.s.roles[r.app].length - 1 ? ' selected' : ''}>${esc(x.replace('_', ' '))}</option>`).join('')}</select>
+      <select class="m-input" style="width:auto;height:1.875rem;padding:0 8px" data-give-role="${esc(r.email)}|${r.app}" aria-label="Role in ${r.app}">${this.s.roles[r.app].map((x, i) => `<option value="${x}"${i === this.s.roles[r.app].length - 1 ? ' selected' : ''}>${esc(x.replace('_', ' '))}</option>`).join('')}</select>
       <button class="m-btn m-btn--primary m-btn--sm" data-give="${esc(r.email)}|${r.app}">Give access</button>
       <button class="m-btn m-btn--quiet m-btn--sm" data-decline="${esc(r.email)}|${r.app}">Decline</button></div>`;
     }).join('')}</div>`;
@@ -677,7 +677,7 @@ class People extends HTMLElement {
     <div class="m-field"><label class="m-label" for="mp-email">Email</label><input class="m-input" id="mp-email" type="email" required autocomplete="off"><div class="m-error" data-err hidden></div></div>
     <div class="m-field"><label class="m-label" for="mp-name">Name</label><input class="m-input" id="mp-name" autocomplete="off"></div>
     <div class="m-dialog__roles">${this.s.apps.map((a) => `<div class="m-field"><label class="m-label" for="mp-${a}">${a}</label><select class="m-input" id="mp-${a}"><option value="">No access</option>${this.s.roles[a].map((r) => `<option value="${r}">${esc(r.replace('_', ' '))}</option>`).join('')}</select></div>`).join('')}</div>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mp-owner"> Sales Ops (can change shared settings)</label>
+    <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="mp-owner"> Sales Ops (can change shared settings)</label>
     <div class="m-dialog__actions"><button class="m-btn m-btn--secondary m-btn--sm" value="cancel" formnovalidate>Cancel</button><button class="m-btn m-btn--primary m-btn--sm" data-save value="save">Add</button></div>
   </form></dialog>`;
   }

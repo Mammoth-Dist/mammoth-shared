@@ -34,7 +34,7 @@ test('a page judged at one width: the worst sideways scroll first, and one line 
 });
 
 test('the widths and the phone width agree with kit.css', () => {
-  assert.deepEqual(WIDTHS, [390, 768, 1024, 1440]);
+  assert.deepEqual(WIDTHS, [390, 768, 1024, 1440, 1920]);
   const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8');
   assert.match(css, new RegExp(`@media \\(max-width: ${PHONE}px\\) \\{\\s*\\.m-dialog--wide`));
 });
@@ -45,8 +45,8 @@ test('kit.css: the small-screen parts are there, use only the kit\'s colours, an
   for (const sel of ['.m-fit {', '.m-rowlink {', '.m-detail {', '.m-detail__back {', '.m-dialog--wide {', '@media (pointer: coarse)']) assert.ok(part.includes(sel), sel);
   assert.match(part, /container: m-fit \/ inline-size/);
   // range syntax, so a fractional width (839.5 px) can't fall between two queries and show both
-  assert.match(part, /@container m-fit \(width < 840px\)[\s\S]*\[data-fit="wide"\][^{]*\{ display: none !important/);
-  assert.match(part, /@container m-fit \(width < 560px\)[\s\S]*\[data-fit="mid"\] \{ display: none !important/);
+  assert.match(part, /@container m-fit \(width < 52\.5rem\)[\s\S]*\[data-fit="wide"\][^{]*\{ display: none !important/);
+  assert.match(part, /@container m-fit \(width < 35rem\)[\s\S]*\[data-fit="mid"\] \{ display: none !important/);
   assert.match(part, /\.m-detail \.m-stats \{/, 'only a row page\'s figures reflow; every other .m-stats keeps its --n');
   assert.doesNotMatch(part.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,6}\b/i, 'no colour of its own: only the --m- tokens');
   assert.doesNotMatch(part, /nth-child/, 'columns are hidden by their mark, never by their place');
@@ -59,7 +59,7 @@ test('the people list fits: narrow app columns, and where its box is too narrow,
   assert.match(js, /replace\('@', '@<wbr>'\)/, 'an email wraps after its @, not mid-word');
   assert.match(css, /\.m-people \.cell \{ flex-direction: column;/, 'each app\'s switch sits under its role');
   assert.match(css, /\.m-people__fit \{ container: m-people \/ inline-size; \}/);
-  assert.match(css, /@container m-people \(width < 920px\) \{[\s\S]*?\.m-people \.m-people__more \{ display: none !important; \}/);
+  assert.match(css, /@container m-people \(width < 57\.5rem\) \{[\s\S]*?\.m-people \.m-people__more \{ display: none !important; \}/);
   assert.match(js, /data-open-person=/, 'a name opens the person page');
   assert.match(js, /class="m-detail m-people__page"/);
   assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*\.m-switch, \.m-switch\.m-switch--sm \{ width: 44px; height: 24px; \}/, 'switches are 24 px tall on a touch screen');
@@ -157,8 +157,8 @@ test('no sideways scroll in Settings (Jared, Dec 16): no Settings box scrolls, w
   for (const sel of ['.m-set__scroll', '.m-vd__scroll']) assert.doesNotMatch(css, new RegExp(`${sel.replace('.', '\\.')} \\{[^}]*overflow-x: (auto|scroll)`), `${sel} must not scroll sideways`);
   // the three tiers, in kit.css and in src/fit.js, say the same widths
   assert.deepEqual(FIT_AT, { mid: 560, wide: 840, xwide: 1100 });
-  assert.match(css, /@container m-fit \(width < 1100px\) \{ \.m-fit \[data-fit="xwide"\], \.m-fit--x \.m-only-wide \{ display: none !important; \} \}/);
-  assert.match(css, /@container m-fit \(width >= 1100px\) \{ \.m-fit--x \.m-only-narrow \{ display: none !important; \} \}/);
+  assert.match(css, /@container m-fit \(width < 68\.75rem\) \{ \.m-fit \[data-fit="xwide"\], \.m-fit--x \.m-only-wide \{ display: none !important; \} \}/);
+  assert.match(css, /@container m-fit \(width >= 68\.75rem\) \{ \.m-fit--x \.m-only-narrow \{ display: none !important; \} \}/);
   assert.match(css, /\.m-set__scroll \.m-grid td \{ overflow-wrap: anywhere; \}/, 'a long email or code wraps in a cell');
   // the Reps table of Jared's screenshot, nine columns as umbrella gives them: Name, Market, Territory and Active are what stays
   const reps = [['name', 'strong'], ['_email'], ['_market'], ['territory'], ['_boss'], ['_director'], ['_mso'], ['_apps'], ['active', 'yesno']].map(([key, format]) => ({ key, format }));

@@ -50,30 +50,30 @@ const CSS = `
 :root[data-theme="dark"] .m-tour__hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .m-tour__hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); } }
 .m-tour--alone .m-tour__hole { display: none; }
-.m-tour__card { position: fixed; left: 0; top: 0; box-sizing: border-box; width: min(340px, calc(100vw - 32px)); padding: 18px 16px 14px;
-  background: #000; color: #fff; border: 1px solid #2a2c30; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); font: 400 13px/1.5 var(--m-sans, 'Public Sans', Arial, sans-serif); text-align: left; }
+.m-tour__card { position: fixed; left: 0; top: 0; box-sizing: border-box; width: min(21.25rem, calc(100vw - 2rem)); padding: 1.125rem 1rem .875rem;
+  background: #000; color: #fff; border: 1px solid #2a2c30; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); font: 400 .8125rem/1.5 var(--m-sans, 'Public Sans', Arial, sans-serif); text-align: left; }
 .m-tour__card:focus { outline: none; }
 :root[data-theme="dark"] .m-tour__card { border-color: #5b6170; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .m-tour__card { border-color: #5b6170; } }
-.m-tour__card::before { content: ""; position: absolute; left: var(--arrow, 24px); margin-left: -6px; border: 6px solid transparent; display: none; }
+.m-tour__card::before { content: ""; position: absolute; left: var(--arrow, 1.5rem); margin-left: -.375rem; border: 6px solid transparent; display: none; }
 .m-tour__card[data-side="below"]::before { display: block; bottom: 100%; border-bottom-color: #000; }
 .m-tour__card[data-side="above"]::before { display: block; top: 100%; border-top-color: #000; }
-.m-tour__bar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #232529; }
+.m-tour__bar { position: absolute; left: 0; right: 0; top: 0; height: .1875rem; background: #232529; }
 .m-tour__bar i { display: block; height: 100%; width: 0; background: var(--m-blue); }
-.m-tour__count { font: 600 10.5px/1 var(--m-sans, 'Public Sans', Arial, sans-serif); letter-spacing: .05em; text-transform: uppercase; color: #a8abb2; }
-.m-tour__title { margin: 8px 0 6px; padding: 0; font: 600 17px/1.2 var(--m-display, Poppins, 'Public Sans', Arial, sans-serif); letter-spacing: -.01em; color: #fff; text-transform: none; }
+.m-tour__count { font: 600 .65625rem/1 var(--m-sans, 'Public Sans', Arial, sans-serif); letter-spacing: .05em; text-transform: uppercase; color: #a8abb2; }
+.m-tour__title { margin: .5rem 0 .375rem; padding: 0; font: 600 1.0625rem/1.2 var(--m-display, Poppins, 'Public Sans', Arial, sans-serif); letter-spacing: -.01em; color: #fff; text-transform: none; }
 .m-tour__body { margin: 0; padding: 0; color: #e2e3e6; font: inherit; }
-.m-tour__foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.m-tour__skip { all: unset; box-sizing: border-box; margin-right: auto; padding: 6px 0; cursor: pointer; color: #a8abb2; font: 500 12px/1 var(--m-sans, 'Public Sans', Arial, sans-serif); }
+.m-tour__foot { display: flex; align-items: center; gap: .5rem; margin-top: .875rem; }
+.m-tour__skip { all: unset; box-sizing: border-box; margin-right: auto; padding: .375rem 0; cursor: pointer; color: #a8abb2; font: 500 .75rem/1 var(--m-sans, 'Public Sans', Arial, sans-serif); }
 .m-tour__skip:hover { color: #fff; text-decoration: underline; }
-.m-tour__btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; cursor: pointer;
-  font: 600 12px/1 var(--m-sans, 'Public Sans', Arial, sans-serif); border: 1px solid #5b6170; background: transparent; color: #fff; }
+.m-tour__btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 1.75rem; padding: 0 .625rem; cursor: pointer;
+  font: 600 .75rem/1 var(--m-sans, 'Public Sans', Arial, sans-serif); border: 1px solid #5b6170; background: transparent; color: #fff; }
 .m-tour__btn--primary { background: #fff; color: #000; border-color: #fff; }
 .m-tour__btn[hidden] { display: none; }
 .m-tour__btn:focus-visible, .m-tour__skip:focus-visible { outline: 2px solid var(--m-blue); outline-offset: 2px; }
 .m-tour__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .m-tour__body { overflow-wrap: anywhere; }
-@media (max-width: 720px) { .m-tour__card { width: calc(100vw - 24px); } }`;
+@media (max-width: 720px) { .m-tour__card { width: calc(100vw - 1.5rem); } }`;
 
 const WORDS = { next: 'Next', back: 'Back', done: 'Done', skip: 'Skip tour', of: 'of', closed: 'Find the tour again in your menu.', label: 'Tour' };
 const PAD = 6;      // the hole's room round what it shows

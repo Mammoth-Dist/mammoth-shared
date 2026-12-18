@@ -67,7 +67,7 @@ test('m-seg: the one toggle look (Dec 16): no box, no fill, ink with a line when
   const rule = (sel) => (css.match(new RegExp('^' + sel.replace(/[.[\]>()"=]/g, '\\$&') + ' \\{([^}]*)\\}', 'm')) || [])[1] || '';
   const btn = css.slice(css.indexOf('.m-seg > button { all: unset;'), css.indexOf('.m-seg > button:hover'));
   assert.match(btn, /border-bottom: 2px solid transparent/);
-  assert.match(btn, /font: 500 11px\/1\.2 var\(--m-mono\)[^;]*;\s*letter-spacing: \.1em; text-transform: uppercase/);
+  assert.match(btn, /font: 500 \.6875rem\/1\.2 var\(--m-mono\)[^;]*;\s*letter-spacing: \.1em; text-transform: uppercase/);
   assert.match(btn, /color: var\(--m-muted\)/);
   assert.match(btn, /min-width: 24px; min-height: 24px/);
   assert.match(btn, /transition: color var\(--m-dur-fast\) var\(--m-ease\), border-color var\(--m-dur-fast\) var\(--m-ease\)/);

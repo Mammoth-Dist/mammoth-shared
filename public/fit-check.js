@@ -1,7 +1,7 @@
 // The kit's fit check (Jared, Dec 15): on any app's page, in the browser's console at a given window width,
 //   const { fitCheck } = await import('https://umbrella.woolyai.org/kit/v1/fit-check.js'); fitCheck();
 // says whether anything scrolls sideways and which tap targets are too small, and returns the same as data. Check at
-// 390, 768, 1024 and 1440 px (src/fit.js, WIDTHS), in light and dark, with every popup and row page open in turn.
+// 390, 768, 1024, 1440 and 1920 px (src/fit.js, WIDTHS), in light and dark, with every popup and row page open in turn.
 // The checklist is in the kit's docs/small-screens.md.
 import { judge, said } from './src/fit.js';
 

@@ -2,8 +2,8 @@
 // kit's fit check, kept apart from the page so it can be tested: public/fit-check.js measures the page and hands the
 // numbers here. Each element comes as { name, overflowX, scrollWidth, clientWidth, width, height, tappable, hidden }.
 
-// the widths every page is checked at: an iPhone, an iPad upright and on its side, a laptop
-export const WIDTHS = [390, 768, 1024, 1440];
+// the widths every page is checked at: an iPhone, an iPad upright and on its side, a laptop, a big screen (1920: Dec 18)
+export const WIDTHS = [390, 768, 1024, 1440, 1920];
 // a phone is this wide and under (kit.css: .m-grid, .m-dialog--wide, .m-stats)
 export const PHONE = 720;
 // the smallest a finger can hit reliably, in CSS pixels (WCAG 2.2 asks 24 at least)
@@ -29,6 +29,7 @@ export const tooSmall = (e) => !e.hidden && e.tappable && e.width > 0 && e.heigh
 // for 1100 px (x: the table's row link then shows up to 1100 px, not 840).
 export const FITS = ['xwide', 'wide', 'mid'];
 // the widths of table at which a column's mark starts to show it (kit.css .m-fit)
+// at the root size of 16px; kit.css writes them in rem (35, 52.5, 68.75) so they grow with the page's type from 1280 px up (docs/scale.md)
 export const FIT_AT = Object.freeze({ mid: 560, wide: 840, xwide: 1100 });
 export function columnFit(cols = []) {
   const app = (c) => c.key === '_app';
