@@ -428,7 +428,7 @@ class MammothHeader extends HTMLElement {
     const today = new Date().toDateString();
     const group = (lab, xs) => (xs.length ? `<div class="lab">${lab}</div>` + xs.map((n) => `<a class="row" href="${esc(n.href || '#')}">${n.read ? '<span style="width:6px"></span>' : '<span class="unread"></span>'}${mark(n.app, { size: 16, dark: isDark(), label: false })}<span style="flex:1"><b>${esc(n.who)}</b> ${esc(n.what)}</span><span class="role">${esc(ago(n.at, { tz: this.me?.tz }))}</span></a>`).join('') : '');
     const t = items.filter((n) => new Date(n.at).toDateString() === today), e = items.filter((n) => new Date(n.at).toDateString() !== today);
-    return `<div class="menu bellm" role="menu" ${this.open === 'bell' ? '' : 'hidden'}><div class="row" style="justify-content:space-between"><b style="font:600 10.5px/1 var(--m-sans);letter-spacing:.05em;text-transform:uppercase">Notifications</b><button class="ask" data-act="readall" style="margin:0">Mark all read</button></div>
+    return `<div class="menu bellm" role="menu" ${this.open === 'bell' ? '' : 'hidden'}><div class="row" style="justify-content:space-between"><b style="font:600 .65625rem/1 var(--m-sans);letter-spacing:.05em;text-transform:uppercase">Notifications</b><button class="ask" data-act="readall" style="margin:0">Mark all read</button></div>
 ${items.length ? group('Today', t) + group('Earlier', e) : '<div class="row" style="color:var(--m-muted)">Nothing new for you.</div>'}${this.me?.canSettings ? `<a class="row" href="${this.umbrella}/settings/activity" style="color:var(--m-navy)">See everything in Activity</a>` : ''}</div>`;
   }
   accountHtml() {
