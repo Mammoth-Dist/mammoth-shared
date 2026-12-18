@@ -12,6 +12,7 @@
 //
 //   import { headCell, openColMenu } from '/kit/v1/colmenu.js';
 //   headCell({ label: 'Open', key: 'open', sort: 'desc', on: false })      the header cell's inside, as HTML
+//   headCell({ ..., end: true })                                            a column of figures: icon and arrow before the label, flush right
 //   openColMenu(button, { label, kind: 'text' | 'number', values: [{ v, n }], sort, filter, onSort, onFilter })
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,10 +37,12 @@ export function colButton({ key = '', label = '', sort = null, on = false, attrs
 }
 
 /** A header cell's inside: the name (pressing it sorts), the arrow when sorted, and the menu's icon. */
-export function headCell({ key, label, sort = null, on = false, sortable = true, menu = true } = {}) {
+export function headCell({ key, label, sort = null, on = false, sortable = true, menu = true, end = false } = {}) {
   const arrow = sort ? `<span class="m-colhead__arrow" aria-hidden="true">${sort === 'desc' ? '▼' : '▲'}</span>` : '';
-  const name = sortable ? `<button type="button" class="sortbtn" data-sort="${esc(key)}">${esc(label)}${arrow}</button>` : `<span>${esc(label)}</span>`;
-  return `<div class="th m-colhead">${name}${menu ? colButton({ key, label, sort, on }) : ''}</div>`;
+  const lead = end ? arrow : '';   // a column of figures: the arrow goes before the label too
+  const name = sortable ? `<button type="button" class="sortbtn" data-sort="${esc(key)}">${lead}${esc(label)}${end ? '' : arrow}</button>` : `<span>${esc(label)}</span>`;
+  const icon = menu ? colButton({ key, label, sort, on }) : '';
+  return `<div class="th m-colhead${end ? ' m-colhead--end' : ''}">${end ? icon + name : name + icon}</div>`;
 }
 
 let current = null;   // { el, anchor, close }
@@ -86,7 +89,9 @@ const CSS = `
 @media (pointer: coarse) { .m-colbtn { width: 44px; height: 44px; padding: 13px; margin: -13px -10px; } }
 .m-colbtn.is-on { color: var(--m-navy, #24337a); }
 .m-colbtn:focus-visible { box-shadow: var(--m-focus, 0 0 0 2px #fff, 0 0 0 4px #24337a); }
-.m-colhead { display: flex; align-items: center; gap: .25rem; }
+.m-colhead { display: flex; align-items: center; gap: .25rem; white-space: nowrap; }
+.m-colhead--end { justify-content: flex-end; }
+.m-colhead--end .m-colhead__arrow { margin: 0 .25rem 0 0; }
 .m-colhead__arrow { font-size: .5rem; margin-left: .25rem; color: var(--m-navy, #24337a); }
 `;
 function styles() {

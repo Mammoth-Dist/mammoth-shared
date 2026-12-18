@@ -19,15 +19,22 @@ import { colButton, openColMenu, closeColMenu } from './colmenu.js';
 const CSS = `
 .tbl[data-mt-on] { display: flex; flex-direction: column; }
 .tbl[data-mt-on] > [data-mt-out] { display: none !important; }
-.tbl > .tr.th > .c[data-mt] { display: flex; flex-wrap: wrap; align-items: center; gap: 2px .25rem; cursor: pointer; user-select: none; }
+/* Column headers (1.0.47): one line, the arrow and icon on it, every cell centred in the header row. A label that must
+   wrap (data-wrap on the cell) keeps them on its first line. docs/column-headers.md */
+.tbl > .tr.th { align-items: center; }
+.tbl > .tr.th > .c[data-mt] { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 .25rem; white-space: nowrap; cursor: pointer; user-select: none; }
 .tbl > .tr.th > .c.n[data-mt] { justify-content: flex-end; }
-/* a column of figures keeps its label flush right, over the figures: its arrow and icon sit before the label */
-.tbl > .tr.th > .c.n[data-mt] > .mt-arrow, .tbl > .tr.th > .c.n[data-mt] > .m-colbtn { order: -1; }
+/* a column of figures keeps its label flush right, over the figures: its icon and arrow sit before the label */
+.tbl > .tr.th > .c.n[data-mt] > .m-colbtn { order: -3; }
+.tbl > .tr.th > .c.n[data-mt] > .mt-arrow { order: -2; }
+.tbl > .tr.th > .c.n[data-mt] > .mt-count { order: -4; }
+.tbl > .tr.th > .c[data-mt][data-wrap] { white-space: normal; }
+.tbl > .tr.th > .c[data-mt][data-wrap] > .mt-arrow, .tbl > .tr.th > .c[data-mt][data-wrap] > .m-colbtn { align-self: flex-start; }
 .tbl > .tr.th > .c[data-mt]:hover, .tbl > .tr.th > .c[data-mt][data-mt-dir] { color: var(--m-ink, #000); }
 .mt-arrow { font-size: .5rem; display: none; color: var(--m-navy, #24337a); }
 .c[data-mt][data-mt-dir] > .mt-arrow { display: inline; }
-.mt-count { flex: 1 0 100%; font-size: .625rem; letter-spacing: .08em; color: var(--m-navy, #24337a); }
-.c.n > .mt-count { text-align: right; }
+.mt-count { flex: none; margin-left: .25rem; font-size: .625rem; letter-spacing: .08em; white-space: nowrap; color: var(--m-navy, #24337a); }
+.c.n > .mt-count { margin: 0 .25rem 0 0; }
 
 `;
 const OWN = 'button, input, select, textarea, a[href], [role="switch"], .thc';

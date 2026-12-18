@@ -23,3 +23,14 @@ test('colmenu search: several words match in any order, not only as one phrase',
 test('colmenu search: a blank value is found as (blanks)', () => {
   assert.deepEqual(said('blanks'), ['']);
 });
+
+test('headCell: a left cell has its icon after the label, a right one (end) before it, the arrow with the label', async () => {
+  const { headCell } = await import('../public/colmenu.js');
+  const left = headCell({ key: 'a', label: 'Store', sort: 'asc' });
+  assert.ok(left.indexOf('Store') < left.indexOf('m-colbtn'), 'icon after label');
+  assert.ok(left.indexOf('Store') < left.indexOf('m-colhead__arrow'), 'arrow after label');
+  const right = headCell({ key: 'n', label: 'Pts', sort: 'desc', end: true });
+  assert.ok(right.indexOf('m-colbtn') < right.indexOf('Pts</button>'), 'icon before label');
+  assert.ok(right.indexOf('m-colhead__arrow') < right.indexOf('Pts</button>'), 'arrow before label');
+  assert.ok(right.includes('m-colhead--end'));
+});
