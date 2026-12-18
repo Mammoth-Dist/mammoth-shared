@@ -221,6 +221,9 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
   .m-people td.who .m-people__name { display: none; }
   .m-people .m-people__open { display: block; font-weight: 600; }
 }
+/* Sales Ops: the name opens the person's page at every width (Change email is on it; the roles are in the list already) */
+.m-people--pages .m-people__open { display: block; font-weight: 600; }
+.m-people--pages td.who .m-people__name { display: none; }
 .m-people__page .m-who { display: flex; align-items: center; gap: 12px; }
 .m-people__page .cell { display: flex; align-items: center; gap: 10px; }
 .m-people__page .cell select { flex: 1; min-width: 0; }
