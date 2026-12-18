@@ -9,7 +9,7 @@
 //     nav.pages = [{ key, label, count? }]   this app's own pages
 //     nav.shared = ['people', 'email', 'activity', 'health']   the shared pages this app shows (these four if not set)
 //     nav.allowed = ['people', 'reps', ...]   the shared pages umbrella lets this person open (its GET /api/settings
-//       pages, Dec 15): umbrella's own pages (Reps, Rep mapping, Outbox, Viewer stats, Data health) are listed only
+//       pages, Dec 15): umbrella's own pages (Reps, Rep mapping, Brands, Outbox, Viewer stats, Data health) are listed only
 //       when they're in it. Not set, every one is listed, as before.
 //     sends mammoth:settings-page { key } when a page is picked; the app shows it (People, Email and Changes are the
 //     kit's elements below; Activity's viewer stats and Data health are the app's own pages)
@@ -30,10 +30,11 @@ import { face, peopleByEmail } from './src/face.js';
 import { passes, isOn, valueCounts } from './src/table.js';
 import { headCell, colButton, openColMenu } from './colmenu.js';
 
-export const SHARED = Object.freeze({ people: 'People', email: 'Email', reps: 'Reps', repmap: 'Rep mapping', outbox: 'Outbox', viewers: 'Viewer stats', activity: 'Activity', health: 'Data health' });
-// the shared pages umbrella draws, opened in umbrella from any app: Reps and Rep mapping are umbrella's own (one list for
-// every app); Outbox, Viewer stats and Data health gather each app's part (an app's page marked share: <key>)
-export const GATHERED = Object.freeze(['reps', 'repmap', 'outbox', 'viewers', 'health']);
+export const SHARED = Object.freeze({ people: 'People', email: 'Email', reps: 'Reps', repmap: 'Rep mapping', brands: 'Brands', outbox: 'Outbox', viewers: 'Viewer stats', activity: 'Activity', health: 'Data health' });
+// the shared pages umbrella draws, opened in umbrella from any app: Reps, Rep mapping and Brands are umbrella's own (one list for
+// every app; Brands, Dec 17: the brands, their names and codes, and their logos); Outbox, Viewer stats and Data health gather each
+// app's part (an app's page marked share: <key>)
+export const GATHERED = Object.freeze(['reps', 'repmap', 'brands', 'outbox', 'viewers', 'health']);
 export const SHARED_PAGES = Object.keys(SHARED).map((key) => ({ key, label: SHARED[key], shared: true }));
 // where each app kept its Settings, from its own address (Dec 9: each now sends its old address on to umbrella's Settings)
 export const SETTINGS_PATH = Object.freeze({ build: '/#at=config', core: '/#settings', ecomm: '/configuration', leads: '/admin', spiff: '/#config' });

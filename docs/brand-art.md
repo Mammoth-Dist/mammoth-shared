@@ -1,11 +1,15 @@
 # Brand art: a brand's mark and logo in every app (for kit 1.0.42)
 
-Set once in umbrella Settings > build > Brand logos (the image field, a logo 72 px high, a mark 96 px square, light and dark).
-build answers it, umbrella keeps and serves it, `public/brand-art.js` draws it. No app reads Snowflake or build for it.
+Set once in umbrella Settings > Brands, a general page of Settings (Sales Ops, the apps' admins and build's planners): each brand's
+logo and square mark, light and dark, with the image field (a logo 72 px high, a mark 96 px square). umbrella keeps them in its own
+table (`umbrella.brands`, one row a brand, keyed by the products table's brand name) and serves them; `public/brand-art.js` draws them.
+No app reads Snowflake or build for them. (Until Dec 17 they were build's, at Settings > build > Brand logos, and umbrella asked build;
+for the move, the first time umbrella reads them it copies build's `GET /api/umbrella/brand-art` into its own table, once, for each brand
+whose pictures were never set or cleared on Settings > Brands: no button, and a logo someone takes away stays away.)
 
 ```
-build   GET /api/umbrella/brand-art        (build's key, ETag)       every brand: Acumatica code, name, spells, hash, pieces
-umbrella  GET /api/brands                  (session cookie)          the manifest: code, name, spells, hash, which pieces
+umbrella  Settings > Brands                (Sales Ops, admins)       the brand list, names, Acumatica code, logos and marks; umbrella.brands
+umbrella  GET /api/brands                  (session cookie)          the manifest: code, name, spells, hash, which pieces (+ display, short, acumatica, ratio where set)
 umbrella  GET /api/brands/<code>/<kind>-<theme>.png?v=<hash>         one picture, kept a year by the browser at that hash
 kit     brandArtLoad() -> brandArt() / brandEyebrow()               one manifest a page, markup out
 ```
@@ -19,7 +23,7 @@ the names as they are (the `/kit/v1/tour.js` pattern):
 const kit = await import(/* @vite-ignore */ `${umbrellaUrl}/kit/v1/brand-art.js`).catch(() => null);
 await kit?.brandArtLoad();                       // once a page; true when the brands are known
 addEventListener('mammoth:brand-art', redraw);   // fired when the manifest arrives, to draw again
-kit?.brandEyebrow('HH', { qualifier: '3 codes', name: 'Heavy Hitters' });
+kit?.brandEyebrow('Heavy Hitters', { qualifier: '3 codes' });
 ```
 
 | Function | Gives |
@@ -33,9 +37,12 @@ kit?.brandEyebrow('HH', { qualifier: '3 codes', name: 'Heavy Hitters' });
 | `brandEyebrow(x, { qualifier, name, size, block, className })` | build's eyebrow, as markup |
 | `brandKey(text)` | lower case, letters and digits: how brands are matched |
 
-`x` is the **Acumatica brand code** (`HH`, `AF`, `PB`) or the brand's name as ecomm and leads have it ("Heavy Hitters"): found by
-code or by name, case and punctuation ignored. A brand build has no code for is keyed by its name (`papasselect`); give its code in
-build's `BRAND_CODES` (server/umbrella-brand-art.mjs). There is no "also known as" list.
+`x` is the brand's name as the products table has it (`GLD_PRODUCTS.BRAND`: "Heavy Hitters", "Papa & Barkley", "Papa's Select"), or its
+`code`, that name's letters and digits in lower case (`heavyhitters`, `papasselect`): found by either, case and punctuation ignored. Each
+name is a brand of its own, Papa's Select too. There is no "also known as" list and no hand-kept code table; a brand is added on
+Settings > Brands. The manifest also carries, where set, the brand's `display` name, `short` name and `acumatica` code (its BrandID in
+Acumatica: HHH, FRM, PAB) and, for a PNG, `ratio` (width over height, per kind and theme); `name` stays the products name, which is what
+brands are matched on. No app reads the others yet.
 
 - **`brandArt`**: `kind` is `'mark'` (square, `size` px, default 14) or `'logo'` (`size` px high, default 16; 22 in a header). `theme: 'auto'`
   (default) draws the light and the dark picture and the kit's CSS shows the page's; `'light'` or `'dark'` picks one for a surface that is
@@ -46,7 +53,7 @@ build's `BRAND_CODES` (server/umbrella-brand-art.mjs). There is no "also known a
   qualifier after a dot. `block: true` for its own line over a title. Pass `name` so a brand the manifest does not know yet (or
   umbrella is down) still says its full name.
 - **No mark, no cut-down one** (Jared, Dec 16): a brand without a mark shows its name alone in the same look. A mark build cut out of a
-  logo is not sent at all; the real one is uploaded in Settings > build > Brand logos.
+  logo is not sent at all; the real one is uploaded in Settings > Brands.
 - A picture that does not load (signed out, umbrella down) is hidden, never a broken-image box.
 - Everything is escaped. The pictures are `<img>` requests to umbrella on `.woolyai.org`, so the session cookie goes with them:
   nothing in a URL but the code, the kind, the theme and the hash.

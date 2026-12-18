@@ -138,6 +138,12 @@ test('the Settings menu lists umbrella\'s own pages only where umbrella allows t
   assert.doesNotMatch(js, /\.\.\.GATHERED\.filter/, 'both lists come from the one allowed set');
 });
 
+test('Brands is one of umbrella\'s own Settings pages: in the menu after Rep mapping, gathered like Reps (Dec 17)', () => {
+  const js = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
+  assert.match(js, /export const SHARED = Object\.freeze\(\{[^}]*repmap: 'Rep mapping', brands: 'Brands', outbox: 'Outbox'/);
+  assert.match(js, /export const GATHERED = Object\.freeze\(\['reps', 'repmap', 'brands', 'outbox', 'viewers', 'health'\]\);/);
+});
+
 test('Enter on a row\'s name opens its page, not the row (review, Dec 15); an open tip eats Escape', () => {
   const app = readFileSync(new URL('../public/app-settings.js', import.meta.url), 'utf8');
   const info = readFileSync(new URL('../public/info.js', import.meta.url), 'utf8');

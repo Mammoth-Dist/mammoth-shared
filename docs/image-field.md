@@ -1,6 +1,6 @@
 # The image field: crop a picture in Settings
 
-Kit 1.0.39. A field of `type: 'image'` in an app's Settings (the page spec umbrella draws, `public/app-settings.js`) takes a picture, lets the person frame it and answers the cropped PNG. build's brand logos were the first use; it is the cropper build's old screens had (`art.ts`), moved here so any app can have it. It all happens in the browser: nothing is uploaded until the row is saved, and no package is added.
+Kit 1.0.39. A field of `type: 'image'` in an app's Settings (the page spec umbrella draws, `public/app-settings.js`) takes a picture, lets the person frame it and answers the cropped PNG. the brand logos were the first use (now umbrella's Settings > Brands); it is the cropper build's old screens had (`art.ts`), moved here so any app can have it. It all happens in the browser: nothing is uploaded until the row is saved, and no package is added.
 
 ## Declare it
 
@@ -47,4 +47,4 @@ The field answers `{ name, data }`: `data` is the PNG in base64 (no `data:` pref
 
 ## Apps it touches
 
-Only a spec that declares `type: 'image'` changes. umbrella needs the new kit (`npm run build` copies `image-field.js` and `src/image.js` into `/kit/v1/`); no other app has to do anything. build is the first user (Settings > Brand logos).
+Only a spec that declares `type: 'image'` changes. umbrella needs the new kit (`npm run build` copies `image-field.js` and `src/image.js` into `/kit/v1/`); no other app has to do anything. umbrella's Settings > Brands is the first user (it was build's Brand logos until Dec 17).
