@@ -841,6 +841,14 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 .m-cmt-btn--named .m-cmt-btn__n { background: var(--m-navy); color: var(--m-page); }
 .m-cmt-btn--named .m-cmt-btn__n::before { content: "@"; margin-right: 1px; }
 @media (pointer: coarse) { .m-cmt-btn { min-width: 44px; height: 44px; } }
+/* quiet (Jared, Dec 17): a small count where a thread is, nothing where there is none (the button stays in the page, not hidden, so the right-click menu can still open the record's drawer) */
+.m-cmt-btn--quiet:not(.m-cmt-btn--open) { display: none; }
+.m-cmt-btn--quiet { min-width: 0; height: 20px; padding: 0 4px; gap: 3px; }
+.m-cmt-btn--quiet svg { width: 13px; height: 13px; }
+.m-cmt-btn--quiet.m-cmt-btn--open { color: var(--m-muted); }
+.m-cmt-btn--quiet.m-cmt-btn--open:hover { color: var(--m-ink); }
+.m-cmt-btn--quiet:not(.m-cmt-btn--named) .m-cmt-btn__n { min-width: 0; height: auto; padding: 0; border: 0; color: inherit; font: 400 11px/1 var(--m-mono); font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .m-cmt-btn--quiet { min-width: 32px; height: 32px; } }
 /* the drawer: its head, the list that scrolls, the box that stays under it */
 .m-cmt[open] { display: flex; flex-direction: column; overflow: hidden; }
 .m-cmt__in { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }

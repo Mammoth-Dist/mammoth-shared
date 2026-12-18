@@ -26,6 +26,10 @@ commentButtons(tableBody);
 - Pressing any `[data-m-comment]` button opens the drawer, whoever drew it. `refreshCounts()` asks again (it also runs after every write, anywhere on the page, and on `mammoth:comments`, which the drawer sends on `document` with `{ app, kind, id, thread }`).
 - Size: 28 px (44 on a touch screen), `all: unset`, so put it where an icon button goes: a card's head, a row's last cell. Colours are `--m-` only.
 
+## A count, not a button (1.0.45, Jared Dec 17)
+
+Where the right-click menu is the way in ("Add a comment", `docs/context-menu.md`), an app draws the button **quiet**: `buttonHtml({ app, kind, id, label, quiet: true })` or `commentButton(el, { ..., quiet: true })`. It is the same button: asked for with the page's other counts, hidden until umbrella says this person may see the record, and Pressing it opens the drawer. But with no open thread it is **not drawn** (`display: none`, not `hidden`, so the menu still sees the record and offers Add a comment), and with one it is a small muted comment icon and the number (filled, with "@", when one names the person), 20 px tall. Nothing shows where there are no comments. `.m-cmt-btn--quiet`, `data-m-quiet`.
+
 ## The drawer
 
 `openThreads({ app, kind, id, label, pin?, focus?, from?, compose? })` opens the kit's `<dialog class="m-drawer m-cmt">` (the kit's slide, 200 ms; instant for reduced motion) on the record's threads: each with its comments, **reply**, **resolve** or **open again**, **edit** and **delete** on your own (an admin deletes anyone's: umbrella says which, in `can`), a new-thread box under the list, resolved threads folded behind "show N resolved", and older ones (untouched six months) behind "Show them". Writing:

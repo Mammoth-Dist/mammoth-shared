@@ -118,6 +118,7 @@ function wire(b) {
   const h = { button: b, rec };
   wired.set(b, h);
   b.classList.add('m-cmt-btn');
+  if (b.dataset.mQuiet !== undefined) b.classList.add('m-cmt-btn--quiet');
   const known = lastCounts.get(recordKey(rec));
   if (known) apply(h, known);
   ask(h);
@@ -142,6 +143,7 @@ export function commentButton(el, o) {
   let b = el;
   if (el.tagName === 'BUTTON') {
     el.type = 'button'; el.hidden = true;
+    if (o.quiet) el.dataset.mQuiet = '';
     Object.assign(el.dataset, { mComment: '', app: r.app, kind: r.kind, id: r.id, label: r.label });
     if (r.pin !== null && r.pin !== undefined && r.pin !== '') el.dataset.mPin = typeof r.pin === 'string' ? r.pin : JSON.stringify(r.pin);
     el.setAttribute('aria-label', buttonSaid(r.label));

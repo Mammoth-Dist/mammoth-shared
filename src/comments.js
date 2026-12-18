@@ -54,13 +54,16 @@ export const buttonInner = (c) => `${icon('comment', { size: 16 })}<span class="
 /**
  * A comment button as markup, hidden until umbrella says this person may see the record (commentButtons() draws it and
  * asks for every one on the page in one call). counts: { open, resolved, named }, or leave it out.
+ * quiet: a small count shown only where an open thread exists (muted icon and number); with none it is not drawn but stays on
+ * the record, so the right-click menu's "Add a comment" still has the record to open (docs/comments.md "A count, not a button").
  */
 export function buttonHtml(o = {}) {
   const r = recordOf(o);
   if (!r) return '';
   const c = o.counts, has = c && typeof c === 'object';
   const pin = r.pin === null || r.pin === undefined || r.pin === '' ? '' : ` data-m-pin="${esc(typeof r.pin === 'string' ? r.pin : JSON.stringify(r.pin))}"`;
-  return `<button type="button" class="${buttonClass(c)}" data-m-comment data-app="${esc(r.app)}" data-kind="${esc(r.kind)}" data-id="${esc(r.id)}" data-label="${esc(r.label)}"${pin}`
+  const quiet = o.quiet ? ' data-m-quiet' : '';
+  return `<button type="button" class="${buttonClass(c)}${o.quiet ? ' m-cmt-btn--quiet' : ''}" data-m-comment${quiet} data-app="${esc(r.app)}" data-kind="${esc(r.kind)}" data-id="${esc(r.id)}" data-label="${esc(r.label)}"${pin}`
     + ` aria-label="${esc(buttonSaid(r.label, c))}" data-tip="${esc(buttonTip(c))}"${has ? '' : ' hidden'}>${buttonInner(c)}</button>`;
 }
 

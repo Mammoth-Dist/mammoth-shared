@@ -10,6 +10,8 @@ Jared, Dec 17: "a custom right click for copying a link or adding a comment". A 
 
 A menu with nothing to offer is not opened: the browser's menu stays.
 
+Where right-click is the only way in, the app draws the comment button **quiet** (`docs/comments.md` "A count, not a button"): nothing shows with no open thread, a small muted count with one, and Add a comment still finds the record.
+
 ## The API: none to call
 
 The header already loads `public/context-menu.js` (it is imported from `header.js`), and **nothing happens until the app marks a spot**. The marks are the words `bindShare` already reads and the comment button already draws, so an app that has done the link grabber needs one attribute per row or card:

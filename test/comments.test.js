@@ -56,6 +56,10 @@ test('a button as markup: hidden until umbrella says it may be there, every word
   assert.match(h, /data-m-pin="\{&quot;pin&quot;:&quot;goal-card&quot;,&quot;m&quot;:12\}"/);
   assert.doesNotMatch(buttonHtml({ app: 'core', kind: 'store', id: 'C1', counts: { open: 1 } }), / hidden/, 'with counts it shows');
   assert.equal(buttonHtml({ app: 'core', kind: 'Store', id: 'C1' }), '', 'not a record: no button');
+  const q = buttonHtml({ app: 'core', kind: 'store', id: 'C1', quiet: true });
+  assert.match(q, /class="m-cmt-btn m-cmt-btn--quiet" data-m-comment data-m-quiet /, 'quiet: a small count, marked');
+  assert.match(q, / hidden>/, 'still hidden until umbrella says it may be there');
+  assert.doesNotMatch(buttonHtml({ app: 'core', kind: 'store', id: 'C1' }), /quiet/, 'not quiet by default');
 });
 
 test('an address and its thread: c=<id> in the hash, from a whole address or a bare hash', () => {
@@ -293,6 +297,7 @@ test('kit.css: the comments section is there, in the kit\'s own variables, no ne
   for (const c of ['.m-cmt-btn', '.m-cmt-btn__n', '.m-cmt-btn--named', '.m-cmt[open]', '.m-cmt__thread', '.m-cmt__pick', '.m-thr__heads']) assert.ok(sec.includes(c), c);
   assert.doesNotMatch(sec, /#[0-9a-f]{3,8}\b/i, 'only var(--m-...): no colour of its own');
   assert.match(sec, /\.m-cmt-btn\[hidden\] \{ display: none; \}/, 'all: unset would show a hidden button');
+  assert.match(sec, /\.m-cmt-btn--quiet:not\(\.m-cmt-btn--open\) \{ display: none; \}/, 'a quiet count is drawn only with an open thread');
   assert.doesNotMatch(sec, /transition: all|overflow-x: auto|overflow: auto/, 'no sideways scroll, no "all" transition');
   assert.ok(css.split('\n').every((l) => l === '' || l.endsWith('\r')), 'kit.css keeps CRLF');
   assert.doesNotMatch(css, /[^\x00-\x7f]/, 'kit.css is ASCII');
