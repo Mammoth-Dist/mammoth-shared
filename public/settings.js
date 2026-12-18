@@ -604,7 +604,7 @@ class People extends HTMLElement {
     <th>${headCell({ key: 'name', label: 'Person', sort: dir('name'), on: isOn(f.name) })}</th>
     ${this.s.apps.map((a) => `<th class="m-people__more">${only(`app:${a}`, a, mark(a, { size: 14, label: false }))}</th>`).join('')}
     <th class="m-people__more">${only('owner', 'Sales Ops')}</th>
-    <th>${headCell({ key: 'seen', label: 'Last in', sort: dir('seen'), menu: false })}</th>
+    <th class="m-people__when">${headCell({ key: 'seen', label: 'Last in', sort: dir('seen'), menu: false })}</th>
     <th>${only('on', 'On')}</th></tr>`;
   }
   openMenu(btn) {

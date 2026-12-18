@@ -224,6 +224,10 @@ table.m-grid { width: 100%; border-collapse: collapse; background: var(--m-card)
    for every app's role and switch, and Sales Ops */
 .m-people__fit { container: m-people / inline-size; }
 .m-people .m-people__open { display: none; }
+/* between 57.5 and 64rem (a 1440 px screen at the larger type) the list is too tight for the person's email beside every app: "Last in" steps aside first, the rest stays */
+@container m-people (min-width: 57.5rem) and (width < 64rem) {
+  .m-people th.m-people__when, .m-people td.when { display: none; }
+}
 @container m-people (width < 57.5rem) {
   .m-people .m-people__more { display: none !important; }
   .m-people td.who .m-people__name { display: none; }
@@ -555,18 +559,30 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 @keyframes mScrollFade { from { opacity: 0; } to { opacity: 1; } }
 .m-scroll--short { --m-scroll-h: 13.75rem; }
 .m-scroll:focus-visible { outline: none; box-shadow: var(--m-focus); }
-/* the bar: Chrome, Edge and Safari draw it from the ::-webkit-scrollbar rules below (thin, no arrows); setting scrollbar-width or
-   scrollbar-color on the same box switches those rules off and brings the system's arrow buttons back, so only a browser without
-   them (Firefox) gets the standard properties */
-@supports not selector(::-webkit-scrollbar) {
-  .m-scroll, .m-scrollbar { scrollbar-width: thin; scrollbar-color: var(--m-line) transparent; }
-  .m-scroll:hover, .m-scrollbar:hover { scrollbar-color: var(--m-grey) transparent; }
+/* the bar (Jared, Dec 18): thin, in the kit's greys, no arrow buttons, and it shows only while the pointer is over the list or focus is
+   inside it; the colour fades in on --m-dur-fast (instant under reduced motion). Its room is always kept (scrollbar-gutter: stable), so
+   nothing shifts when it appears, and --m-scroll-gap (7 px) of clear track sits between the figures and the bar. A touch screen keeps
+   its own overlay bar (the rules are for a fine pointer only). The thumb's colour is read from --m-scroll-thumb on the list itself
+   (clear at rest, grey on :hover and :focus-within): Chrome and Edge do not redraw a ::-webkit-scrollbar part when only the list's
+   :hover changes, but they do when a property of the list changes, and registering the property (@property) lets it fade.
+   Chrome, Edge and Safari draw the bar from the ::-webkit-scrollbar rules (setting scrollbar-width or scrollbar-color on the same box
+   switches those off and brings the system's arrow buttons back), so only a browser without them (Firefox) gets the standard
+   properties, with the gap as padding. */
+@property --m-scroll-thumb { syntax: "<color>"; inherits: true; initial-value: transparent; }
+:root { --m-scroll-gap: .4375rem; --m-scroll-w: .5rem; --m-scroll-bar: calc(var(--m-scroll-w) + var(--m-scroll-gap)); }   /* --m-scroll-bar: the bar's whole room: give a head that sits above a list this as padding-right so its columns line up with the figures below */
+@media (hover: hover) and (pointer: fine) {
+  .m-scroll, .m-scrollbar { scrollbar-gutter: stable; --m-scroll-thumb: transparent; transition: --m-scroll-thumb var(--m-dur-fast) var(--m-ease); }
+  .m-scroll:hover, .m-scrollbar:hover, .m-scroll:focus-within, .m-scrollbar:focus-within { --m-scroll-thumb: var(--m-grey); }
+  .m-scroll::-webkit-scrollbar, .m-scrollbar::-webkit-scrollbar { width: var(--m-scroll-bar); height: var(--m-scroll-bar); }
+  .m-scroll::-webkit-scrollbar-track, .m-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .m-scroll::-webkit-scrollbar-thumb, .m-scrollbar::-webkit-scrollbar-thumb { background-color: var(--m-scroll-thumb); background-clip: padding-box; border: 2px solid transparent; border-left-width: calc(2px + var(--m-scroll-gap)); }
+  .m-scroll::-webkit-scrollbar-thumb:horizontal, .m-scrollbar::-webkit-scrollbar-thumb:horizontal { border-left-width: 2px; border-top-width: calc(2px + var(--m-scroll-gap)); }
+  .m-scroll::-webkit-scrollbar-thumb:hover, .m-scrollbar::-webkit-scrollbar-thumb:hover { background-color: var(--m-muted); }
+  .m-scroll::-webkit-scrollbar-button, .m-scrollbar::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  @supports not selector(::-webkit-scrollbar) {
+    .m-scroll, .m-scrollbar { scrollbar-width: thin; scrollbar-color: var(--m-scroll-thumb) transparent; padding-right: var(--m-scroll-gap); }
+  }
 }
-.m-scroll::-webkit-scrollbar, .m-scrollbar::-webkit-scrollbar { width: .5rem; height: .5rem; }
-.m-scroll::-webkit-scrollbar-track, .m-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.m-scroll::-webkit-scrollbar-thumb, .m-scrollbar::-webkit-scrollbar-thumb { background: var(--m-line); border: 2px solid transparent; background-clip: padding-box; }
-.m-scroll:hover::-webkit-scrollbar-thumb, .m-scrollbar:hover::-webkit-scrollbar-thumb { background-color: var(--m-grey); }
-.m-scroll::-webkit-scrollbar-button, .m-scrollbar::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 
 /* the "i" every app uses (src/info.js, public/info.js; Dec 9): a slight italic i (Dec 9 night; it was the circled i of build, ecomm and leads) beside
    what it explains, its words in the tooltip card (.m-tip), wrapped when long. Only where nothing else opens more: a row that
