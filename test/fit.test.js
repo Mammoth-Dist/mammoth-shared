@@ -55,7 +55,8 @@ test('kit.css: the small-screen parts are there, use only the kit\'s colours, an
 test('the people list fits: narrow app columns, and where its box is too narrow, name, last in and on, each name opening its page', () => {
   const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8');
   const js = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
-  assert.match(js, /class="m-set__scroll m-people__fit"><table class="m-grid m-people">/);
+  assert.match(js, /class="m-set__scroll m-people__fit"><table class="m-grid m-people\$\{this\.s\.canEdit \? ' m-people--pages' : ''\}">/, 'Sales Ops get the name as a link at every width');
+  assert.match(css, /\.m-people--pages \.m-people__open \{ display: block;/);
   assert.match(js, /replace\('@', '@<wbr>'\)/, 'an email wraps after its @, not mid-word');
   assert.match(css, /\.m-people \.cell \{ flex-direction: column;/, 'each app\'s switch sits under its role');
   assert.match(css, /\.m-people__fit \{ container: m-people \/ inline-size; \}/);

@@ -636,8 +636,23 @@ class People extends HTMLElement {
       : `<p class="m-set__ro">${umb()}Set by Sales Ops. You can see these, not change them.</p>`}
     ${this.requestsHtml()}
     ${this.open && this.s.people.some((p) => p.email === this.open) ? this.personHtml(this.s.people.find((p) => p.email === this.open))
-    : `<div class="m-set__scroll m-people__fit"><table class="m-grid m-people"><thead>${this.head()}</thead><tbody>${this.rows()}</tbody></table></div>`}
-    ${this.s.canEdit ? this.dialogHtml() : ''}`;
+    : `<div class="m-set__scroll m-people__fit"><table class="m-grid m-people${this.s.canEdit ? ' m-people--pages' : ''}"><thead>${this.head()}</thead><tbody>${this.rows()}</tbody></table></div>`}
+    ${this.s.canEdit ? this.dialogHtml() : ''}${this.s.canEdit && this.open && this.s.people.some((p) => p.email === this.open) ? this.emailDialogHtml(this.s.people.find((p) => p.email === this.open)) : ''}`;
+  }
+  // Change email (Sales Ops, on a person's own page): the button beside the address and the popup it opens. You can't change your own
+  // here (umbrella says so too): you'd be signed out of it.
+  changeEmailHtml(p) {
+    if (!this.s.canEdit) return '';
+    const mine = headerMe()?.email === p.email;
+    return ` <button type="button" class="m-btn m-btn--quiet m-btn--sm" data-change-email${mine ? ' disabled title="Ask another Sales Ops owner to change your own address."' : ''}>Change email</button>`;
+  }
+  emailDialogHtml(p) {
+    return `<dialog class="m-dialog" data-email-dialog><form method="dialog" novalidate>
+    <h2>Change email</h2>
+    <div class="m-field"><label class="m-label" for="mp-newemail">New email for ${esc(p.name || p.email)}</label><input class="m-input" id="mp-newemail" type="email" required autocomplete="off"><div class="m-error" data-err hidden></div>
+      <div class="m-app__hint">Their roles, requests, email choices, comments and rep entry move to the new address. Past activity keeps the old one. They sign in again with the new address.</div></div>
+    <div class="m-dialog__actions"><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-email-cancel>Cancel</button><button class="m-btn m-btn--primary m-btn--sm" data-email-save value="save">Change</button></div>
+  </form></dialog>`;
   }
   // A person's own page (Jared, Dec 15): where the list is too narrow for every app (an iPad beside the Settings menu,
   // a phone) it shows each person's name, when they were last in and whether they can sign in; the name opens this page
@@ -648,7 +663,7 @@ class People extends HTMLElement {
     return `<div class="m-detail m-people__page">
     <button type="button" class="m-detail__back" data-people-back>People</button>
     <div class="m-who">${face(p, { size: 40 })}<div><div class="m-label">Person</div><h3 class="m-detail__title">${who}</h3>
-      <div class="m-detail__sub">${esc(p.email)} · ${p.seen_at ? `last in ${esc(ago(p.seen_at))}` : 'not in yet'}</div></div></div>
+      <div class="m-detail__sub${this.lit === p.email ? ' m-just-added' : ''}">${esc(p.email)}${this.changeEmailHtml(p)} · ${p.seen_at ? `last in ${esc(ago(p.seen_at))}` : 'not in yet'}</div></div></div>
     <div class="m-detail__fields">
       ${this.s.apps.map((a) => `<div class="m-field"><span class="m-label m-people__app">${mark(a, { size: 14, label: false })}${esc(a)}</span>${this.roleCell(p, a, { field: true })}</div>`).join('')}
       ${sw('data-owner', p.owner, 'Sales Ops: can change shared settings', 'is Sales Ops')}
@@ -730,6 +745,28 @@ class People extends HTMLElement {
       return;
     }
     if (t.hasAttribute('data-add')) { this.querySelector('dialog').showModal(); this.querySelector('#mp-email').focus(); return; }
+    if (t.hasAttribute('data-change-email')) {   // opens clean: nothing typed, no refusal left from the last try
+      const d = this.querySelector('dialog[data-email-dialog]'), input = d?.querySelector('#mp-newemail');
+      if (d) { input.value = ''; input.removeAttribute('aria-invalid'); d.querySelector('[data-err]').hidden = true; d.showModal(); input.focus(); }
+      return;
+    }
+    if (t.hasAttribute('data-email-cancel')) { this.querySelector('dialog[data-email-dialog]')?.close(); return; }
+    if (t.hasAttribute('data-email-save')) {
+      e.preventDefault();
+      const d = this.querySelector('dialog[data-email-dialog]'), input = d.querySelector('#mp-newemail'), err = d.querySelector('[data-err]'), from = this.open;
+      t.disabled = true;
+      try {
+        const { person } = await call('POST', '/api/people/email', { from, to: input.value.trim() });
+        S.people = S.people.map((p) => (p.email === from ? person : p));
+        S.requests = S.requests.map((r) => (r.email === from ? { ...r, email: person.email } : r));
+        d.close();
+        this.lit = person.email; this.open = person.email; this.draw();   // the same page, at the new address, lit for a moment
+        setTimeout(() => { this.lit = null; }, 2000);
+        note(`${person.name ? `${person.name}’s` : 'Their'} email is now ${person.email}.`, { tone: 'ok' });
+      } catch (x) { err.textContent = x.message; err.hidden = false; input.setAttribute('aria-invalid', 'true'); }
+      finally { t.disabled = false; }
+      return;
+    }
     if (t.hasAttribute('data-save')) {
       e.preventDefault();
       const email = this.querySelector('#mp-email').value.trim(), err = this.querySelector('[data-err]');

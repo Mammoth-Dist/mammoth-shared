@@ -23,9 +23,16 @@ const KEEP_MS = 60_000;
  * @param {{ options: { url: string, secret: string, app: string }, roles: readonly string[],
  *   readRows: (db: any, fresh?: boolean) => Promise<{ id: string, email: string, name: string, role: string, active: boolean }[]>,
  *   insertStep: (u: { email: string, name: string, role: string }, when: Date) => { sql: string, params: unknown[] },
+ *   renamed?: (r: { id: string, from: string, to: string, when: Date }) => { sql: string, params: unknown[] }[],
  *   now?: () => number, log?: Pick<Console, 'log' | 'error'> }} c
+ *
+ * A person whose address was changed in umbrella arrives with was: [their old addresses, newest first]. If the app has
+ * a row for one of those (and no row yet for the new address), that row is renamed: same id, so everything the app
+ * keeps under it stays. renamed({ id, from, to, when }) may add the app's own steps for what it keeps by address (run
+ * in the same batch). If the app already has a row for both addresses (it saw the new one before this), nothing is
+ * renamed and the note is logged: the two rows are left for someone to merge.
  */
-export function peopleSync({ options: o, roles, readRows, insertStep, now = Date.now, log = console }) {
+export function peopleSync({ options: o, roles, readRows, insertStep, renamed, now = Date.now, log = console }) {
   let imported = false;
   let at = -Infinity;
   let running = null;
@@ -38,14 +45,26 @@ export function peopleSync({ options: o, roles, readRows, insertStep, now = Date
     const theirs = (await appPeople(o)).filter((u) => roles.includes(u.role));
     if (!theirs.length) { log.error(`umbrella says nobody has ${o.app}: nothing switched off`); return true; }
     const mine = new Map(rows.map((r) => [r.email.toLowerCase(), r]));
+    const has = new Set(theirs.map((u) => u.email));
     const steps = [];
+    const moved = new Set();   // ids of rows renamed to a new address below
     for (const u of theirs) {
       const r = mine.get(u.email);
-      if (!r) steps.push(insertStep(u, when));
+      // the rows of the addresses umbrella says were theirs, unless that address is someone else's now
+      const olds = (Array.isArray(u.was) ? u.was : []).map((a) => String(a).toLowerCase()).filter((a) => !has.has(a)).map((a) => mine.get(a)).filter((x) => x && !moved.has(x.id));
+      if (r && olds.some((x) => x.active)) log.log(`umbrella: ${o.app} has rows for both ${olds[0].email} and ${u.email}: left as they are`);
+      if (!r && olds.length === 1) {
+        const old = olds[0];
+        moved.add(old.id);
+        steps.push({ sql: 'UPDATE app_users SET email = ?, role = ?, active = TRUE, updated_at = ? WHERE id = ?', params: [u.email, u.role, when, old.id] });
+        if (renamed) steps.push(...renamed({ id: old.id, from: old.email.toLowerCase(), to: u.email, when }));
+      } else if (!r && olds.length > 1) {
+        log.log(`umbrella: ${o.app} has rows for ${olds.map((x) => x.email).join(' and ')}, all of them ${u.email}'s old addresses: not renamed`);
+        steps.push(insertStep(u, when));
+      } else if (!r) steps.push(insertStep(u, when));
       else if (r.role !== u.role || !r.active) steps.push({ sql: 'UPDATE app_users SET role = ?, active = TRUE, updated_at = ? WHERE id = ?', params: [u.role, when, r.id] });
     }
-    const has = new Set(theirs.map((u) => u.email));
-    for (const r of rows) if (r.active && !has.has(r.email.toLowerCase())) steps.push({ sql: 'UPDATE app_users SET active = FALSE, updated_at = ? WHERE id = ?', params: [when, r.id] });
+    for (const r of rows) if (r.active && !has.has(r.email.toLowerCase()) && !moved.has(r.id)) steps.push({ sql: 'UPDATE app_users SET active = FALSE, updated_at = ? WHERE id = ?', params: [when, r.id] });
     if (steps.length) {
       await db.batch(steps);
       await readRows(db, true);   // past any short memory of the table
@@ -68,10 +87,11 @@ export function peopleSync({ options: o, roles, readRows, insertStep, now = Date
  * error(message, status, code) makes the app's own refusal.
  * @param {{ options: { url: string, secret: string, app: string }, roles: readonly string[],
  *   readRows: (db: any, fresh?: boolean) => Promise<any[]>, insertStep: (u: any, when: Date) => { sql: string, params: unknown[] },
+ *   renamed?: (r: { id: string, from: string, to: string, when: Date }) => { sql: string, params: unknown[] }[],
  *   publicPerson: (row: any) => any, error: (message: string, status: number, code: string) => Error, now?: () => number }} c
  */
-export function umbrellaIdentity({ options: o, roles, readRows, insertStep, publicPerson, error, now = Date.now }) {
-  const sync = peopleSync({ options: o, roles, readRows, insertStep, now });
+export function umbrellaIdentity({ options: o, roles, readRows, insertStep, renamed, publicPerson, error, now = Date.now }) {
+  const sync = peopleSync({ options: o, roles, readRows, insertStep, renamed, now });
   const ids = new Map();   // address -> id, for what reads the cookie alone
   const app = o.app;
   return {
