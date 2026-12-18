@@ -3,8 +3,9 @@
 //
 //   brandArtLoad()                       asks umbrella once a page (GET /api/brands, the session cookie) and tells the page
 //                                        with a `mammoth:brand-art` event on window when it has the answer
-//   brandArt(code, { kind, size, theme, name })   a mark or a logo, as markup; '' where the brand has none
-//   brandEyebrow(code, { qualifier, name })       build's eyebrow: [14 px mark] FULL NAME  . qualifier, in the label style
+//   brandArt(code, { kind, size, theme, name })   a mark or a logo, as markup, alone: the name is its title and aria-label, never
+//                                        beside it (Jared, Dec 18); '' where the brand has none (the name alone, in the label style, if name)
+//   brandEyebrow(code, { qualifier, name })       the eyebrow: [14 px mark] . qualifier (the name is its title); no mark: FULL NAME . qualifier
 //   brandOf(code), brandHas(code, kind), brandName(code, fallback), brandKey(text)
 //
 // `code` is the brand's name as the products table has it ("Heavy Hitters", "Papa's Select"), or its code (heavyhitters): a brand
@@ -84,7 +85,8 @@ const urlOf = (b, kind, theme) => `${state.base}/api/brands/${encodeURIComponent
  *   size   px: a mark is size x size (default 14, an eyebrow's), a logo is size high (default 16; 22 in a header)
  *   theme  'auto' (the page's: the light and the dark picture both drawn and the kit's CSS shows one), or 'light' or 'dark'
  *          for a surface that is always one; a brand with only one picture shows it on a chip where it would not read
- *   name   true: a logo that does not spell the name gets the name beside it; with no logo, the name alone
+ *   name   true: where the brand has no picture of that kind, its name alone in the label style. A picture is never drawn with the name
+ *          beside it (Jared, Dec 18): the name is the picture's title and aria-label
  */
 export function brandArt(x, { kind = 'mark', size, theme = 'auto', name = false } = {}) {
   const b = brandOf(x);
@@ -93,11 +95,9 @@ export function brandArt(x, { kind = 'mark', size, theme = 'auto', name = false 
   const px = Math.max(8, Math.round(Number(size) || SIZES[kind]));
   const pic = b?.[kind] || {};
   const light = pic.light ? urlOf(b, kind, 'light') : '', dark = pic.dark ? urlOf(b, kind, 'dark') : '';
-  if (!light && !dark) return name ? `<span class="m-art__name">${esc(full)}</span>` : '';
-  const spelled = kind === 'logo' && b.spells;
-  const alt = kind === 'logo' && (!name || spelled) ? full : '';
+  if (!light && !dark) return name ? `<span class="m-art__name m-label">${esc(full)}</span>` : '';
   const dims = kind === 'mark' ? `width="${px}" height="${px}"` : `height="${px}"`;
-  const img = (src, cls) => `<img class="m-art__i${cls ? ` ${cls}` : ''}" src="${esc(src)}" alt="${esc(alt)}" ${dims} decoding="async">`;
+  const img = (src, cls) => `<img class="m-art__i${cls ? ` ${cls}` : ''}" src="${esc(src)}" alt="" ${dims} decoding="async">`;
   let inner, chip = '';
   if (theme === 'light' || theme === 'dark') {
     const want = theme === 'light' ? light : dark;
@@ -109,13 +109,13 @@ export function brandArt(x, { kind = 'mark', size, theme = 'auto', name = false 
     inner = img(light || dark);
     chip = light ? ' m-art--chip-d' : ' m-art--chip-l';   // a light picture on the dark theme, or a dark one on the light
   }
-  const art = `<span class="m-art m-art--${kind}${chip}">${inner}</span>`;
-  return name && !spelled && kind === 'logo' ? `${art}<span class="m-art__name">${esc(full)}</span>` : art;
+  return `<span class="m-art m-art--${kind}${chip}" role="img" aria-label="${esc(full)}" title="${esc(full)}">${inner}</span>`;
 }
 
 /**
- * Build's eyebrow, for a thing that belongs to a brand: the brand's mark (14 px) when it has one, its full name, then a
- * qualifier, in the label style: mono capitals, letter-spaced. No mark: the name alone. Over a title, or in a row.
+ * The eyebrow, for a thing that belongs to a brand: the brand's mark (14 px) alone when it has one (the full name is its title
+ * and aria-label: the eyebrow is there to take words off the screen, Jared, Dec 18), then a qualifier, in the label style: mono
+ * capitals, letter-spaced. No mark: the full name in that style. Over a title, or in a row.
  *   qualifier  words after the name ("tier 1", "3 codes"), set off by a dot
  *   name       the full name to say when the manifest does not know the brand (before it has come, umbrella down)
  *   size       the mark's px (default 14)
@@ -127,7 +127,10 @@ export function brandEyebrow(x, { qualifier = '', name, size = 14, block = false
   const mark = brandArt(x, { kind: 'mark', size });
   const q = String(qualifier ?? '').trim();
   const extra = String(className || '').trim();
-  return `<span class="m-eyebrow${block ? ' m-eyebrow--block' : ''}${extra ? ` ${esc(extra)}` : ''}">${mark}<span class="m-eyebrow__name">${esc(full)}</span>${q ? `<span class="m-eyebrow__q">${esc(q)}</span>` : ''}</span>`;
+  const cls = `m-eyebrow${block ? ' m-eyebrow--block' : ''}${extra ? ` ${esc(extra)}` : ''}`;
+  const qual = q ? `<span class="m-eyebrow__q">${esc(q)}</span>` : '';
+  if (mark) return `<span class="${cls}">${mark}${qual}</span>`;
+  return `<span class="${cls}"><span class="m-eyebrow__name">${esc(full)}</span>${qual}</span>`;
 }
 
 // a picture that does not load (signed out, umbrella down) is taken away, never a broken-image box. One listener on the
