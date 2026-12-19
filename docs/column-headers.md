@@ -24,3 +24,9 @@ Where it lives
 
 Check: `audits/colhead/audit-headers.js` lists, for any page, a header icon above its label, a label wrapped while its
 neighbours are not, content off the row's middle, and a label or icon running past its column.
+
+Settings tab strip (Dec 18)
+- An app's Settings tab row (`nav.m-set > .m-set__groups`: People, Products, Customers, Rules, Email, Data, Activity)
+  wraps onto a second line instead of scrolling sideways (`flex-wrap: wrap; overflow: visible` in kit.css). An app's own
+  copy of that row (ecomm `.ecomm-set`, leads `.leads-set`, core `.core-set`) must not set `overflow-x`; core's rule at
+  `style.css` `.core-set .m-set__groups` still does until core takes the kit.

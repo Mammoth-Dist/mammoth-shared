@@ -1034,3 +1034,5 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 .m-grid th .th.m-colhead .sortbtn { white-space: nowrap; }
 .m-people th .th .m-colbtn { align-self: flex-start; margin-top: -.3rem; }   /* wrapped names ("Sales Ops"): the icon stays on line one */
 .m-people th .th > .m-face, .m-people th .th > svg { align-self: flex-start; }
+/* an app's Settings tab strip (core, ecomm, leads: nav.m-set > .m-set__groups) wraps onto a second line instead of scrolling sideways (Jared, Dec 18); its page row (.m-set__pages) already wraps */
+nav.m-set > .m-set__groups { flex-wrap: wrap; row-gap: 0; overflow: visible; }
