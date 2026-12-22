@@ -128,6 +128,14 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; translate: none; }
 .box input { all: unset; flex: 1; font: 400 .9375rem/1 var(--m-sans); color: var(--m-ink); }
 .box .top { display: flex; align-items: center; gap: .625rem; padding: .75rem .875rem; border-bottom: 1px solid var(--m-line); }
 .box .res { max-height: 50vh; overflow: auto; }
+/* the kit's scroll bar (kit.css "every other bar"), copied here because this is a shadow root */
+@media (hover: hover) and (pointer: fine) {
+  .box .res::-webkit-scrollbar { width: .625rem; background: transparent; }
+  .box .res::-webkit-scrollbar-track { background: transparent; }
+  .box .res::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  .box .res::-webkit-scrollbar-thumb { background-color: var(--m-grey); background-clip: padding-box; border: 2px solid transparent; }
+  .box .res::-webkit-scrollbar-thumb:hover { background-color: var(--m-muted); }
+}
 .box .hint { display: flex; gap: .875rem; padding: .5rem .875rem; border-top: 1px solid var(--m-line); font-size: .6875rem; color: var(--m-muted); }
 .box .empty { padding: 1.125rem .875rem; color: var(--m-muted); font-size: .8125rem; }
 /* search's results: the bell's group labels and rows (each kind a group, each row the app's mark), the row the arrow keys

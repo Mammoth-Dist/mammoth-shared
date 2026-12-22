@@ -123,7 +123,7 @@ export function openColMenu(anchor, o) {
 ${o.sort ? '<button type="button" class="m-colmenu__sort" data-cm-sort=""><span>↺</span>The table\'s own order</button>' : ''}<div class="m-colmenu__rule"></div>`;
   const body = kind === 'number'
     ? `<div class="m-colmenu__lab">Show values between</div><div class="m-colmenu__range"><input type="number" step="any" data-cm-min placeholder="Min" aria-label="${esc(o.label)} at least" value="${esc(f?.min ?? '')}"><input type="number" step="any" data-cm-max placeholder="Max" aria-label="${esc(o.label)} at most" value="${esc(f?.max ?? '')}"></div>`
-    : `<div class="m-colmenu__lab">Show</div><input type="search" data-cm-q placeholder="Search" aria-label="Search ${esc(o.label)}"><div class="m-colmenu__list" data-cm-list></div>`;
+    : `<div class="m-colmenu__lab">Show</div><input type="search" data-cm-q placeholder="Search" aria-label="Search ${esc(o.label)}"><div class="m-colmenu__list m-scrollbar" data-cm-list></div>`;
   el.innerHTML = `${sorts}<div class="m-colmenu__body">${body}</div>
 <div class="m-colmenu__foot"><button type="button" class="m-colmenu__btn" data-cm-clear>Clear</button><button type="button" class="m-colmenu__btn m-colmenu__btn--primary" data-cm-apply>Apply</button></div>`;
   document.body.appendChild(el);

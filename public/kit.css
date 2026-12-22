@@ -545,6 +545,17 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-morning__problems { grid-column: 1 / -1; }
 @media (max-width: 720px) { .m-morning__body { grid-template-columns: 1fr; } .m-morning__list { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--m-line); } }
 
+/* every other bar, the page's own first (Jared, Dec 22): thin, in the kit's greys, its track clear, no arrow buttons, so no app shows the
+   system's bar. This one is always drawn; a list takes m-scroll or m-scrollbar (below, which win over it) to show its bar only on hover.
+   A shadow root is out of its reach: header.js has its own copy for the search results. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: .625rem; height: .625rem; background: transparent; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-thumb { background-color: var(--m-grey); background-clip: padding-box; border: 2px solid transparent; border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--m-muted); }
+  @supports not selector(::-webkit-scrollbar) { html { scrollbar-width: thin; scrollbar-color: var(--m-grey) transparent; } }
+}
 /* A list opened to all its items (Jared, Dec 9): it opens to a set height and scrolls, never "the next 10". The bar is
    thin, in the kit's greys, its track clear, with no arrow buttons at its ends (Dec 18). The edge that has more beyond it
    fades into the box's surface (--m-scroll-bg, the card: white in light, near-black in dark, never grey) and the fade goes as
