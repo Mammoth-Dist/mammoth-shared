@@ -1,0 +1,2 @@
+# kit.css keeps Windows line endings on every computer, GitHub's included: its tests check for them, and mixed endings break edits.
+public/kit.css text eol=crlf
