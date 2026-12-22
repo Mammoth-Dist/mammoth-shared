@@ -162,7 +162,8 @@ class SettingsNav extends HTMLElement {
 
 /* ---------- Email: every app's email in one table ---------- */
 // The morning email first (umbrella's), then a card an app at a glance: its mode (Live, Redirect with its addresses, Dry
-// run) and what it sends; pressing a card shows just its emails. Then one table of every app's emails (Dec 9, as the
+// run) and what it sends; pressing a card shows just its emails. umbrella's own card (Sales Ops) is the invites', with a
+// mode of their own (Dec 22): PUT /api/email's mode is the morning email's, so theirs goes under emails.invite. Then one table of every app's emails (Dec 9, as the
 // shared pages have it): App, Email, When (the days a scheduled one goes out, or what sends it), Goes to, and its switch,
 // sorted and filtered from the column headers. Who an email goes to opens under its row, a face and a switch a person:
 // nobody hears from an app until invited. An app's part described as a matrix (build's notifications, switched per
@@ -203,6 +204,8 @@ class Email extends HTMLElement {
       this.parts[app] = { page, emails: matrixEmails(page, r.blocks || {}) };
     } catch (e) { if (this.parts[app]) this.parts[app].error = e.message; }
   }
+  // the cards: umbrella's own first, once umbrella says how its emails go (an older one has rows and no mode), then the apps
+  cards() { const u = this.s.umbrella; return [...(u?.mode ? [{ app: 'umbrella', ok: true, state: u }] : []), ...this.s.apps]; }
   // every email as a row of the table, in the apps' order
   rows() {
     return [...(this.s.umbrella?.emails || []).map((e) => ({ ...e, app: 'umbrella' })), ...this.s.apps.flatMap((a) => [...(a.ok ? (a.state.emails || []) : []), ...(this.parts[a.app]?.emails || [])].map((e) => ({ ...e, app: a.app })))];
@@ -242,7 +245,7 @@ class Email extends HTMLElement {
   /* ---------- at a glance: a card an app ---------- */
   tilesHtml() {
     const pick = this.f.app?.keep?.length === 1 ? this.f.app.keep[0] : '';
-    return this.s.apps.map((a) => {
+    return this.cards().map((a) => {
       const part = this.parts[a.app], head = (pill, tone) => `<div class="m-tile__head">${mark(a.app, { size: 20, label: false })}<b>${esc(a.app)}</b>${pill ? `<span class="m-tag${tone ? ` m-tag--${tone}` : ''}">${esc(pill)}</span>` : ''}</div>`;
       if (!a.ok && !part) return `<div class="m-card m-card--tight m-card--sunken m-tile">${head()}<p class="m-app__hint">${esc(a.error)}</p></div>`;
       const emails = [...(a.ok ? a.state.emails || [] : []), ...(part?.emails || [])];
@@ -385,7 +388,6 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     try {
       const r = await call('PUT', '/api/email', { app: 'umbrella', ...change });
       this.s.morning = { ...this.s.morning, ...r };
-      if (r.umbrella) this.s.umbrella = r.umbrella;   // the invite goes as the morning email's mode says
       this.redrawMorning();
       this.redraw();
       if (said) note(said, { tone: 'ok' });
@@ -439,7 +441,7 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
   async change(app, change, said, focus) {
     try {
       // umbrella's own (the invite) is saved by umbrella itself; every other row by its app
-      const r = await call('PUT', '/api/email', app === 'umbrella' ? { app, emails: change.emails } : { app, change });
+      const r = await call('PUT', '/api/email', app === 'umbrella' ? { app, emails: change.emails || { invite: change } } : { app, change });
       const i = this.s.apps.findIndex((a) => a.app === app);
       if (app === 'umbrella') this.s.umbrella = r.umbrella; else if (i >= 0) this.s.apps[i] = r;
       if (said) note(said, { tone: 'ok' });
@@ -534,15 +536,15 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     if (!app) return;
     const at = `.m-tile__mode[data-app="${CSS.escape(app)}"]`;
     if (t.matches('[data-mode]')) {
-      const st = this.s.apps.find((a) => a.app === app).state;
-      if (t.value === 'redirect' && !(st.redirect || []).length) { st.mode = 'redirect'; this.redraw(`${at} [data-redirect]`); return; }
-      this.change(app, { mode: t.value }, `${app} is on ${MODE_SAID[t.value]}.`, `${at} [data-mode]`);
+      const st = this.cards().find((a) => a.app === app).state;
+      if (t.value === 'redirect' && !(st.redirect || []).length) { st.mode = 'redirect'; st.note = ''; this.redraw(`${at} [data-redirect]`); return; }
+      this.change(app, { mode: t.value }, `${app === 'umbrella' ? 'Invites are' : `${app} is`} on ${MODE_SAID[t.value]}.`, `${at} [data-mode]`);
       return;
     }
     if (t.matches('[data-redirect]')) {
       const list = addressList(t.value);
       if (!list.length) { note('Give at least one address to send to.', { tone: 'bad' }); return; }
-      this.change(app, { mode: 'redirect', redirect: t.value }, `${app} sends everything to ${list.join(', ')}.`, `${at} [data-redirect]`);
+      this.change(app, { mode: 'redirect', redirect: t.value }, `${app === 'umbrella' ? 'Every invite goes' : `${app} sends everything`} to ${list.join(', ')}.`, `${at} [data-redirect]`);
     }
   }
 }

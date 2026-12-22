@@ -1,4 +1,4 @@
-# Invitations (kit 1.0.48, Dec 22)
+# Invitations (kit 1.0.48, their own mode 1.0.49, Dec 22)
 
 umbrella sends one invitation for every app (its `server/invites.mjs`). An app sends none of its own. It learns who has been reached:
 
@@ -7,4 +7,4 @@ umbrella sends one invitation for every app (its `server/invites.mjs`). An app s
   1. its `readRows` selects `invited_at` (without it every sync writes the date again);
   2. its `insertStep(u, when)` puts `u.invited` in a new row.
 - Settings > People: on a person's page Sales Ops see where the invitation stands and Send invite, Send again or Send now. It shows only when umbrella's `/api/people` answers with `invite: { at, held, waiting }`; an older umbrella draws nothing.
-- Settings > Email: umbrella's own emails (`/api/email`, `umbrella.emails`) are rows like any app's. The Invite switch is there, once.
+- Settings > Email: umbrella's own emails (`/api/email`, `umbrella.emails`) are rows like any app's. The Invite switch is there, once. Since 1.0.49 `umbrella` also has `mode`, `redirect` and `note`, and is drawn as a card of its own before the apps': the invites' mode, apart from the morning email's. It is saved as `{ app: 'umbrella', emails: { invite: { mode, redirect } } }`; `mode` at the top of that request is the morning email's.
