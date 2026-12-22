@@ -163,7 +163,8 @@ class SettingsNav extends HTMLElement {
 /* ---------- Email: every app's email in one table ---------- */
 // The morning email first (umbrella's), then a card an app at a glance: its mode (Live, Redirect with its addresses, Dry
 // run) and what it sends; pressing a card shows just its emails. umbrella's own card (Sales Ops) is the invites', with a
-// mode of their own (Dec 22): PUT /api/email's mode is the morning email's, so theirs goes under emails.invite. Then one table of every app's emails (Dec 9, as the
+// mode of their own (Dec 22): PUT /api/email's mode is the morning email's, so theirs goes under emails.invite. Redirect
+// chosen with no address yet is `picking`, not saved: what the page says stays the saved mode's. Then one table of every app's emails (Dec 9, as the
 // shared pages have it): App, Email, When (the days a scheduled one goes out, or what sends it), Goes to, and its switch,
 // sorted and filtered from the column headers. Who an email goes to opens under its row, a face and a switch a person:
 // nobody hears from an app until invited. An app's part described as a matrix (build's notifications, switched per
@@ -257,8 +258,8 @@ class Email extends HTMLElement {
         : 'Switched per person, by role.';
       const stats = switched.length ? fig(`${switched.filter((e) => e.on).length}/${switched.length}`, 'on') : fig(emails.length, emails.length === 1 ? 'email' : 'emails');
       const bad = [...(st?.problems || []), ...(part?.error ? [part.error] : [])];
-      const mode = st ? `<div class="m-tile__mode" data-app="${esc(a.app)}"><label class="m-mail__field">Mode <select class="m-input" data-mode aria-label="${esc(a.app)} email mode">${MODES.map((m) => `<option value="${m}"${m === st.mode ? ' selected' : ''}>${MODE_SAID[m]}</option>`).join('')}</select></label>
-${st.mode === 'redirect' ? `<input class="m-input" data-redirect value="${esc((st.redirect || []).join(', '))}" placeholder="name@mammoth.org" aria-label="${esc(a.app)}: send all to">` : ''}</div>` : '';
+      const mode = st ? `<div class="m-tile__mode" data-app="${esc(a.app)}"><label class="m-mail__field">Mode <select class="m-input" data-mode aria-label="${esc(a.app)} email mode">${MODES.map((m) => `<option value="${m}"${m === (st.picking || st.mode) ? ' selected' : ''}>${MODE_SAID[m]}</option>`).join('')}</select></label>
+${(st.picking || st.mode) === 'redirect' ? `<input class="m-input" data-redirect value="${esc((st.redirect || []).join(', '))}" placeholder="name@mammoth.org" aria-label="${esc(a.app)}: send all to">` : ''}</div>` : '';
       return `<div class="m-card m-tile m-tile--mail${pick === a.app ? ' m-card--selected' : ''}"><button type="button" class="m-tile__pick" data-tile="${esc(a.app)}" aria-pressed="${pick === a.app}" title="Show only ${esc(a.app)}’s emails">
 ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state')}<span class="m-tile__line">${esc(line)}</span>${bad.map((p) => `<span class="m-tile__bad">${esc(p)}</span>`).join('')}
 <span class="m-stats">${stats}${emails.some((e) => Array.isArray(e.who)) ? fig(people.size, people.size === 1 ? 'person' : 'people') : ''}</span></button>${mode}</div>`;
@@ -368,13 +369,13 @@ ${head(st ? MODE_SAID[st.mode] : 'Per person', st ? MAIL_TONE[st.mode] : 'state'
   // (made, sent to no one), Redirect (everyone's to these addresses), Live (everyone, or only the people listed); Look
   // at today's shows every person's before it goes, and Send now runs it by hand.
   morningHtml(time) {
-    const m = this.s.morning || { mode: 'dry_run', redirect: [], only: [] }, own = this.s.canTime;
+    const m = this.s.morning || { mode: 'dry_run', redirect: [], only: [] }, own = this.s.canTime, picked = m.picking || m.mode;
     const said = { dry_run: 'Made each morning and sent to no one, so you can look first.', redirect: 'Everyone’s goes to these addresses, each subject naming whom it was for.', live: m.only?.length ? 'Only the people listed get theirs; everyone else’s is held.' : 'Everyone gets their own.' }[m.mode];
     const last = m.last && !m.last.running ? `Last: ${esc(day(m.last.day))}, ${esc(m.last.mode?.replace('_', ' ') || '')} · ${m.last.sent} sent, ${m.last.held} held${m.last.failed ? `, ${m.last.failed} failed` : ''}${(m.last.problems || []).length ? ` · ${esc(m.last.problems[0])}` : ''}` : '';
     const mode = own
-      ? `<label class="m-mail__field">Mode <select class="m-input" data-mmode aria-label="Morning email mode">${['dry_run', 'redirect', 'live'].map((x) => `<option value="${x}"${x === m.mode ? ' selected' : ''}>${MODE_SAID[x]}</option>`).join('')}</select></label>`
-        + (m.mode === 'redirect' ? `<label class="m-mail__field m-mail__field--grow">Send all to <input class="m-input" data-mredirect value="${esc((m.redirect || []).join(', '))}" placeholder="name@mammoth.org" aria-label="Morning email redirect addresses"></label>` : '')
-        + (m.mode === 'live' ? `<label class="m-mail__field m-mail__field--grow">Only to <input class="m-input" data-monly value="${esc((m.only || []).join(', '))}" placeholder="everyone" aria-label="Send the morning email only to these addresses"></label>` : '')
+      ? `<label class="m-mail__field">Mode <select class="m-input" data-mmode aria-label="Morning email mode">${['dry_run', 'redirect', 'live'].map((x) => `<option value="${x}"${x === picked ? ' selected' : ''}>${MODE_SAID[x]}</option>`).join('')}</select></label>`
+        + (picked === 'redirect' ? `<label class="m-mail__field m-mail__field--grow">Send all to <input class="m-input" data-mredirect value="${esc((m.redirect || []).join(', '))}" placeholder="name@mammoth.org" aria-label="Morning email redirect addresses"></label>` : '')
+        + (picked === 'live' ? `<label class="m-mail__field m-mail__field--grow">Only to <input class="m-input" data-monly value="${esc((m.only || []).join(', '))}" placeholder="everyone" aria-label="Send the morning email only to these addresses"></label>` : '')
       : `<span class="m-mail__said">${esc(MODE_SAID[m.mode])}</span>`;
     const buttons = own ? `<span class="m-mail__acts"><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-mlook>Look at today’s</button><button type="button" class="m-btn m-btn--secondary m-btn--sm" data-msend${m.canSend || m.mode === 'dry_run' ? '' : ' disabled'} title="${esc(m.sendProblem || 'Send today’s morning email now, in the current mode')}">Send now</button></span>` : '';
     return `${umb()}<div><b>The morning email</b><span>${esc(said)} Each app's scheduled emails go in it as cards, on the days set below.</span>${last ? `<span class="m-mail__last">${last}</span>` : ''}${m.sendProblem && m.mode !== 'dry_run' ? `<span class="m-mail__last m-mail__last--bad">${esc(m.sendProblem)}</span>` : ''}</div>
@@ -387,7 +388,7 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
   async morningChange(change, said) {
     try {
       const r = await call('PUT', '/api/email', { app: 'umbrella', ...change });
-      this.s.morning = { ...this.s.morning, ...r };
+      this.s.morning = { ...this.s.morning, ...r, picking: null };
       this.redrawMorning();
       this.redraw();
       if (said) note(said, { tone: 'ok' });
@@ -517,7 +518,7 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     }
     if (t.matches('[data-mmode]')) {
       const m = this.s.morning || {};
-      if (t.value === 'redirect' && !(m.redirect || []).length) { m.mode = 'redirect'; this.redrawMorning(); this.querySelector('[data-mredirect]')?.focus(); return; }
+      if (t.value === 'redirect' && !(m.redirect || []).length) { m.picking = 'redirect'; this.redrawMorning(); this.querySelector('[data-mredirect]')?.focus(); return; }
       this.morningChange({ mode: t.value }, `The morning email is on ${MODE_SAID[t.value]}.`);
       return;
     }
@@ -537,7 +538,7 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     const at = `.m-tile__mode[data-app="${CSS.escape(app)}"]`;
     if (t.matches('[data-mode]')) {
       const st = this.cards().find((a) => a.app === app).state;
-      if (t.value === 'redirect' && !(st.redirect || []).length) { st.mode = 'redirect'; st.note = ''; this.redraw(`${at} [data-redirect]`); return; }
+      if (t.value === 'redirect' && !(st.redirect || []).length) { st.picking = 'redirect'; this.redraw(`${at} [data-redirect]`); return; }
       this.change(app, { mode: t.value }, `${app === 'umbrella' ? 'Invites are' : `${app} is`} on ${MODE_SAID[t.value]}.`, `${at} [data-mode]`);
       return;
     }
