@@ -16,7 +16,8 @@ const call = async ({ url, secret, app, fetch: f = globalThis.fetch }, path, bod
 /** people: [{ email, name, role, active }]. umbrella takes them once per app and answers { already: true } after. */
 export const sendPeople = (o, people) => call(o, '/api/import', { people });
 
-/** Who has this app now: [{ email, name, role, owner, tz }], switched-off people left out. */
+/** Who has this app now: [{ email, name, role, owner, tz, invited? }], switched-off people left out. invited: when umbrella's
+ *  invitation (or its "you now have ecomm") reached them for this app, an ISO time; left out until one has (Dec 22). */
 export async function appPeople({ url, secret, app, fetch: f = globalThis.fetch }) {
   const r = await f(`${String(url).replace(/\/$/, '')}/api/app-people`, { headers: { 'x-umbrella-app': app, 'x-umbrella-key': appKey(secret, app) } });
   const data = await r.json().catch(() => ({}));

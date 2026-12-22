@@ -110,3 +110,23 @@ test('signs in by the cookie: none is 401, no role is 403, a role is the person'
   assert.equal(id.uid(req(`${COOKIE}=${mine}`), new Date()), 'a');
   assert.deepEqual(id.signInConfig(), { clientId: null, umbrella: 'https://umbrella.test' });
 });
+
+// umbrella sends the one invitation (Dec 22): an app whose emails wait for it takes the date.
+test('invites: someone umbrella has invited is marked invited, once, and nobody loses theirs', async () => {
+  const at = '2026-12-22T18:00:00.000Z';
+  const w = world([{ email: 'ann@mammoth.org', name: 'Ann', role: 'admin', invited: at }, { email: 'bo@mammoth.org', name: 'Bo', role: 'rep' }, { email: 'cy@mammoth.org', name: 'Cy', role: 'rep', invited: at }]);
+  const steps = [], added = [];
+  const db = { batch: async (xs) => { steps.push(...xs); } };
+  const rows = [{ id: 'a', email: 'ann@mammoth.org', role: 'admin', active: true, invited_at: null }, { id: 'b', email: 'bo@mammoth.org', role: 'rep', active: true, invited_at: '2026-12-01' }];
+  const c = { ...w.c, readRows: async () => rows, insertStep: (u) => { added.push(u.invited); return { sql: 'INSERT', params: [] }; } };
+  await peopleSync({ ...c, invites: true })(db, new Date());
+  const marks = steps.filter((s) => s.sql.includes('invited_at'));
+  assert.deepEqual(marks.map((s) => [s.params[0].toISOString(), s.params[2]]), [[at, 'a']], 'Ann alone: Bo was never said to be, and keeps his');
+  assert.deepEqual(added, [at], 'a new row is given the date to start with');
+  rows[0].invited_at = '2026-12-02'; steps.length = 0;
+  await peopleSync({ ...c, invites: true })(db, new Date());
+  assert.equal(steps.filter((s) => s.sql.includes('invited_at')).length, 0, 'a date the app has is left alone');
+  rows[0].invited_at = null; steps.length = 0;
+  await peopleSync(c)(db, new Date());
+  assert.equal(steps.filter((s) => s.sql.includes('invited_at')).length, 0, 'an app that did not ask is left alone');
+});

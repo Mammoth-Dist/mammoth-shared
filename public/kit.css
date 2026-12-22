@@ -613,6 +613,7 @@ table.m-app__mini { width: 100%; border-collapse: collapse; background: var(--m-
 .m-tile__mode input.m-input { flex: 1 1 140px; min-width: 0; height: 1.75rem; padding: 0 .5rem; }
 .m-tile__bad { font-size: .75rem; color: var(--m-bad); }
 .m-mail__table td { vertical-align: middle; }
+.m-mail__table td[data-label="App"] .m-who { white-space: nowrap; overflow-wrap: normal; }
 .m-mail__table .m-mail__days { flex-wrap: nowrap; }
 .m-mail__table .m-app__sub { margin-top: 2px; }
 .m-mail__goes { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; min-width: 0; }

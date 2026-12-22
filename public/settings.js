@@ -22,7 +22,7 @@
 // A shared page carries the small umbrella mark beside its name.
 import { mark } from './src/marks.js';
 import { icon } from './src/icons.js';
-import { ago, day } from './src/format.js';
+import { ago, day, time } from './src/format.js';
 import { MODES, MODE_SAID, DAYS, DAY_SAID, daysSaid, timeSaid, addressList, foldsIntoEmail, matrixEmails } from './src/mail.js';
 import { note } from './header.js';
 import { appPages, appPageHref, readPart } from './app-settings.js';
@@ -205,7 +205,7 @@ class Email extends HTMLElement {
   }
   // every email as a row of the table, in the apps' order
   rows() {
-    return this.s.apps.flatMap((a) => [...(a.ok ? (a.state.emails || []) : []), ...(this.parts[a.app]?.emails || [])].map((e) => ({ ...e, app: a.app })));
+    return [...(this.s.umbrella?.emails || []).map((e) => ({ ...e, app: 'umbrella' })), ...this.s.apps.flatMap((a) => [...(a.ok ? (a.state.emails || []) : []), ...(this.parts[a.app]?.emails || [])].map((e) => ({ ...e, app: a.app })))];
   }
   value(r, k) {
     if (k === 'app') return r.app;
@@ -226,7 +226,7 @@ class Email extends HTMLElement {
   }
   draw() {
     this.innerHTML = `<div class="m-set__head"><h2 class="m-set__title">email</h2></div>
-<p class="m-set__lede">Every email the apps send, in one table. Press an app’s card to see only its emails. Open an email’s list to switch someone on or off; no one gets an app’s emails until they’ve had its invite.</p>
+<p class="m-set__lede">Every email the apps send, in one table. Press an app’s card to see only its emails. Open an email’s list to switch someone on or off; core, ecomm and spiff email no one until they’re invited.</p>
 <div class="m-mail__morning" data-morning>${this.morningHtml(this.timeHtml())}</div>
 <section class="m-tiles" data-tiles aria-label="Every app at a glance">${this.tilesHtml()}</section>
 <div class="m-set__scroll m-fit" data-mailbox>${this.boxHtml()}</div>
@@ -385,7 +385,9 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
     try {
       const r = await call('PUT', '/api/email', { app: 'umbrella', ...change });
       this.s.morning = { ...this.s.morning, ...r };
+      if (r.umbrella) this.s.umbrella = r.umbrella;   // the invite goes as the morning email's mode says
       this.redrawMorning();
+      this.redraw();
       if (said) note(said, { tone: 'ok' });
     } catch (e) { note(e.message, { tone: 'bad' }); this.redrawMorning(); }
   }
@@ -436,9 +438,10 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
   // an app's own email settings, through umbrella (PUT /api/email)
   async change(app, change, said, focus) {
     try {
-      const r = await call('PUT', '/api/email', { app, change });
+      // umbrella's own (the invite) is saved by umbrella itself; every other row by its app
+      const r = await call('PUT', '/api/email', app === 'umbrella' ? { app, emails: change.emails } : { app, change });
       const i = this.s.apps.findIndex((a) => a.app === app);
-      if (i >= 0) this.s.apps[i] = r;
+      if (app === 'umbrella') this.s.umbrella = r.umbrella; else if (i >= 0) this.s.apps[i] = r;
       if (said) note(said, { tone: 'ok' });
     } catch (e) { note(e.message, { tone: 'bad' }); }
     this.redraw(focus);
@@ -545,6 +548,7 @@ ${time}<span class="m-mail__mrow">${mode}${buttons}</span>`;
 }
 
 /* ---------- People: one list, a role per app ---------- */
+const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 class People extends HTMLElement {
   constructor() { super(); this.s = { people: [], requests: [], apps: [], roles: {}, canEdit: false, filter: {}, sort: { by: 'name', dir: 1 } }; }
   get app() { return this.getAttribute('app') || ''; }
@@ -646,6 +650,20 @@ class People extends HTMLElement {
     const mine = headerMe()?.email === p.email;
     return ` <button type="button" class="m-btn m-btn--quiet m-btn--sm" data-change-email${mine ? ' disabled title="Ask another Sales Ops owner to change your own address."' : ''}>Change email</button>`;
   }
+  // Their invitation (Dec 22), on their own page: umbrella sends one email for every app. p.invite is what umbrella says:
+  //   { at, waiting: { at, apps, first } | null, held }   at: when one last reached them; waiting: one that goes by itself
+  //   shortly (a few minutes after the last change); held: why the last one didn't go
+  inviteSaid(p) {
+    const v = p.invite || {};
+    if (v.waiting) return `${v.waiting.first ? 'Invite' : `Email about ${andList(v.waiting.apps)}`} goes at ${time(v.waiting.at, { zone: true })}`;
+    if (v.held) return `Invite not sent: ${v.held}`;
+    return v.at ? `Invited ${day(v.at)}` : 'No invite sent from here yet';
+  }
+  inviteHtml(p) {
+    if (!this.s.canEdit || !p.invite) return '';
+    const v = p.invite, none = !p.active ? 'They’re switched off.' : !this.s.apps.some((a) => p.roles[a] && !this.offIn(p, a)) ? 'Give them an app first.' : '';
+    return `<div class="m-detail__sub">${esc(this.inviteSaid(p))} <button type="button" class="m-btn m-btn--quiet m-btn--sm" data-invite="${esc(p.email)}"${none ? ` disabled title="${none}"` : ''}>${v.waiting ? 'Send now' : v.at ? 'Send again' : 'Send invite'}</button></div>`;
+  }
   emailDialogHtml(p) {
     return `<dialog class="m-dialog" data-email-dialog><form method="dialog" novalidate>
     <h2>Change email</h2>
@@ -663,7 +681,7 @@ class People extends HTMLElement {
     return `<div class="m-detail m-people__page">
     <button type="button" class="m-detail__back" data-people-back>People</button>
     <div class="m-who">${face(p, { size: 40 })}<div><div class="m-label">Person</div><h3 class="m-detail__title">${who}</h3>
-      <div class="m-detail__sub${this.lit === p.email ? ' m-just-added' : ''}">${esc(p.email)}${this.changeEmailHtml(p)} · ${p.seen_at ? `last in ${esc(ago(p.seen_at))}` : 'not in yet'}</div></div></div>
+      <div class="m-detail__sub${this.lit === p.email ? ' m-just-added' : ''}">${esc(p.email)}${this.changeEmailHtml(p)} · ${p.seen_at ? `last in ${esc(ago(p.seen_at))}` : 'not in yet'}</div>${this.inviteHtml(p)}</div></div>
     <div class="m-detail__fields">
       ${this.s.apps.map((a) => `<div class="m-field"><span class="m-label m-people__app">${mark(a, { size: 14, label: false })}${esc(a)}</span>${this.roleCell(p, a, { field: true })}</div>`).join('')}
       ${sw('data-owner', p.owner, 'Sales Ops: can change shared settings', 'is Sales Ops')}
@@ -702,7 +720,9 @@ class People extends HTMLElement {
       const { person } = await call('PUT', '/api/people', { email, ...change });
       this.s.people = this.s.people.map((p) => (p.email === email ? person : p));
       this.redrawRows();
-      if (say) note(say, { tone: 'ok', undo: undoTo ? () => this.save(email, undoTo(before), {}) : undefined });
+      // given an app: their email about it waits a few minutes, so say when it goes
+      const goes = person.invite?.waiting, had = before?.invite?.waiting?.apps || [];
+      if (say) note(goes?.apps.some((a) => !had.includes(a)) ? `${say} They’re emailed at ${time(goes.at)}.` : say, { tone: 'ok', undo: undoTo ? () => this.save(email, undoTo(before), {}) : undefined });
     } catch (e) { note(e.message, { tone: 'bad' }); this.redrawRows(); }
   }
   onChange(e) {
@@ -728,6 +748,18 @@ class People extends HTMLElement {
       const [email, app] = t.dataset.appOn.split('|'), p = find(email);
       const off = { ...(p.off || {}), [app]: !this.offIn(p, app) };
       this.save(p.email, { off }, { say: `${p.name || p.email} is ${off[app] ? 'off' : 'on'} for ${app}.`, undoTo: (b) => ({ off: b.off || {} }) });
+      return;
+    }
+    if (t.dataset.invite) {
+      const p = find(t.dataset.invite);
+      t.disabled = true;
+      try {
+        const { person, sent } = await call('POST', '/api/people/invite', { email: p.email });
+        S.people = S.people.map((x) => (x.email === p.email ? person : x));
+        note(sent ? `${p.name || p.email} was sent the email.` : `Not sent: ${person.invite?.held || 'nothing to send.'}`, { tone: sent ? 'ok' : 'bad' });
+      } catch (x) { note(x.message, { tone: 'bad' }); }
+      this.draw();
+      this.querySelector('[data-invite]')?.focus({ preventScroll: true });
       return;
     }
     if (t.dataset.active) { const p = find(t.dataset.active); this.save(p.email, { active: !p.active }, { say: `${p.name || p.email} ${p.active ? 'is switched off' : 'can sign in again'}.`, undoTo: (b) => ({ active: b.active }) }); return; }
@@ -778,7 +810,8 @@ class People extends HTMLElement {
         this.lit = person.email; this.open = null; this.draw();   // back to the list, where the new row lights up
         setTimeout(() => { this.lit = null; }, 2000);
         requestAnimationFrame(() => this.querySelector('.m-just-added')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
-        note(`${person.name || person.email} added.`, { tone: 'ok' });
+        const v = person.invite;
+        note(`${person.name || person.email} added.${v?.at ? ' Invite sent.' : v?.held ? ` Invite not sent: ${v.held}` : ''}`, { tone: 'ok' });
       } catch (x) { err.textContent = x.message; err.hidden = false; this.querySelector('#mp-email').setAttribute('aria-invalid', 'true'); }
     }
   }

@@ -6,6 +6,8 @@
 //   People: the app's people follow umbrella's list, read at most once a minute: someone with the app in umbrella is
 //     active there with umbrella's role (added if they're new); someone without it is switched off. What is the app's
 //     own on a person stays as it is.
+//   Invites: umbrella sends the one invitation (Dec 22). An app whose emails wait for an invite (core, ecomm) passes
+//     invites: true, and someone umbrella has invited to it is marked invited there (app_users.invited_at, where it is empty).
 //   First run: before it ever follows umbrella, the app sends umbrella everyone active in it with their role, once, so
 //     nobody is lost when umbrella starts deciding.
 //   Kept in step on every check but not waited for: the cookie carries the role, so only someone not in the app yet, or
@@ -24,15 +26,18 @@ const KEEP_MS = 60_000;
  *   readRows: (db: any, fresh?: boolean) => Promise<{ id: string, email: string, name: string, role: string, active: boolean }[]>,
  *   insertStep: (u: { email: string, name: string, role: string }, when: Date) => { sql: string, params: unknown[] },
  *   renamed?: (r: { id: string, from: string, to: string, when: Date }) => { sql: string, params: unknown[] }[],
- *   now?: () => number, log?: Pick<Console, 'log' | 'error'> }} c
+ *   invites?: boolean, now?: () => number, log?: Pick<Console, 'log' | 'error'> }} c
  *
  * A person whose address was changed in umbrella arrives with was: [their old addresses, newest first]. If the app has
  * a row for one of those (and no row yet for the new address), that row is renamed: same id, so everything the app
  * keeps under it stays. renamed({ id, from, to, when }) may add the app's own steps for what it keeps by address (run
  * in the same batch). If the app already has a row for both addresses (it saw the new one before this), nothing is
  * renamed and the note is logged: the two rows are left for someone to merge.
+ *
+ * invites: true needs readRows to give invited_at. An invite the app already has a date for is never changed, and nobody's
+ * is taken away: umbrella not saying is not a no. insertStep gets the person's `invited` too, for a row that starts with it.
  */
-export function peopleSync({ options: o, roles, readRows, insertStep, renamed, now = Date.now, log = console }) {
+export function peopleSync({ options: o, roles, readRows, insertStep, renamed, invites = false, now = Date.now, log = console }) {
   let imported = false;
   let at = -Infinity;
   let running = null;
@@ -63,6 +68,8 @@ export function peopleSync({ options: o, roles, readRows, insertStep, renamed, n
         steps.push(insertStep(u, when));
       } else if (!r) steps.push(insertStep(u, when));
       else if (r.role !== u.role || !r.active) steps.push({ sql: 'UPDATE app_users SET role = ?, active = TRUE, updated_at = ? WHERE id = ?', params: [u.role, when, r.id] });
+      const at = invites && r && !r.invited_at && u.invited ? new Date(u.invited) : null;
+      if (at && !Number.isNaN(at.getTime())) steps.push({ sql: 'UPDATE app_users SET invited_at = ?, updated_at = ? WHERE id = ?', params: [at, when, r.id] });
     }
     for (const r of rows) if (r.active && !has.has(r.email.toLowerCase()) && !moved.has(r.id)) steps.push({ sql: 'UPDATE app_users SET active = FALSE, updated_at = ? WHERE id = ?', params: [when, r.id] });
     if (steps.length) {
@@ -88,10 +95,10 @@ export function peopleSync({ options: o, roles, readRows, insertStep, renamed, n
  * @param {{ options: { url: string, secret: string, app: string }, roles: readonly string[],
  *   readRows: (db: any, fresh?: boolean) => Promise<any[]>, insertStep: (u: any, when: Date) => { sql: string, params: unknown[] },
  *   renamed?: (r: { id: string, from: string, to: string, when: Date }) => { sql: string, params: unknown[] }[],
- *   publicPerson: (row: any) => any, error: (message: string, status: number, code: string) => Error, now?: () => number }} c
+ *   invites?: boolean, publicPerson: (row: any) => any, error: (message: string, status: number, code: string) => Error, now?: () => number }} c
  */
-export function umbrellaIdentity({ options: o, roles, readRows, insertStep, renamed, publicPerson, error, now = Date.now }) {
-  const sync = peopleSync({ options: o, roles, readRows, insertStep, renamed, now });
+export function umbrellaIdentity({ options: o, roles, readRows, insertStep, renamed, invites = false, publicPerson, error, now = Date.now }) {
+  const sync = peopleSync({ options: o, roles, readRows, insertStep, renamed, invites, now });
   const ids = new Map();   // address -> id, for what reads the cookie alone
   const app = o.app;
   return {
