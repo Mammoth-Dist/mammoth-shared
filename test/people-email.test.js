@@ -28,3 +28,12 @@ test('Change email: the popup is Add person\'s shape, and the answer lights the 
   assert.match(save, /err\.textContent = x\.message; err\.hidden = false;/, 'an error shows inline, as Add person does');
   assert.match(people, /class="m-detail__sub\$\{this\.lit === p\.email \? ' m-just-added' : ''\}"/, 'm-just-added on the address line');
 });
+
+test('People opens on the person its person attribute names (umbrella\'s /settings?person=), and says so when they are not on the list', () => {
+  const src = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const body = src.match(/const at = \(this\.getAttribute\('person'\)[\s\S]*?\n(?= {4}this\.addEventListener\('change')/)[0];
+  const run = (person) => { const did = []; new Function('note', body).call({ getAttribute: () => person, s: { people: [{ email: 'maya@mammoth.org' }] }, openPerson: (e) => did.push(`open ${e}`) }, (t) => did.push(t)); return did; };
+  assert.deepEqual(run('Maya@mammoth.org'), ['open maya@mammoth.org']);
+  assert.deepEqual(run('gone@mammoth.org'), ['gone@mammoth.org isn\u2019t on the list.']);
+  assert.deepEqual(run(null), []);
+});

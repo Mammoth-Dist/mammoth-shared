@@ -566,6 +566,9 @@ class People extends HTMLElement {
     // this app's column first
     if (this.app && this.s.apps.includes(this.app)) this.s.apps = [this.app, ...this.s.apps.filter((a) => a !== this.app)];
     this.draw();
+    // opened on one person: a search result, or the bell line of someone asking for access (umbrella's /settings?person=)
+    const at = (this.getAttribute('person') || '').trim().toLowerCase();
+    if (at && this.s.people.some((p) => p.email === at)) this.openPerson(at); else if (at) note(`${at} isn\u2019t on the list.`, { tone: 'bad' });
     this.addEventListener('change', (e) => this.onChange(e));
     this.addEventListener('click', (e) => this.onClick(e));
     // Escape on a person's page goes back to the list (not while the Add person popup is open: that closes itself)
@@ -691,6 +694,12 @@ class People extends HTMLElement {
       ${sw('data-active', p.active, 'Can sign in', 'can sign in')}
     </div></div>`;
   }
+  openPerson(email) {
+    this.open = email; this.draw();
+    const pg = this.querySelector('.m-people__page');
+    pg?.scrollIntoView({ block: 'nearest' });
+    pg?.querySelector('[data-people-back]')?.focus({ preventScroll: true });
+  }
   // back to the list, at the person's row
   closePerson() {
     const at = this.open; this.open = null; this.draw();
@@ -743,7 +752,7 @@ class People extends HTMLElement {
     const S = this.s, find = (email) => S.people.find((x) => x.email === email);
     if (t.dataset.colmenu) { this.openMenu(t); return; }
     if (t.dataset.sort) { S.sort = { by: t.dataset.sort, dir: S.sort.by === t.dataset.sort ? -S.sort.dir : 1 }; this.redrawRows(); return; }
-    if (t.dataset.openPerson) { this.open = t.dataset.openPerson; this.draw(); const pg = this.querySelector('.m-people__page'); pg?.scrollIntoView({ block: 'nearest' }); pg?.querySelector('[data-people-back]')?.focus({ preventScroll: true }); return; }
+    if (t.dataset.openPerson) { this.openPerson(t.dataset.openPerson); return; }
     if (t.hasAttribute('data-people-back')) { this.closePerson(); return; }
     if (!S.canEdit) return;
     if (t.dataset.owner) { const p = find(t.dataset.owner); this.save(p.email, { owner: !p.owner }, { say: `${p.name || p.email} ${p.owner ? 'is no longer Sales Ops' : 'is Sales Ops'}.`, undoTo: (b) => ({ owner: b.owner }) }); return; }
