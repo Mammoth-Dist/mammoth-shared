@@ -6,6 +6,7 @@
 //   data-pin="goal-card"      a spot to light on this page (pin; the same attribute the comment pins use)
 //   a comment button (comments.js) inside it, or on it, is "Add a comment" on that record; with none, the record it is marked as is
 //   offered where umbrella says this person may see it (asked as the menu opens, comments.js may()), under the name the row reads as
+//   data-m-href="/settings/?person=a@b.c"  the spot's own address, where the page's link words can't say it
 //   data-m-record="promotion:12"  the comments' own word for the record, where it isn't the link's (or "none"); data-m-label its name
 // Copy link is the link grabber's own (src/share.js: the address the page's bindShare gives that spot, the same honest copy and toast).
 // Everywhere else the browser's menu stays: on a text field, a link inside the record, selected text, an element marked
@@ -16,7 +17,7 @@ import { recordOf } from './src/comments.js';
 import { resolveTarget, marksOf, recordMark, realLink, menuItems, menuHead, menuKey, typeahead, opensMenu, placeMenu, moved, LONG_PRESS } from './src/context-menu.js';
 
 // a spot's own comment button is the first one whose nearest row or card is the spot itself
-const BOUNDARY = 'tr, li, [role="row"], [role="listitem"], .m-card, .m-rail__row, article, [data-rec], [data-open], [data-pin], [data-m-record], [data-m-ctx]';
+const BOUNDARY = 'tr, li, [role="row"], [role="listitem"], .m-card, .m-rail__row, article, [data-rec], [data-open], [data-pin], [data-m-href], [data-m-record], [data-m-ctx]';
 const MARKED = '[data-rec], [data-open], [data-m-record]';
 const FIELD = 'input, textarea, select, video, audio, [contenteditable]:not([contenteditable="false"])';
 
@@ -37,7 +38,7 @@ function spotOf(start) {
   for (let n = start; n && n !== document.documentElement; n = n.parentElement) {
     const marks = marksOf((a) => n.getAttribute(a));
     const record = recordMark((a) => n.getAttribute(a));
-    const marked = !!(marks.rec || marks.open || marks.pin || record);
+    const marked = !!(marks.rec || marks.open || marks.pin || marks.href || record);
     chain.push({
       el: n, ...marks, record,
       native: n.hasAttribute('data-native-menu'),
@@ -62,7 +63,7 @@ function nameOf(el) {
 }
 // "Add a comment" on a marked record that has no comment button showing: the record itself, where umbrella says this person may see it
 function offerComment(spot) {
-  if (spot.record) spot.name = nameOf(spot.el);
+  if (spot.record || spot.href) spot.name = nameOf(spot.el);
   if (!spot.record || (spot.comment && !spot.comment.hidden) || !canComment() || !window.mammoth.comments.may) return spot;
   const app = header()?.getAttribute('app') || '', own = spot.comment;   // a hidden button names the record best: it is the app's own
   const rec = recordOf(own ? { ...own } : { app, ...spot.record, label: spot.name, pin: spot.rec || spot.open ? null : spot.pin });
@@ -102,7 +103,7 @@ async function pick(key, spot) {
   if (key === 'comment' && spot.comment) {
     const c = spot.comment;
     // the thread keeps the record's own address (Copy link's), not the page it was made from; a spot on the page keeps the page's
-    const href = spot.rec || spot.open ? (await shareAddress(header(), { target: spot })).url : null;
+    const href = spot.rec || spot.open || spot.href ? (await shareAddress(header(), { target: spot })).url : null;
     window.mammoth?.comments?.open({ app: c.app, kind: c.kind, id: c.id, label: c.label, pin: c.pin ?? (spot.pin || undefined), href: href || undefined, from: spot.el, compose: true });
   }
 }

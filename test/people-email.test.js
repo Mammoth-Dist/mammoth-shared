@@ -37,3 +37,11 @@ test('People opens on the person its person attribute names (umbrella\'s /settin
   assert.deepEqual(run('gone@mammoth.org'), ['gone@mammoth.org isn\u2019t on the list.']);
   assert.deepEqual(run(null), []);
 });
+
+test('a person\u2019s row and page carry the address that opens them, for the right-click menu', () => {
+  const src = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
+  assert.equal(src.split('data-m-href="${esc(personHref(p))}"').length - 1, 2);
+  assert.match(src, /personHref\(p\)\)\}"\$\{this\.s\.canEdit \? '' : ' tabindex="0"'\}>/, 'no button in the row for someone who only reads: the row takes the focus, for Shift+F10');
+  const personHref = new Function('UMBRELLA', `${src.match(/const personHref = .*/)[0].replace(/\/\/ .*/, '')} return personHref;`)('');
+  assert.equal(personHref({ email: 'maya+x@mammoth.org' }), '/settings/?person=maya%2Bx%40mammoth.org');
+});

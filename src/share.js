@@ -303,10 +303,14 @@ export async function shareLink(bar, { note, win, doc, nav, target } = {}) {
 /**
  * The address the link icon would copy, and what the page said about it ({ url (null when it could not be made safe), said }), without
  * copying: the context menu's Open in new tab uses it too. target { rec, open, pin } asks for one spot on the page instead of the
- * page's view (viewForTarget): the page is still asked, so its words (said) and tables are the same.
+ * page's view (viewForTarget): the page is still asked, so its words (said) and tables are the same. target.href is a spot that says its
+ * own address (data-m-href, which may be in another of our apps): that, cleaned, and the page is not asked.
  */
 export async function shareAddress(bar, { win, doc, target } = {}) {
   win = win ?? window; doc = doc ?? win.document;
+  if (target?.href) {
+    try { return { url: cleanShare(new URL(target.href, win.location.href)), said: '' }; } catch { return { url: null, said: '' }; }
+  }
   const detail = { view: null, url: '', said: '', plain: undefined, wait: [], target: target || null, composed: false };
   try {
     const Ev = win.CustomEvent || CustomEvent;

@@ -338,6 +338,7 @@ export function threadItem(t) {
   const live = standing(t), last = live[live.length - 1];
   return {
     id: String(t.id), name: t.label || `${t.kind} ${t.record}`, group: t.app, done: !isOpen(t),
+    href: t.link || '',   // the thread in its own app: Copy link opens it for anyone who may see the record, not only those in the thread
     detail: last ? `${nameOf(last.author)}: ${squash(last.body, 90)}` : '',
     tag: t.named && isOpen(t) ? { text: 'names you', tone: 'navy' } : null,
     keys: [t.kind, t.record, t.app, ...live.map((c) => `${nameOf(c.author)} ${c.body}`)].join(' '),

@@ -16,7 +16,7 @@ The app draws the shell, the kit fills the aside:
 import { railMount } from 'https://umbrella.woolyai.org/kit/v1/rail.js';   // or '@mammoth/shared/rail-ui' in a build
 const rail = railMount(document.querySelector('.m-rail'), {
   app: 'survey', title: 'stores', noun: ['store', 'stores'],
-  items: [{ id: '1001', name: 'Green Leaf', detail: 'Ventura, 3 of 8 answered', tag: 'C4', done: false, rec: 'store:C1001' }],   // rec (optional) is the row's data-rec: the right-click menu's Copy link (docs/context-menu.md)
+  items: [{ id: '1001', name: 'Green Leaf', detail: 'Ventura, 3 of 8 answered', tag: 'C4', done: false, rec: 'store:C1001' }],   // rec (optional) is the row's data-rec: the right-click menu's Copy link (docs/context-menu.md); href (optional) is an address of its own instead
   current: '1001', onOpen: (item) => go(item.id),
 });
 rail.set({ items, current });   // after the data changed: the search, the scroll and the focus stay

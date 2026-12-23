@@ -6,7 +6,7 @@ import {
   nameable, pickAt, pickMatches, pickApply, namedIn, wordsHtml, boxHtml, pickHtml, footHtml, commentHtml, threadHtml, listHtml, headHtml, viewAsHtml,
   THREAD_COLUMNS, DEFAULT_FILTERS, columnValues, applyFilters, filtersOn, threadItem, byChange, standing, LIMITS,
 } from '../src/comments.js';
-import { railItem } from '../src/rail.js';
+import { railItem, rowHtml } from '../src/rail.js';
 
 const css = readFileSync(new URL('../public/kit.css', import.meta.url), 'utf8');
 const NOW = new Date('2026-12-16T22:00:00Z');
@@ -276,7 +276,7 @@ test('my threads: the filters are the table menus\' ({ keep }); it opens on the 
 
 test('my threads: a thread is a row of the rail: its record, the last word, a tag, a check, grouped by app', () => {
   const row = threadItem(T[0]);
-  assert.deepEqual(row, { id: '1', name: 'Green Leaf', group: 'core', done: false, detail: 'Maya: Lapsed? <b>check</b>', tag: { text: 'names you', tone: 'navy' }, keys: row.keys });
+  assert.deepEqual(row, { id: '1', name: 'Green Leaf', group: 'core', done: false, detail: 'Maya: Lapsed? <b>check</b>', tag: { text: 'names you', tone: 'navy' }, href: T[0].link, keys: row.keys });
   assert.match(row.keys, /store C010447 core/);
   assert.equal(threadItem(T[1]).done, true);
   assert.equal(threadItem(T[1]).tag, null, 'resolved: no tag');
@@ -333,4 +333,11 @@ test('arrivingThread: the thread an address opens; build\'s old numbers (#at=...
   assert.equal(arrivingThread('https://build.woolyai.org/#rec=item:5&c=12', 'build'), '12');
   assert.equal(arrivingThread('https://build.woolyai.org/#at=items&sel=item:5&c=7', 'build'), null);
   assert.equal(arrivingThread('https://core.woolyai.org/#team', 'core'), null);
+});
+
+test('My threads: a row carries its thread\u2019s own link, for the right-click menu', () => {
+  const t = { id: 12, app: 'core', kind: 'store', record: 'C1', label: 'Green Leaf', link: 'https://core.woolyai.org/#rec=store:C1&c=12', comments: [] };
+  assert.equal(threadItem(t).href, t.link);
+  assert.match(rowHtml(railItem(threadItem(t))), /data-m-href="https:\/\/core\.woolyai\.org\/#rec=store:C1&amp;c=12"/);
+  assert.doesNotMatch(rowHtml({ id: '1', name: 'x' }), /data-m-href/);
 });

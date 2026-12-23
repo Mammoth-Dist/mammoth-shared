@@ -48,6 +48,7 @@ const UMBRELLA = new URL('../../', KIT).href.replace(/\/$/, '');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const umb = () => `<span class="m-set__shared" title="Shared by every app">${mark('umbrella', { size: 12, label: false })}</span>`;
 
+const personHref = (p) => `${UMBRELLA}/settings/?person=${encodeURIComponent(p.email)}`;   // opens their page in People: the right-click menu's Copy link
 async function call(method, path, body) {
   const r = await fetch(`${UMBRELLA}${path}`, { method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
@@ -599,7 +600,7 @@ class People extends HTMLElement {
   rows() {
     const xs = this.filtered(), dis = this.s.canEdit ? '' : ' disabled';
     if (!xs.length) return `<tr><td colspan="${this.s.apps.length + 4}"><div class="m-empty"><div class="m-empty__title">No one matches</div>Clear a filter to see everyone.</div></td></tr>`;
-    return xs.map((p) => `<tr class="${p.active ? '' : 'off'}${this.lit && p.email === this.lit ? ' m-just-added' : ''}">
+    return xs.map((p) => `<tr class="${p.active ? '' : 'off'}${this.lit && p.email === this.lit ? ' m-just-added' : ''}" data-m-href="${esc(personHref(p))}"${this.s.canEdit ? '' : ' tabindex="0"'}>
     <td class="who"><div class="m-who">${face(p, { size: 28 })}<div><b class="m-people__name">${esc(p.name || p.email)}</b><button type="button" class="m-rowlink m-people__open" data-open-person="${esc(p.email)}">${esc(p.name || p.email)}</button><span>${esc(p.email).replace('@', '@<wbr>')}</span></div></div></td>
     ${this.s.apps.map((a) => `<td class="m-people__more" data-app="${a}">${this.roleCell(p, a)}</td>`).join('')}
     <td class="m-people__more" data-label="Owner"><button class="m-switch" role="switch" aria-checked="${!!p.owner}" data-owner="${esc(p.email)}" aria-label="${esc(p.name || p.email)} is Sales Ops"${dis}></button></td>
@@ -684,7 +685,7 @@ class People extends HTMLElement {
   personHtml(p) {
     const dis = this.s.canEdit ? '' : ' disabled', who = esc(p.name || p.email);
     const sw = (attr, on, label, said) => `<label class="m-people__switch"><button type="button" class="m-switch" role="switch" aria-checked="${!!on}" ${attr}="${esc(p.email)}" aria-label="${who} ${said}"${dis}></button>${label}</label>`;
-    return `<div class="m-detail m-people__page">
+    return `<div class="m-detail m-people__page" data-m-href="${esc(personHref(p))}">
     <button type="button" class="m-detail__back" data-people-back>People</button>
     <div class="m-who">${face(p, { size: 40 })}<div><div class="m-label">Person</div><h3 class="m-detail__title">${who}</h3>
       <div class="m-detail__sub${this.lit === p.email ? ' m-just-added' : ''}">${esc(p.email)}${this.changeEmailHtml(p)} · ${p.seen_at ? `last in ${esc(ago(p.seen_at))}` : 'not in yet'}</div>${this.inviteHtml(p)}</div></div>

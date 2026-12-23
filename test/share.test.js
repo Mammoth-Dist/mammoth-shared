@@ -438,3 +438,15 @@ test('bindShare: a link\'s thread is handed to the comments before the address i
   bindShare({ apply() {} }, fakeDoc(fakeBar()), win3);
   assert.equal(win3.mammoth.thread, undefined);
 });
+
+test('a spot with its own address is copied as that address, cleaned, without asking the page; nothing but a web address is', async () => {
+  let asked = 0;
+  const win = { location: { href: 'https://umbrella.woolyai.org/threads#c=4', origin: 'https://umbrella.woolyai.org' }, CustomEvent };
+  const bar = { dispatchEvent: () => { asked += 1; } }, doc = {};
+  const of = async (href) => (await shareAddress(bar, { win, doc, target: { href } })).url;
+  assert.equal(await of('/settings/?person=maya%40mammoth.org'), 'https://umbrella.woolyai.org/settings/?person=maya%40mammoth.org');
+  assert.equal(await of('https://core.woolyai.org/#rec=store:C1&c=12&as=u-maya'), 'https://core.woolyai.org/#rec=store:C1&c=12', 'a thread\u2019s own link, in its app; never who is looking');
+  assert.equal(await of('javascript:alert(1)'), null);
+  assert.equal(await of('http://evil.example/x'), null);
+  assert.equal(asked, 0);
+});

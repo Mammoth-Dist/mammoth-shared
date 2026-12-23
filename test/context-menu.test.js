@@ -5,10 +5,10 @@ import { LONG_PRESS, MOVE_SLOP, marksOf, recordMark, realLink, resolveTarget, ha
 
 const btn = (o = {}) => ({ app: 'core', kind: 'store', id: 'C1', label: 'Green Leaf', pin: null, hidden: false, ...o });
 
-test('marksOf: the three words an element carries about itself, cut to the link grabber\'s caps', () => {
+test('marksOf: the words an element carries about itself, cut to the link grabber\'s caps', () => {
   const m = marksOf((a) => ({ 'data-rec': ' store:C010447 ', 'data-open': 'so:SO123', 'data-pin': 'goal-card' })[a]);
-  assert.deepEqual(m, { rec: 'store:C010447', open: 'so:SO123', pin: 'goal-card' });
-  assert.deepEqual(marksOf(() => null), { rec: '', open: '', pin: '' });
+  assert.deepEqual(m, { rec: 'store:C010447', open: 'so:SO123', pin: 'goal-card', href: '' });
+  assert.deepEqual(marksOf(() => null), { rec: '', open: '', pin: '', href: '' });
   assert.equal(marksOf(() => 'x'.repeat(500)).pin.length, 120);
 });
 
@@ -182,4 +182,14 @@ test('menuItems and menuHead: Add a comment waits in its place while umbrella is
   const t = { el: 'row', rec: 'store:C1', open: '', pin: '', name: 'Green Leaf', comment: { ...btn(), waiting: true } };
   assert.deepEqual(menuItems(t, { comments: true }).map((i) => [i.key, !!i.waiting]), [['copy', false], ['comment', true], ['open', false]]);
   assert.equal(menuHead({ ...t, comment: null }), 'Green Leaf');
+});
+
+test('a spot that says its own address (data-m-href) gets Copy link and Open in new tab, and no comment unless it is a record', () => {
+  const get = (o) => (a) => o[a] ?? null;
+  assert.equal(marksOf(get({ 'data-m-href': '/settings/?person=a%40b.c' })).href, '/settings/?person=a%40b.c');
+  assert.equal(marksOf(get({})).href, '');
+  const t = resolveTarget([{ rec: '', open: '', pin: '' }, { el: 'row', ...marksOf(get({ 'data-m-href': '/settings/?person=a%40b.c' })) }]);
+  assert.equal(t.href, '/settings/?person=a%40b.c');
+  assert.deepEqual(menuItems(t, { comments: true }).map((i) => i.key), ['copy', 'open']);
+  assert.equal(resolveTarget([{ link: true }, { el: 'row', href: '/x' }]), null, 'a real link inside keeps the browser\u2019s menu');
 });

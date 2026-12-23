@@ -10,9 +10,12 @@ export const MOVE_SLOP = 10;
 
 const clean = (v, n) => { const s = String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim(); return s ? s.slice(0, n) : ''; };
 
-/** The words an element carries about itself: data-rec (kind:key), data-open (kind:key) and data-pin (text). Cut to the link grabber's caps. */
+/**
+ * The words an element carries about itself: data-rec (kind:key), data-open (kind:key) and data-pin (text), cut to the link grabber's caps,
+ * and data-m-href, the spot's own whole address where it has one the page's link words can't say (a person in Settings, a thread in its app).
+ */
 export function marksOf(get) {
-  return { rec: clean(get('data-rec'), 160), open: clean(get('data-open'), 160), pin: clean(get('data-pin'), 120) };
+  return { rec: clean(get('data-rec'), 160), open: clean(get('data-open'), 160), pin: clean(get('data-pin'), 120), href: clean(get('data-m-href'), 4000) };
 }
 
 /**
@@ -30,9 +33,9 @@ export const realLink = (href) => href !== null && href !== undefined && !/^\s*(
 
 /**
  * What a right-click is on. chain: the clicked element and every ancestor, innermost first, each
- *   { el?, rec, open, pin, native (data-native-menu), field (a text field or media: its own menu), link (an a[href]),
+ *   { el?, rec, open, pin, href, native (data-native-menu), field (a text field or media: its own menu), link (an a[href]),
  *     record: { kind, id } | null (recordMark), comment: { app, kind, id, label, pin, hidden } | null (the comment button it is, or owns) }.
- * The first element that is a record (it carries rec, open, pin or data-m-record, or owns a comment button) is the spot. The browser's own menu
+ * The first element that is a record (it carries rec, open, pin, data-m-href or data-m-record, or owns a comment button) is the spot. The browser's own menu
  * stays (null) for: a spot marked data-native-menu, a text field, and a link inside the record (a link has menu needs of its own).
  */
 export function resolveTarget(chain) {
@@ -40,21 +43,21 @@ export function resolveTarget(chain) {
   for (const n of chain || []) {
     if (!n) continue;
     if (n.native || n.field) return null;
-    const marked = !!(n.rec || n.open || n.pin || n.record);
+    const marked = !!(n.rec || n.open || n.pin || n.href || n.record);
     if (n.link && !marked) { sawLink = true; continue; }
     if (marked || n.comment) {
       if (sawLink) return null;
       const comment = n.comment || null;
       // a comment's own pin is a spot too, so a card whose button names one can be linked
       const pin = n.pin || (comment && typeof comment.pin === 'string' ? clean(comment.pin, 120) : '');
-      return { el: n.el ?? null, rec: n.rec || '', open: n.open || '', pin, record: n.record || null, comment };
+      return { el: n.el ?? null, rec: n.rec || '', open: n.open || '', pin, href: n.href || '', record: n.record || null, comment };
     }
   }
   return null;
 }
 
-/** Whether the spot has an address the link grabber can write: a record, something that opens, or a spot to light. */
-export const hasAddress = (t) => !!(t && (t.rec || t.open || t.pin));
+/** Whether the spot has an address: one the link grabber can write (a record, something that opens, a spot to light) or its own. */
+export const hasAddress = (t) => !!(t && (t.rec || t.open || t.pin || t.href));
 
 /**
  * The items this spot gets, in the order shown. `comments`: the page has the kit's comments and the person may write (not
