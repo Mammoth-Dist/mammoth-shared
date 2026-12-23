@@ -107,7 +107,7 @@ button:hover .tip, button:focus-visible .tip { opacity: 1; translate: none; }
 .menu[hidden] { display: none; }
 @keyframes mPop { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: none; } }
 .menu:not([hidden]) { animation: mPop var(--m-dur-fast) var(--m-ease) backwards; }   /* a menu pops in; closing is instant (kit.css .m-pop) */
-.menu .row { display: flex; align-items: center; justify-content: flex-start; gap: .625rem; width: 100%; padding: .625rem .875rem; border-top: 1px solid var(--m-line); font-size: .8125rem; }
+.menu .row { box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: .625rem; width: 100%; padding: .625rem .875rem; border-top: 1px solid var(--m-line); font-size: .8125rem; }
 .menu .row:first-child { border-top: 0; }
 .menu .row:hover { background: var(--m-sunken); }
 .menu .row.off { opacity: .5; }

@@ -20,3 +20,8 @@ test('the search results, in the header\'s shadow root, have the bar too; a colu
   assert.match(read('header.js'), /\.box \.res::-webkit-scrollbar-button \{ display: none;/);
   assert.match(read('colmenu.js'), /class="m-colmenu__list m-scrollbar"/);
 });
+test('a full-width row in the header keeps its padding inside its width: button { all: unset } undoes box-sizing, and the open account menu made the page scroll sideways (Dec 22)', () => {
+  const rows = read('header.js').split('\n').filter((l) => /^\.[^{]*\{/.test(l) && /[ ;{]width: 100%/.test(l) && /padding: (?!0;)/.test(l));
+  assert.ok(rows.some((l) => l.startsWith('.menu .row {')), 'the menu\'s rows are looked at');
+  for (const l of rows) assert.match(l, /box-sizing: border-box/, l.slice(0, 40));
+});
