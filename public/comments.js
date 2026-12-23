@@ -22,7 +22,7 @@ import { colButton, openColMenu } from './colmenu.js';
 import { railMount } from './rail.js';
 import { isOn } from './src/table.js';
 import {
-  LIMITS, recordOf, recordKey, buttonSaid, buttonTip, buttonClass, buttonInner, buttonHtml, threadIdIn, spotPlan, pinKey, pinSelector,
+  LIMITS, recordOf, recordKey, buttonSaid, buttonTip, buttonClass, buttonInner, buttonHtml, threadIdIn, arrivingThread, maySee, spotPlan, pinKey, pinSelector,
   nameable, pickAt, pickMatches, pickApply, namedIn, boxHtml, pickHtml, footHtml, listHtml, headHtml, viewAsHtml, standing, isOpen,
   THREAD_COLUMNS, DEFAULT_FILTERS, columnValues, applyFilters, filtersOn, threadItem, byChange, esc,
 } from './src/comments.js';
@@ -152,6 +152,9 @@ export function commentButton(el, o) {
   const h = wire(b);
   return { button: b, record: r, update: (c) => apply(h, c), refresh: () => ask(h), destroy: () => { wired.delete(b); if (el !== b) b.remove(); } };
 }
+// The right-click menu on a marked record with no button of its own (public/context-menu.js): may this person comment on it? `ask` has
+// umbrella put it to the app even for Sales Ops, who see everything: the app also knows which kinds and ids are records at all.
+const may = maySee({ ask: async (q) => Object.keys((await call('POST', '/api/comments/counts', { ...q, ask: true })).counts || {}) });
 // a press on any comment button opens the drawer, whoever drew it
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-m-comment]');
@@ -213,7 +216,7 @@ const DRAFTS = new Map();   // what was typed and not sent, by record, kept whil
 const draftsFor = (k) => DRAFTS.get(k) || DRAFTS.set(k, {}).get(k);
 
 /**
- * cfg: { rec: { app, kind, id }, label, pin, focus (a thread to show), chrome (draws its head and close), single (a thread
+ * cfg: { rec: { app, kind, id }, label, pin, href (the address a new thread keeps; the page's when there is none), focus (a thread to show), chrome (draws its head and close), single (a thread
  * to show alone: no new-thread box), onClose, onThread(thread) }.
  */
 function makePane(host, cfg) {
@@ -333,7 +336,7 @@ function makePane(host, cfg) {
     const d = draft(key);
     if (!d.body.trim() || s.busy) return;
     const mentions = namedIn(d, list), i = key.indexOf(':'), kind = key.slice(0, i), id = key.slice(i + 1);
-    if (kind === 'new') write('', { app: rec.app, kind: rec.kind, id: rec.id, label: label(), pin: cfg.pin ?? undefined, href: location.href, body: d.body, mentions }, key);
+    if (kind === 'new') write('', { app: rec.app, kind: rec.kind, id: rec.id, label: label(), pin: cfg.pin ?? undefined, href: cfg.href || location.href, body: d.body, mentions }, key);
     else if (kind === 'reply') write('/reply', { thread: id, body: d.body, mentions }, key);
     else if (kind === 'edit') write('/edit', { comment: id, body: d.body, mentions }, key);
   }
@@ -451,8 +454,8 @@ function makePane(host, cfg) {
 /* ---------- the drawer ---------- */
 let drawer = null;
 /**
- * The kit's drawer on a record's threads. o: { app, kind, id, label, pin? (the spot a new thread is pinned to), focus? (a thread
- * to bring into view), from? (what to give the focus back to), compose? (start in the new-thread box, as the context menu's "Add a
+ * The kit's drawer on a record's threads. o: { app, kind, id, label, pin? (the spot a new thread is pinned to), href? (the record's
+ * own address, which a new thread keeps; the page's when left out), focus? (a thread to bring into view), from? (what to give the focus back to), compose? (start in the new-thread box, as the context menu's "Add a
  * comment" does), viewAs? }. Returns { el, close() }.
  */
 export function openThreads(o = {}) {
@@ -465,7 +468,7 @@ export function openThreads(o = {}) {
   dlg.setAttribute('aria-labelledby', 'm-cmt-title');
   document.body.append(dlg);
   const opener = o.from || document.activeElement;
-  const pane = makePane(dlg, { rec, label: rec.label, pin: o.pin ?? rec.pin, focus: o.focus, compose: !!o.compose, chrome: true, onClose: () => dlg.close() });
+  const pane = makePane(dlg, { rec, label: rec.label, pin: o.pin ?? rec.pin, href: o.href, focus: o.focus, compose: !!o.compose, chrome: true, onClose: () => dlg.close() });
   const api = { el: dlg, thread: o.focus ? String(o.focus) : null, close: () => dlg.close() };
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // the dimmed page beside it
   dlg.addEventListener('close', () => { pane.destroy(); dlg.remove(); if (drawer === api) drawer = null; if (opener?.isConnected) opener.focus?.({ preventScroll: true }); });
@@ -474,9 +477,18 @@ export function openThreads(o = {}) {
   return api;
 }
 // the page has the kit's comments: the context menu (public/context-menu.js) opens the drawer from here, and hides "Add a comment" while the page is read only
-window.mammoth = Object.assign(window.mammoth || {}, { comments: { open: openThreads, readOnly: () => !!viewAs } });
+window.mammoth = Object.assign(window.mammoth || {}, { comments: { open: openThreads, readOnly: () => !!viewAs, may, linked } });
+let opening = null;   // the thread being opened: { id, done }
 /** Opens the drawer on a thread by its number (what c=<id> in a link is), on the record it is on. Resolves the drawer, or null. */
-export async function openThread(id) {
+export function openThread(id) {
+  const n = String(id);
+  if (drawer?.thread === n) return Promise.resolve(drawer);
+  if (opening?.id === n) return opening.done;   // asked for twice (the address and the app's own link reader): once is enough
+  const done = threadDrawer(n).finally(() => { if (opening?.done === done) opening = null; });
+  opening = { id: n, done };
+  return done;
+}
+async function threadDrawer(id) {
   let t;
   try { t = (await call('GET', `/api/comments/thread?id=${encodeURIComponent(id)}`)).thread; } catch (e) {
     note(e.status === 404 || e.status === 403 ? 'That comment isn\u2019t here. It may have been deleted, or it is on something you can\u2019t see.' : e.message, { tone: 'bad' });
@@ -502,13 +514,30 @@ function onBell(e) {
   e.preventDefault();   // the header closes its menu itself once the click has gone through
   showThread(id);
 }
+const appHere = () => document.querySelector('mammoth-header')?.getAttribute('app') || '';
+let seen = '';   // the address's "#" a thread was opened from as this file loaded
 function onHash() {
-  const id = threadIdIn(location.href);
-  if (id && (mounted || drawer?.thread !== id)) showThread(id);
+  const id = arrivingThread(location.href, appHere());
+  if (!id) return;
+  seen = location.hash;
+  if (mounted || drawer?.thread !== id) showThread(id);
+}
+// A link's thread, handed over by bindShare (src/share.js) before it takes the words out of the address, so it opens whichever loaded
+// first. An address this file has read itself is not opened again, unless the link was pasted anew.
+function linked(t) {
+  if (!t || !/^\d{1,15}$/.test(String(t.id)) || (t.hash === seen && !t.pasted)) return;
+  showThread(String(t.id));
+}
+// one handed over before this file had loaded (bindShare, or the header as the page began). Half a minute at most: a page that only
+// loads its comments later on doesn't open an old link's thread then
+function waiting() {
+  const t = window.mammoth.thread;
+  delete window.mammoth.thread;
+  if (t && Date.now() - t.at < 30_000) linked(t);
 }
 document.addEventListener('click', onBell, true);
 addEventListener('hashchange', onHash);
-setTimeout(() => { arrive(); onHash(); }, 0);
+setTimeout(() => { arrive(); onHash(); waiting(); }, 0);
 
 /* ---------- my threads ---------- */
 /**

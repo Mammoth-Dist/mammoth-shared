@@ -416,3 +416,25 @@ test('Open in new tab: shareAddress gives the same address without copying; a pa
   a = await shareAddress(bar, { win, doc, target: { pin: 'x'.repeat(200) } });
   assert.ok(a.url === null || a.url.length < 4000);
 });
+
+test('bindShare: a link\'s thread is handed to the comments before the address is cleared, whether they have loaded or not', async () => {
+  // not loaded yet: it waits for them on window.mammoth
+  const win = fakeWin('https://core.woolyai.org/#rec=store:C1&c=12');
+  bindShare({ apply() {} }, fakeDoc(fakeBar()), win);
+  assert.equal(win.mammoth.thread.id, '12', 'at once, not after apply');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(win.location.hash, '', 'the words are still taken out');
+  assert.equal(win.mammoth.thread.hash, '#rec=store:C1&c=12');
+  // loaded: told straight away, and again when a link is pasted into the open page
+  const win2 = fakeWin('https://core.woolyai.org/#rec=store:C1&c=12'), got = [];
+  win2.mammoth.comments = { linked: (t) => got.push([t.id, !!t.pasted]) };
+  bindShare({ apply() {} }, fakeDoc(fakeBar()), win2);
+  await new Promise((r) => setTimeout(r, 5));
+  win2.setHash('#rec=store:C2&c=13'); await win2.fire('hashchange');
+  assert.deepEqual(got, [['12', false], ['13', true]]);
+  assert.equal(win2.mammoth.thread, undefined);
+  // no thread, nothing handed
+  const win3 = fakeWin('https://core.woolyai.org/#rec=store:C1');
+  bindShare({ apply() {} }, fakeDoc(fakeBar()), win3);
+  assert.equal(win3.mammoth.thread, undefined);
+});

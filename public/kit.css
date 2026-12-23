@@ -1036,9 +1036,10 @@ html.m-arriving mammoth-header:not(:defined) { background: #000; border-color: #
 .m-ctx__item + .m-ctx__item { border-top: 1px solid var(--m-line); }
 .m-ctx__item svg { flex: none; color: var(--m-muted); }
 .m-ctx__item:hover, .m-ctx__item:focus-visible { background: var(--m-sunken); }
+.m-ctx__item[aria-disabled="true"] { color: var(--m-muted); cursor: progress; }   /* Add a comment, while umbrella says whether they may */
 .m-ctx__item:focus-visible { box-shadow: inset 0 0 0 2px var(--m-navy); }
 @media (pointer: coarse) { .m-ctx__item { min-height: 44px; } }
-[data-rec], [data-open], [data-pin], [data-m-ctx] { -webkit-touch-callout: none; }
+[data-rec], [data-open], [data-pin], [data-m-record], [data-m-ctx] { -webkit-touch-callout: none; }
 
 /* Column headers (1.0.47, Dec 18; docs/column-headers.md): a label is one line with its icon and sort arrow on it, every
    header cell sits in the middle of the header row, and a label that must wrap keeps the icon on its first line. */

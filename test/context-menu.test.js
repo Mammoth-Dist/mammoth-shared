@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LONG_PRESS, MOVE_SLOP, marksOf, resolveTarget, hasAddress, menuItems, menuHead, menuKey, typeahead, opensMenu, placeMenu, moved } from '../src/context-menu.js';
+import { LONG_PRESS, MOVE_SLOP, marksOf, recordMark, realLink, resolveTarget, hasAddress, menuItems, menuHead, menuKey, typeahead, opensMenu, placeMenu, moved } from '../src/context-menu.js';
 
 const btn = (o = {}) => ({ app: 'core', kind: 'store', id: 'C1', label: 'Green Leaf', pin: null, hidden: false, ...o });
 
@@ -137,8 +137,49 @@ test('the header loads the menu, and the comments page registers what "Add a com
   const header = readFileSync(new URL('../public/header.js', import.meta.url), 'utf8');
   assert.match(header, /import '\.\/context-menu\.js';/);
   const comments = readFileSync(new URL('../public/comments.js', import.meta.url), 'utf8');
-  assert.match(comments, /comments: \{ open: openThreads, readOnly: \(\) => !!viewAs \}/);
+  assert.match(comments, /comments: \{ open: openThreads, readOnly: \(\) => !!viewAs, may, linked \}/);
+  assert.match(comments, /href: cfg\.href \|\| location\.href,/, 'a new thread keeps the record\'s own address when it is given one');
+  assert.match(comments, /\{ \.\.\.q, ask: true \}/, 'the app is asked for everyone, Sales Ops too');
   assert.match(comments, /compose: !!o\.compose/);
   const menu = readFileSync(new URL('../public/context-menu.js', import.meta.url), 'utf8');
-  for (const w of ['shareLink(', 'shareAddress(', 'comments?.open(', "'contextmenu'", 'opensMenu(', 'LONG_PRESS', 'e.shiftKey', 'data-native-menu']) assert.ok(menu.includes(w), w);
+  for (const w of ['shareLink(', 'shareAddress(', 'comments?.open(', "'contextmenu'", 'opensMenu(', 'LONG_PRESS', 'e.shiftKey', 'data-native-menu', 'realLink(', 'comments.may(', 'href: href || undefined']) assert.ok(menu.includes(w), w);
+});
+
+test('recordMark: the record a comment on a marked spot is about: data-m-record, else data-rec, else data-open', () => {
+  const at = (o) => (a) => o[a] ?? null;
+  assert.deepEqual(recordMark(at({ 'data-rec': 'store:C010447' })), { kind: 'store', id: 'C010447' });
+  assert.deepEqual(recordMark(at({ 'data-open': 'so:SO123' })), { kind: 'so', id: 'SO123' });
+  assert.deepEqual(recordMark(at({ 'data-rec': 'store:C1', 'data-open': 'so:SO1' })), { kind: 'store', id: 'C1' });
+  assert.deepEqual(recordMark(at({ 'data-rec': 'sku:sku:CA:A1' })), { kind: 'sku', id: 'sku:CA:A1' }, 'an id may hold a colon');
+  // the app's link word and its comment kind differ (build's promo and promotion, spiff's name and id)
+  assert.deepEqual(recordMark(at({ 'data-rec': 'promo:12', 'data-m-record': 'promotion:12' })), { kind: 'promotion', id: '12' });
+  assert.deepEqual(recordMark(at({ 'data-pin': 'goal-card', 'data-m-record': 'rep:drew' })), { kind: 'rep', id: 'drew' });
+  assert.equal(recordMark(at({ 'data-rec': 'store:C1', 'data-m-record': 'none' })), null, 'the app says no comments here');
+  assert.equal(recordMark(at({ 'data-pin': 'goal-card' })), null, 'a pin alone is no record');
+  assert.equal(recordMark(at({ 'data-rec': 'store' })), null);
+  assert.equal(recordMark(at({ 'data-rec': 'store:' })), null);
+  assert.equal(recordMark(at({})), null);
+});
+
+test('realLink: "#" and javascript: go nowhere, so they do not keep the browser\'s menu', () => {
+  for (const h of ['#', ' # ', 'javascript:void(0)', 'JavaScript:;', null]) assert.equal(realLink(h), false, String(h));
+  for (const h of ['/lead/5', '#team', 'https://x.org/', '?a=1', '']) assert.equal(realLink(h), true, String(h));
+});
+
+test('resolveTarget: a marked spot with no comment button of its own carries its record; its button wins, so there is one item', () => {
+  const row = { el: 'row', rec: 'store:C1', record: { kind: 'store', id: 'C1' } };
+  const t = resolveTarget([{ el: 'cell' }, row]);
+  assert.deepEqual(t.record, { kind: 'store', id: 'C1' });
+  assert.equal(t.comment, null);
+  const both = resolveTarget([{ ...row, comment: btn() }]);
+  assert.equal(menuItems(both, { comments: true }).filter((i) => i.key === 'comment').length, 1);
+  // data-m-record alone makes a spot, with nothing to copy
+  const own = resolveTarget([{ el: 'c', record: { kind: 'rep', id: 'drew' }, comment: btn() }]);
+  assert.deepEqual(menuItems(own, { comments: true }).map((i) => i.key), ['comment']);
+});
+
+test('menuItems and menuHead: Add a comment waits in its place while umbrella is asked; the head names the spot', () => {
+  const t = { el: 'row', rec: 'store:C1', open: '', pin: '', name: 'Green Leaf', comment: { ...btn(), waiting: true } };
+  assert.deepEqual(menuItems(t, { comments: true }).map((i) => [i.key, !!i.waiting]), [['copy', false], ['comment', true], ['open', false]]);
+  assert.equal(menuHead({ ...t, comment: null }), 'Green Leaf');
 });

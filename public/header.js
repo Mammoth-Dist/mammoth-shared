@@ -31,6 +31,7 @@ import { THEMES, readTheme, currentTheme, applyTheme, saveTheme, startTheme } fr
 import { install as infoTips } from './info.js';   // the "i" tooltip, in every app the header is in (Dec 9), and in the header (the data chip)
 import './context-menu.js';   // the right-click menu on a marked record or card (Dec 17, docs/context-menu.md); nothing happens until an app marks one
 import { DEBOUNCE_MS, RECENT_KEY, asks, groupsFrom, moved, remembered } from './src/search.js';
+import { arrivingThread } from './src/comments.js';
 import { shareLink, deniedUrl, signInHref } from './src/share.js';   // the link icon asks the page what it is looking at (docs/share.md)
 import { mReduced, mDur, mRetime, mJustAdded } from './motion.js';   // the kit's motion rule: tokens, and one reduced-motion check (docs/motion.md)
 
@@ -630,3 +631,9 @@ ${this.langHtml()}
 
 if (!customElements.get('mammoth-header')) customElements.define('mammoth-header', MammothHeader);
 window.mammoth = Object.assign(window.mammoth || {}, { note, applyTheme, glow: (el) => mJustAdded(el, { scroll: true }) });   // glow: the pin of a link (src/share.js pinTo)
+// A link's thread (c=<id>), kept for the comments (comments.js waiting()): the page clears the address, often before they have loaded, and an
+// app that built bindShare in from a kit before 1.0.52 (ecomm, leads) doesn't hand it over itself
+{
+  const id = arrivingThread(location.href, document.querySelector('mammoth-header')?.getAttribute('app'));
+  if (id && !window.mammoth.comments && !window.mammoth.thread) window.mammoth.thread = { id, hash: location.hash, at: Date.now() };
+}

@@ -9,7 +9,7 @@ import { face } from './face.js';
 import { ago } from './format.js';
 import { passes, isOn } from './table.js';
 
-export const LIMITS = Object.freeze({ body: 4000, mentions: 10, ids: 500, pin: 200 });
+export const LIMITS = Object.freeze({ body: 4000, mentions: 10, ids: 500, may: 200, pin: 200 });
 export const KIND = /^[a-z][a-z0-9_-]{0,31}$/;
 export const RECORD_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$/;
 
@@ -90,6 +90,11 @@ export function threadIdIn(address) {
   const c = hashWords(s.slice(i)).c;
   return /^\d{1,15}$/.test(c || '') ? c : null;
 }
+/**
+ * The thread a page opens as it arrives at an address, or null. build's links from before Dec 17 (#at=items&sel=item:5&c=7) carry the
+ * number build gave the thread, not umbrella's: build asks for those itself, and the kit would open someone else's thread.
+ */
+export const arrivingThread = (address, app) => (app === 'build' && /#at=/.test(String(address ?? '')) ? null : threadIdIn(address));
 // an address without the thread in its hash (so going to a spot does not open the thread again)
 function withoutThread(u) {
   const words = u.hash.replace(/^#/, '').split('&').filter((w) => w && !/^c=/.test(w));
@@ -123,6 +128,31 @@ export function pinKey(pin) {
 export function pinSelector(pin) {
   const k = pinKey(pin);
   return k ? `[data-pin="${k.replace(/["\\]/g, '\\$&')}"]` : null;
+}
+
+/* ---------- who may see a record, for the right-click menu ---------- */
+/**
+ * May this person comment on a record that has no button of its own? ask({ app, kind, ids }) resolves the ids umbrella says they see.
+ * Returns may(record, beside): true or false where it is known, else a promise of it. The first ask of a kind takes the other
+ * records of that kind on the page with it (beside, 200 at most: one ask of the app), so the next right-click knows at once. An answer
+ * is kept five minutes; umbrella still checks when the comment is written. No answer is a no, and is asked again next time.
+ */
+export function maySee({ ask, now = () => Date.now(), keep = 5 * 60_000 }) {
+  const kept = new Map();   // recordKey -> { at, ok } or { wait }
+  const known = (r) => { const e = kept.get(recordKey(r)); return e && (e.wait || now() - e.at < keep) ? e : null; };
+  return (rec, beside = []) => {
+    const e = known(rec);
+    if (e) return e.wait || e.ok;
+    const others = beside.filter((r) => r.app === rec.app && r.kind === rec.kind && !known(r)).map((r) => r.id);
+    const ids = [...new Set([rec.id, ...others])].slice(0, LIMITS.may), keyOf = (id) => recordKey({ ...rec, id });
+    const said = Promise.resolve(ask({ app: rec.app, kind: rec.kind, ids })).then((seen) => {
+      const yes = new Set(seen);
+      for (const id of ids) kept.set(keyOf(id), { at: now(), ok: yes.has(id) });
+      return yes;
+    }).catch(() => { for (const id of ids) kept.delete(keyOf(id)); return new Set(); });
+    for (const id of ids) kept.set(keyOf(id), { wait: said.then((yes) => yes.has(id)) });
+    return kept.get(keyOf(rec.id)).wait;
+  };
 }
 
 /* ---------- people, and who can be named ---------- */

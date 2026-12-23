@@ -32,14 +32,14 @@ Where the right-click menu is the way in ("Add a comment", `docs/context-menu.md
 
 ## The drawer
 
-`openThreads({ app, kind, id, label, pin?, focus?, from?, compose? })` opens the kit's `<dialog class="m-drawer m-cmt">` (the kit's slide, 200 ms; instant for reduced motion) on the record's threads: each with its comments, **reply**, **resolve** or **open again**, **edit** and **delete** on your own (an admin deletes anyone's: umbrella says which, in `can`), a new-thread box under the list, resolved threads folded behind "show N resolved", and older ones (untouched six months) behind "Show them". Writing:
+`openThreads({ app, kind, id, label, pin?, href?, focus?, from?, compose? })` (`href`: the address a new thread keeps, the record's own; the page's when left out) opens the kit's `<dialog class="m-drawer m-cmt">` (the kit's slide, 200 ms; instant for reduced motion) on the record's threads: each with its comments, **reply**, **resolve** or **open again**, **edit** and **delete** on your own (an admin deletes anyone's: umbrella says which, in `can`), a new-thread box under the list, resolved threads folded behind "show N resolved", and older ones (untouched six months) behind "Show them". Writing:
 
 - `@` opens the **picker** (umbrella's people: on the list, active, Sales Ops or in this app and not switched off; never yourself). Up and Down, Enter or Tab picks, Escape closes it; the name goes in as `@Name ` and is sent as an address. Naming someone who cannot see the record is refused by umbrella (409), and the drawer says so and keeps what was typed.
 - Ctrl or Cmd + Enter sends; Escape cancels a reply or an edit (and closes the drawer from the new-thread box). What was typed and not sent is kept while the page lives, per record.
 - A thread says who it names ("names you"), who resolved it and when. A new comment lights with the kit's `m-just-added` where it sits. The drawer asks again every 30 seconds while it is open; the bell is the quick way to hear.
 - Errors are said inside the drawer (the toast would sit under the dimmed page). A person named gets a bell line, and an email only if their switch and umbrella's mode allow: "Emailed Maya." or "Saved. The email to Maya did not go: why." says what became of it.
 
-Also registered as `window.mammoth.comments = { open: openThreads, readOnly() }` (1.0.44) so other kit code can open the drawer without importing this file: the right-click menu's "Add a comment" (`docs/context-menu.md`) does, with `compose: true` (the new-thread box is focused) and `readOnly()` true while View as is on.
+Also registered as `window.mammoth.comments = { open: openThreads, readOnly(), may(record, beside), linked(thread) }` (1.0.44; `may` and `linked` 1.0.52) so other kit code can open the drawer without importing this file: the right-click menu's "Add a comment" (`docs/context-menu.md`) does, with `compose: true` (the new-thread box is focused) and `readOnly()` true while View as is on.
 
 ## Pins: the spot on a record
 
@@ -59,7 +59,8 @@ A thread's link ends `c=<id>` in its hash (`#team&rep=drew&c=12`). A page that l
 
 - opens the thread in the drawer when its address has `c=` (on load and on `hashchange`), by asking `GET /api/comments/thread?id=` (umbrella 404s a thread whose record the person cannot see: "That comment isn't here..."),
 - opens a **bell line** that points at a thread of this site in place (the capture listener on the header's bell menu; the header closes its menu itself). A line that points at another app loads that app's page, which opens it the same way. So **every app that has comment buttons loads `comments.js`**, and an app's router must leave an unknown `c=` word in the hash alone.
-- `openThread(id)` opens it from code.
+- `openThread(id)` opens it from code (once, however many ask).
+- opens it **whichever loads first** (1.0.52). `bindShare` clears the link's words once it has read them, so it hands the thread over first: to `window.mammoth.comments.linked`, or to `window.mammoth.thread` for comments.js to pick up as it loads (within 30 seconds). The header does the same as the page begins, for apps that built an older `bindShare` in. build's old links (`#at=...&c=7`) carry build's own numbers and are left to build (`arrivingThread`).
 
 ## View as
 
@@ -88,7 +89,7 @@ Check the key with `checkAppKey(header, secret, app)` (401 if wrong). Decide as 
 
 ## An app adds comments in four steps
 
-1. Answer `POST /api/umbrella/can-see` for the kinds it has.
+1. Answer `POST /api/umbrella/can-see` for the kinds it has, **for Sales Ops as well** (1.0.52): the right-click menu asks with `ask: true`, so a kind or id the app leaves out gets no Add a comment from anyone.
 2. Load `comments.js` and draw a button on each record (a card's head, a row's last cell): `commentButton(...)` or `buttonHtml` + `commentButtons(root)`. Mark the spot with `data-pin` where a thread may point at a part of the record.
 3. Call `commentsViewAs(name)` where it enters and leaves View as.
 4. Keep an unknown `c=` word in the hash from breaking its router. (A link the app writes into an email or the bell is umbrella's thread `link`.)

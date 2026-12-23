@@ -4,16 +4,20 @@
 //   data-rec="store:C010447"  the record this row or card is (the link names it alone: the same word bindShare reads as rec)
 //   data-open="so:SO123"      what opening it shows (open)
 //   data-pin="goal-card"      a spot to light on this page (pin; the same attribute the comment pins use)
-//   a comment button (comments.js) inside it, or on it, is "Add a comment" on that record
+//   a comment button (comments.js) inside it, or on it, is "Add a comment" on that record; with none, the record it is marked as is
+//   offered where umbrella says this person may see it (asked as the menu opens, comments.js may()), under the name the row reads as
+//   data-m-record="promotion:12"  the comments' own word for the record, where it isn't the link's (or "none"); data-m-label its name
 // Copy link is the link grabber's own (src/share.js: the address the page's bindShare gives that spot, the same honest copy and toast).
 // Everywhere else the browser's menu stays: on a text field, a link inside the record, selected text, an element marked
 // data-native-menu, and always with Shift held. The deciding is pure in src/context-menu.js (tested); this file walks the page and draws.
 import { icon } from './src/icons.js';
 import { shareAddress, shareLink } from './src/share.js';
-import { resolveTarget, marksOf, menuItems, menuHead, menuKey, typeahead, opensMenu, placeMenu, moved, LONG_PRESS } from './src/context-menu.js';
+import { recordOf } from './src/comments.js';
+import { resolveTarget, marksOf, recordMark, realLink, menuItems, menuHead, menuKey, typeahead, opensMenu, placeMenu, moved, LONG_PRESS } from './src/context-menu.js';
 
 // a spot's own comment button is the first one whose nearest row or card is the spot itself
-const BOUNDARY = 'tr, li, [role="row"], [role="listitem"], .m-card, .m-rail__row, article, [data-rec], [data-open], [data-pin], [data-m-ctx]';
+const BOUNDARY = 'tr, li, [role="row"], [role="listitem"], .m-card, .m-rail__row, article, [data-rec], [data-open], [data-pin], [data-m-record], [data-m-ctx]';
+const MARKED = '[data-rec], [data-open], [data-m-record]';
 const FIELD = 'input, textarea, select, video, audio, [contenteditable]:not([contenteditable="false"])';
 
 const buttonData = (b) => {
@@ -32,16 +36,42 @@ function spotOf(start) {
   const chain = [];
   for (let n = start; n && n !== document.documentElement; n = n.parentElement) {
     const marks = marksOf((a) => n.getAttribute(a));
-    const marked = !!(marks.rec || marks.open || marks.pin);
+    const record = recordMark((a) => n.getAttribute(a));
+    const marked = !!(marks.rec || marks.open || marks.pin || record);
     chain.push({
-      el: n, ...marks,
+      el: n, ...marks, record,
       native: n.hasAttribute('data-native-menu'),
       field: n.matches(FIELD),
-      link: n.matches('a[href]'),
+      link: n.matches('a[href]') && realLink(n.getAttribute('href')),
       comment: n.matches('[data-m-comment]') ? buttonData(n) : (marked || n.matches(BOUNDARY) ? ownButton(n) : null),
     });
   }
-  return resolveTarget(chain);
+  const spot = resolveTarget(chain);
+  return spot && offerComment(spot);
+}
+// what a marked spot is called: what the app says (data-m-label), the name that opens it, its heading, else the first words in it
+function nameOf(el) {
+  const tidy = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const said = tidy(el.getAttribute('data-m-label')) || tidy((el.matches('.m-rowlink') ? el : el.querySelector('.m-rowlink, h1, h2, h3'))?.textContent);
+  if (said) return said;
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (/\p{L}{2}/u.test(n.data) && !n.parentElement.closest('[data-m-comment], [aria-hidden="true"], [hidden], .m-label, .sr-only, style, script')) return tidy(n.data);
+  }
+  return tidy(el.getAttribute('aria-label') || el.querySelector('[role="img"][aria-label]')?.getAttribute('aria-label'));
+}
+// "Add a comment" on a marked record that has no comment button showing: the record itself, where umbrella says this person may see it
+function offerComment(spot) {
+  if (spot.record) spot.name = nameOf(spot.el);
+  if (!spot.record || (spot.comment && !spot.comment.hidden) || !canComment() || !window.mammoth.comments.may) return spot;
+  const app = header()?.getAttribute('app') || '', own = spot.comment;   // a hidden button names the record best: it is the app's own
+  const rec = recordOf(own ? { ...own } : { app, ...spot.record, label: spot.name, pin: spot.rec || spot.open ? null : spot.pin });
+  if (!rec) return spot;
+  const beside = [...document.querySelectorAll(MARKED)].map((el) => recordMark((a) => el.getAttribute(a))).map((r) => r && recordOf({ app, ...r })).filter(Boolean);
+  const said = window.mammoth.comments.may(rec, beside);
+  spot.comment = said === false ? null : { ...rec, hidden: false, waiting: said !== true };
+  if (spot.comment?.waiting) spot.asked = said;
+  return spot;
 }
 const selected = (target) => {
   const s = document.getSelection?.();
@@ -71,8 +101,27 @@ async function pick(key, spot) {
   }
   if (key === 'comment' && spot.comment) {
     const c = spot.comment;
-    window.mammoth?.comments?.open({ app: c.app, kind: c.kind, id: c.id, label: c.label, pin: c.pin ?? (spot.pin || undefined), from: spot.el, compose: true });
+    // the thread keeps the record's own address (Copy link's), not the page it was made from; a spot on the page keeps the page's
+    const href = spot.rec || spot.open ? (await shareAddress(header(), { target: spot })).url : null;
+    window.mammoth?.comments?.open({ app: c.app, kind: c.kind, id: c.id, label: c.label, pin: c.pin ?? (spot.pin || undefined), href: href || undefined, from: spot.el, compose: true });
   }
+}
+
+// umbrella's answer to an open menu: Add a comment comes on where it waited, or goes
+async function settle(m, spot) {
+  const yes = await spot.asked;
+  if (menu !== m || !state) return;
+  const i = state.items.findIndex((it) => it.key === 'comment'), el = m.querySelector('[data-k="comment"]');
+  if (yes) {
+    spot.comment.waiting = false; state.items[i].waiting = false;
+    el.removeAttribute('aria-disabled');
+    if (state.want) { close({ restore: true }); void pick('comment', spot); }
+    return;
+  }
+  const had = el.contains(document.activeElement);
+  el.remove(); state.items.splice(i, 1);
+  if (!state.items.length) { close({ restore: true }); return; }
+  if (had) focusItem(0); else if (state.i > i) state.i -= 1;
 }
 
 /** Opens the menu for a spot at a point (client pixels). how: 'mouse', 'key' or 'touch'. Returns whether there was a menu to open. */
@@ -86,7 +135,7 @@ function openMenu(spot, { x, y, how, from }) {
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', head || 'Actions');
   menu.setAttribute('popover', 'manual');   // the top layer, so a modal dialog doesn't hide it
-  menu.innerHTML = `${head ? `<div class="m-ctx__head m-label" role="presentation"></div>` : ''}${items.map((it) => `<button type="button" class="m-ctx__item" role="menuitem" tabindex="-1" data-k="${it.key}">${icon(it.icon, { size: 16 })}<span>${it.label}</span></button>`).join('')}`;
+  menu.innerHTML = `${head ? `<div class="m-ctx__head m-label" role="presentation"></div>` : ''}${items.map((it) => `<button type="button" class="m-ctx__item" role="menuitem" tabindex="-1" data-k="${it.key}"${it.waiting ? ' aria-disabled="true"' : ''}>${icon(it.icon, { size: 16 })}<span>${it.label}</span></button>`).join('')}`;
   if (head) menu.querySelector('.m-ctx__head').textContent = head;
   state = { spot, items, i: 0, from: from || document.activeElement };
   // inside an open dialog when the spot is in one (it makes the rest of the page inert)
@@ -97,6 +146,7 @@ function openMenu(spot, { x, y, how, from }) {
   menu.style.left = `${p.left}px`;
   menu.style.top = `${p.top}px`;
   focusItem(0);
+  if (spot.asked) settle(menu, spot);
   menu.addEventListener('keydown', (e) => {
     if (!state) return;
     const k = menuKey({ i: state.i, n: state.items.length }, e.key);
@@ -107,6 +157,7 @@ function openMenu(spot, { x, y, how, from }) {
     if (!k.handled) return;
     e.preventDefault(); e.stopPropagation();
     if (k.act === 'close') { close({ restore: true }); return; }
+    if (k.act === 'pick' && state.items[k.i].waiting) { state.want = true; return; }   // it opens as soon as umbrella says yes
     if (k.act === 'pick') { const s = state.spot, key = state.items[k.i].key; close({ restore: true }); void pick(key, s); return; }
     focusItem(k.i);
   });
@@ -114,6 +165,7 @@ function openMenu(spot, { x, y, how, from }) {
     const b = e.target.closest?.('.m-ctx__item');
     if (!b || !state) return;
     const s = state.spot, key = b.dataset.k;
+    if (b.getAttribute('aria-disabled') === 'true') { state.want = true; return; }
     close({ restore: how !== 'mouse' });   // a click leaves the focus where it went; the keyboard gets it back on the record
     void pick(key, s);
   });

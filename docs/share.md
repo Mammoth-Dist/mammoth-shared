@@ -56,6 +56,7 @@ Call it after the first screen is drawn. `apply` may return a list of what it le
 
 ### The rules
 
+0. A comment's thread (`c=<id>`) is not the page's: `bindShare` hands it to the comments before it clears the address (1.0.52, `docs/comments.md`). `apply` may ignore `view.c`.
 1. The link names the thing, not the sender's way to it: `rec=store:C010447`, not `#c/...` or `#rep/.../c/...`. The recipient's app picks its own route (survey turns it into `#c/...` for the rep who owns it and `#rep/<owner>/c/...` for Sales Ops).
 2. No identity in a link. While viewing as Drew, `read()` returns Drew's store or rep page as `rep` and `rec`, never "as Drew", and `said` says "Opens as you, not as Drew."
 3. Checked on open, said out loud. Each part is held to what the recipient can see; what is not allowed is left out and said once. No silent landing somewhere else.

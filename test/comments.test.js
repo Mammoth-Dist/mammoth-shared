@@ -302,3 +302,35 @@ test('kit.css: the comments section is there, in the kit\'s own variables, no ne
   assert.ok(css.split('\n').every((l) => l === '' || l.endsWith('\r')), 'kit.css keeps CRLF');
   assert.doesNotMatch(css, /[^\x00-\x7f]/, 'kit.css is ASCII');
 });
+
+test('maySee: a record is asked for once with the others of its kind beside it, kept five minutes; no answer is a no that is not kept', async () => {
+  const { maySee } = await import('../src/comments.js');
+  const rec = (id, kind = 'store') => ({ app: 'core', kind, id });
+  let t = 0, fail = false; const asked = [];
+  const may = maySee({ now: () => t, ask: async (q) => { asked.push(q); if (fail) throw new Error('down'); return q.ids.filter((x) => x !== 'C9'); } });
+  const wait = may(rec('C1'), [rec('C1'), rec('C2'), rec('C9'), rec('SO1', 'so')]);
+  assert.equal(typeof wait.then, 'function');
+  assert.equal(await may(rec('C2')), true, 'on its way already: not asked again');
+  assert.equal(await wait, true);
+  assert.deepEqual(asked, [{ app: 'core', kind: 'store', ids: ['C1', 'C2', 'C9'] }], 'one ask, of one kind');
+  assert.equal(may(rec('C2')), true, 'known: said at once');
+  assert.equal(may(rec('C9')), false);
+  t = 300_001;
+  fail = true;
+  assert.equal(await may(rec('C1')), false);
+  fail = false;
+  assert.equal(await may(rec('C1')), true, 'asked again after a failure');
+  const many = Array.from({ length: 900 }, (_, i) => rec(`X${i}`));
+  await may(rec('X899'), many);
+  assert.equal(asked.at(-1).ids.length, 200);
+  assert.equal(asked.at(-1).ids[0], 'X899', 'the one asked about is always in it');
+});
+
+test('arrivingThread: the thread an address opens; build\'s old numbers (#at=...&c=7) are build\'s own to open', async () => {
+  const { arrivingThread } = await import('../src/comments.js');
+  assert.equal(arrivingThread('https://core.woolyai.org/#rec=store:C1&c=12', 'core'), '12');
+  assert.equal(arrivingThread('https://core.woolyai.org/#at=team&c=12', 'core'), '12');
+  assert.equal(arrivingThread('https://build.woolyai.org/#rec=item:5&c=12', 'build'), '12');
+  assert.equal(arrivingThread('https://build.woolyai.org/#at=items&sel=item:5&c=7', 'build'), null);
+  assert.equal(arrivingThread('https://core.woolyai.org/#team', 'core'), null);
+});

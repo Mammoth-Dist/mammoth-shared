@@ -16,10 +16,23 @@ export function marksOf(get) {
 }
 
 /**
+ * The record a comment on a marked spot is about: { kind, id }, or null. It is what the spot is (data-rec) or opens (data-open), as umbrella
+ * and the app's can-see answer name it. Where the app's comments call it something else (build's link word is promo, its comments'
+ * kind promotion), or a card marked only data-pin belongs to a record, the app says so: data-m-record="promotion:12"; "none" is no comments.
+ */
+export function recordMark(get) {
+  const s = clean(get('data-m-record'), 160) || clean(get('data-rec'), 160) || clean(get('data-open'), 160);
+  const i = s.indexOf(':');
+  return i > 0 && i < s.length - 1 ? { kind: s.slice(0, i), id: s.slice(i + 1) } : null;
+}
+/** Whether a link goes anywhere. "#" and javascript: are buttons drawn as links (build's names): they don't keep the browser's menu. */
+export const realLink = (href) => href !== null && href !== undefined && !/^\s*(#\s*$|javascript:)/i.test(href);
+
+/**
  * What a right-click is on. chain: the clicked element and every ancestor, innermost first, each
  *   { el?, rec, open, pin, native (data-native-menu), field (a text field or media: its own menu), link (an a[href]),
- *     comment: { app, kind, id, label, pin, hidden } | null (the comment button it is, or owns) }.
- * The first element that is a record (it carries rec, open or pin, or owns a comment button) is the spot. The browser's own menu
+ *     record: { kind, id } | null (recordMark), comment: { app, kind, id, label, pin, hidden } | null (the comment button it is, or owns) }.
+ * The first element that is a record (it carries rec, open, pin or data-m-record, or owns a comment button) is the spot. The browser's own menu
  * stays (null) for: a spot marked data-native-menu, a text field, and a link inside the record (a link has menu needs of its own).
  */
 export function resolveTarget(chain) {
@@ -27,14 +40,14 @@ export function resolveTarget(chain) {
   for (const n of chain || []) {
     if (!n) continue;
     if (n.native || n.field) return null;
-    const marked = !!(n.rec || n.open || n.pin);
+    const marked = !!(n.rec || n.open || n.pin || n.record);
     if (n.link && !marked) { sawLink = true; continue; }
     if (marked || n.comment) {
       if (sawLink) return null;
       const comment = n.comment || null;
       // a comment's own pin is a spot too, so a card whose button names one can be linked
       const pin = n.pin || (comment && typeof comment.pin === 'string' ? clean(comment.pin, 120) : '');
-      return { el: n.el ?? null, rec: n.rec || '', open: n.open || '', pin, comment };
+      return { el: n.el ?? null, rec: n.rec || '', open: n.open || '', pin, record: n.record || null, comment };
     }
   }
   return null;
@@ -45,19 +58,20 @@ export const hasAddress = (t) => !!(t && (t.rec || t.open || t.pin));
 
 /**
  * The items this spot gets, in the order shown. `comments`: the page has the kit's comments and the person may write (not
- * View as); the button must also be shown (umbrella said they may see the record). [] means no menu: the browser's stays.
+ * View as); umbrella must also have said they may see the record (a button of its own is shown, not hidden). While umbrella is
+ * being asked (comment.waiting) the item waits in its place, so nothing moves under the pointer. [] means no menu: the browser's stays.
  */
 export function menuItems(t, { comments = false } = {}) {
   if (!t) return [];
   const items = [];
   if (hasAddress(t)) items.push({ key: 'copy', label: 'Copy link', icon: 'link' });
-  if (comments && t.comment && !t.comment.hidden) items.push({ key: 'comment', label: 'Add a comment', icon: 'comment' });
+  if (comments && t.comment && !t.comment.hidden) items.push({ key: 'comment', label: 'Add a comment', icon: 'comment', ...(t.comment.waiting ? { waiting: true } : {}) });
   if (hasAddress(t)) items.push({ key: 'open', label: 'Open in new tab', icon: 'external' });
   return items;
 }
 
-/** What the menu is about, in its head: the name of the record when its comment button knows one. */
-export const menuHead = (t) => clean(t?.comment?.label, 80);
+/** What the menu is about, in its head: the name of the record, as its comment button has it or as the spot reads. */
+export const menuHead = (t) => clean(t?.comment?.label || t?.name, 80);
 
 /**
  * One key in an open menu. state { i: the item that has the focus, n: how many }. Returns { i, act, handled }: the next

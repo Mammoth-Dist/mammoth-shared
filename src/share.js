@@ -350,6 +350,13 @@ export function pinTo(pin, { doc, win, wait = 4000 } = {}) {
 
 /* ---------- the page's half ---------- */
 
+// A link's thread (c=<id>) is for the comments (public/comments.js), and the words are about to leave the address: hand it over first.
+// Loaded, they are told now; not yet, it waits on window.mammoth for them.
+function handThread(win, t) {
+  const m = (win.mammoth ||= {});
+  if (m.comments?.linked) m.comments.linked(t); else m.thread = { ...t, at: Date.now() };
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // the toast is the header's (window.mammoth.note): a page that opens a link as it boots may be ahead of header.js, so wait for it
 async function tell(text, win, wait = 5000) {
@@ -403,10 +410,11 @@ export function bindShare({ read, apply, said, plain, tables = true, tidy = true
   };
   bar?.addEventListener('mammoth:share', onShare);
 
-  const open = async () => {
+  const open = async (pasted = false) => {
     const stamp = win.location.hash;
     const view = parseView(stamp);
     if (!view) return;
+    if (view.c) handThread(win, { id: view.c, hash: stamp, pasted });
     const lost = [];
     let pinned = false;
     const can = { lost: (what) => { if (what) lost.push(String(what)); }, pin: (key) => { pinned = true; return pinTo(key, { doc, win }); } };
@@ -424,7 +432,7 @@ export function bindShare({ read, apply, said, plain, tables = true, tidy = true
     const said_ = lostSaid(lost);
     if (said_) await tell(said_, win);
   };
-  const changed = () => { if (parseView(win.location.hash)) open(); };
+  const changed = () => { if (parseView(win.location.hash)) open(true); };
   win.addEventListener?.('hashchange', changed);
   open();
   return () => { bar?.removeEventListener('mammoth:share', onShare); win.removeEventListener?.('hashchange', changed); };
